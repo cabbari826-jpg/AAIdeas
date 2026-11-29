@@ -122,26 +122,42 @@ fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
 }
 
 /**
- * One home page: a 4 × 5 grid. Icons sit at the top of their cell; a widget's edges line up with
- * the icons' edges (left, right and top), and its bottom with the bottom of the icon labels.
+ * One home page: 4 columns × 5 rows. Widgets are the big glass cards: they reach the page edges
+ * (like the search bar and the dock), with 14 dp between neighbours, and are 160 dp tall for two
+ * rows. Rows that hold widgets take the widget's height; rows of icons keep the usual spacing.
  */
 @Composable
 private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = SIDE).padding(top = 26.dp, bottom = 8.dp)) {
+        val gap = 14.dp
         val cellW = maxWidth / HomeGrid.COLS
-        val cellH = maxHeight / HomeGrid.ROWS
-        val inset = ((cellW - ui.iconSize) / 2).coerceAtLeast(4.dp)
-        val iconBlock = ui.iconSize + if (ui.labels) 24.dp else 0.dp
+        val widgetRow = (WIDGET_H + gap) / 2
+        val clockRow = CLOCK_H / HomeGrid.CLOCK_ROWS
+        val kind = IntArray(HomeGrid.ROWS) // 0 icons, 1 widget, 2 clock
+        for (it in items) for (r in it.row until it.row + it.h) {
+            if (it is HomeGrid.Clock) kind[r] = 2 else if (it is HomeGrid.Widget) kind[r] = maxOf(kind[r], 1)
+        }
+        val fixed = (0 until HomeGrid.ROWS).sumOf { r -> when (kind[r]) { 1 -> widgetRow.value.toDouble(); 2 -> clockRow.value.toDouble(); else -> 0.0 } }.dp
+        val iconRows = kind.count { it == 0 }
+        val iconRow = if (iconRows == 0) 0.dp else minOf(maxHeight / HomeGrid.ROWS, (maxHeight - fixed) / iconRows)
+        val heights = kind.map { when (it) { 1 -> widgetRow; 2 -> clockRow; else -> iconRow } }
+        fun top(r: Int) = heights.take(r).fold(0.dp) { acc, h -> acc + h }
+        fun span(r: Int, h: Int) = heights.subList(r, r + h).fold(0.dp) { acc, x -> acc + x }
         for (it in items) {
-            val place = Modifier.offset(x = cellW * it.col, y = cellH * it.row).size(cellW * it.w, cellH * it.h)
             when (it) {
-                is HomeGrid.App -> Box(place, contentAlignment = Alignment.TopCenter) {
-                    val app = it.app
-                    AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) })
+                is HomeGrid.App -> {
+                    // Icons right under a widget keep the same 28 dp as under the weather cards before.
+                    val pad = if (it.row > 0 && kind[it.row] == 0 && kind[it.row - 1] == 1) gap else 0.dp
+                    Box(Modifier.offset(x = cellW * it.col, y = top(it.row) + pad).size(cellW, heights[it.row]), contentAlignment = Alignment.TopCenter) {
+                        val app = it.app
+                        AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) })
+                    }
                 }
-                is HomeGrid.Clock -> Box(place, contentAlignment = Alignment.Center) { Clock(ui) }
-                is HomeGrid.Widget -> Box(place) {
-                    val mod = Modifier.padding(horizontal = inset).fillMaxWidth().height(cellH * (it.h - 1) + iconBlock)
+                is HomeGrid.Clock -> Box(Modifier.offset(y = top(it.row)).size(maxWidth, span(it.row, it.h)), contentAlignment = Alignment.TopCenter) { Clock(ui) }
+                is HomeGrid.Widget -> {
+                    val left = cellW * it.col + if (it.col > 0) gap / 2 else 0.dp
+                    val right = cellW * (it.col + it.w) - if (it.col + it.w < HomeGrid.COLS) gap / 2 else 0.dp
+                    val mod = Modifier.offset(x = left, y = top(it.row)).size(right - left, span(it.row, it.h) - gap)
                     val members = it.widget.members
                     if (members.size == 1) Member(members[0], ui, mod.clip(WidgetShape))
                     else key(members) { WidgetStack(members, mod) { id, m -> Member(id, ui, m) } }
@@ -150,6 +166,11 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
         }
     }
 }
+
+/** A two-row widget is as tall as the weather card always was. */
+private val WIDGET_H = 160.dp
+/** The clock with its date, and the space under it. */
+private val CLOCK_H = 160.dp
 
 /** One widget: weather and date are drawn here (they use the home screen's data), the rest by [HomeUi.widget]. */
 @Composable
