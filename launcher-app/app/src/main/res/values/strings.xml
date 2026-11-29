@@ -247,4 +247,10 @@
     <string name="bt_note_title">Charge of your headphones and watch</string>
     <string name="bt_note_text">The widget only reads the charge of devices already connected to the phone. It never searches for devices nearby and never shows “device found” pop-ups. Android lists this permission under “Nearby devices”.</string>
     <string name="cancel">Cancel</string>
+    <string name="widgets_search">Search widgets</string>
+    <string name="widgets_add">Add widget</string>
+    <plurals name="widgets_count">
+        <item quantity="one">%d widget</item>
+        <item quantity="other">%d widgets</item>
+    </plurals>
 </resources>

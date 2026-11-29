@@ -248,4 +248,12 @@
     <string name="bt_note_title">Заряд наушников и часов</string>
     <string name="bt_note_text">Виджет только читает заряд устройств, которые уже подключены к телефону. Он ничего не ищет вокруг и не показывает всплывающих «найдено устройство». Android называет это разрешение «Устройства поблизости».</string>
     <string name="cancel">Отмена</string>
+    <string name="widgets_search">Поиск виджетов</string>
+    <string name="widgets_add">Добавить виджет</string>
+    <plurals name="widgets_count">
+        <item quantity="one">%d виджет</item>
+        <item quantity="few">%d виджета</item>
+        <item quantity="many">%d виджетов</item>
+        <item quantity="other">%d виджета</item>
+    </plurals>
 </resources>

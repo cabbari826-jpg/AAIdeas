@@ -246,4 +246,10 @@
     <string name="bt_note_title">Qulaqlıq və saatın şarjı</string>
     <string name="bt_note_text">Vidcet yalnız telefona artıq qoşulmuş cihazların şarjını oxuyur. Ətrafda heç nə axtarmır və «cihaz tapıldı» bildirişləri göstərmir. Android bu icazəni «Yaxınlıqdakı cihazlar» adlandırır.</string>
     <string name="cancel">Ləğv et</string>
+    <string name="widgets_search">Vidcet axtar</string>
+    <string name="widgets_add">Vidcet əlavə et</string>
+    <plurals name="widgets_count">
+        <item quantity="one">%d vidcet</item>
+        <item quantity="other">%d vidcet</item>
+    </plurals>
 </resources>

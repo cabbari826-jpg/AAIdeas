@@ -809,8 +809,17 @@ class ScreenshotTest {
         )
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val glass = com.aaideas.launcher.data.WidgetRepository(ctx).glassChoices()
-        rule.setContent { Frame { WidgetPickerOverlay(glass + choices, {}, {}) } }
+        rule.setContent { Frame { HomeContent(); WidgetPickerOverlay(glass + choices, {}, {}) } }
         rule.onRoot().captureRoboImage("screenshots/widget-picker.png")
+    }
+
+    /** One app's page in the gallery: its widgets to swipe through, at real size, and «Добавить». */
+    @Test fun widgetPickerApp() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val glass = com.aaideas.launcher.data.WidgetRepository(ctx).glassChoices()
+        val first = glass[1]
+        rule.setContent { Frame { HomeContent(); WidgetPickerOverlay(glass, {}, {}, startApp = first.appLabel + "\u0000" + first.label) } }
+        rule.onRoot().captureRoboImage("screenshots/widget-picker-app.png")
     }
 
     /**
