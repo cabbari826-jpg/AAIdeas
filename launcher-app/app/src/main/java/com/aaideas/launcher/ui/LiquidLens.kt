@@ -82,6 +82,8 @@ half4 main(float2 xy) {
     /** One element's lens; [place] moves it when pages scroll, without rebuilding. */
     class Lens(val shader: Any, val brush: ShaderBrush)
 
+    @Volatile private var proto: RuntimeShader? = null
+
     /** Null when the phone can't compile the shader: the element then falls back to plain glass. */
     fun brush(wall: ImageBitmap, mid: ImageBitmap, soft: ImageBitmap, window: IntSize, size: Size, corner: Float, density: Float): Lens? =
         if (!supported || window.width == 0) null else runCatching { make(wall, mid, soft, window, size, corner, density) }.getOrNull()
@@ -92,7 +94,9 @@ half4 main(float2 xy) {
 
     @RequiresApi(33)
     private fun make(wall: ImageBitmap, mid: ImageBitmap, soft: ImageBitmap, window: IntSize, size: Size, corner: Float, density: Float): Lens {
-        val s = RuntimeShader(SHADER)
+        // Compiling the shader takes milliseconds; every element used to compile its own copy, so a
+        // page sliding in stalled for a moment. Now it is compiled once and each element gets a cheap copy.
+        val s = RuntimeShader(proto ?: RuntimeShader(SHADER).also { proto = it })
         // Smooth (linear) sampling: without it the bent picture comes out in steps and colour blocks.
         fun input(img: ImageBitmap) = BitmapShader(img.asAndroidBitmap(), Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
             .apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }

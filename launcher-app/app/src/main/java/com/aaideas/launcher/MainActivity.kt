@@ -451,7 +451,12 @@ class MainActivity : ComponentActivity() {
                     bench = Triple(i + 1, phases.size, p)
                     Bench.preferHz(this@MainActivity, p.hz.toFloat())
                     pager.scrollToPage(HOME_PAGE)
-                    delay(1500)
+                    delay(1000)
+                    // Warm-up lap, not measured: the first time a look is drawn Android prepares its
+                    // GPU programs, which made whichever mode ran first look far slower than it is.
+                    for (page in route) { pager.animateScrollToPage(page, animationSpec = androidx.compose.animation.core.tween(420)); delay(80) }
+                    pager.scrollToPage(HOME_PAGE)
+                    delay(500)
                     current.reset()
                     meter.start(Bench.currentHz(this@MainActivity))
                     val sampler = launch { while (true) { current.sample(); delay(250) } }
@@ -464,7 +469,7 @@ class MainActivity : ComponentActivity() {
                     }
                     sampler.cancel()
                     val m = meter.stop()
-                    out += Bench.Result(p, m[0].toInt(), m[1], m[2], m[3], m[4], current.average())
+                    out += Bench.Result(p, m[0].toInt(), m[1], m[2], m[3], m[4], current.average(), m[5], m[6])
                 }
                 meter.close()
                 applyHz()
