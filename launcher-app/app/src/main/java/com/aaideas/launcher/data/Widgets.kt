@@ -321,11 +321,15 @@ class HostView(context: Context) : AppWidgetHostView(context) {
     private var x0 = 0f
     private var y0 = 0f
     private var fired = false
+    // Held: the widget lifts (it can be dragged at once); its menu opens only if the finger stays
+    // still a while longer (owner, 29.11: menu «при долгом удержании, а не сразу»).
+    private val menu = Runnable { if (!dragging) onLongPress?.invoke() }
     private val check = Runnable {
         fired = true
         com.aaideas.launcher.ui.PressGuard.at = System.currentTimeMillis()
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-        onLongPress?.invoke()
+        dragId?.let { com.aaideas.launcher.ui.WidgetDrag.start(it) }
+        postDelayed(menu, 450)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -343,20 +347,21 @@ class HostView(context: Context) : AppWidgetHostView(context) {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 fired = false; dragging = false; x0 = ev.x; y0 = ev.y; lx = ev.rawX; ly = ev.rawY
-                removeCallbacks(check)
+                removeCallbacks(check); removeCallbacks(menu)
                 postDelayed(check, ViewConfiguration.getLongPressTimeout().toLong() - 100)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (fired && dragId != null) {
-                    if (!dragging && (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop)) { dragging = true; com.aaideas.launcher.ui.WidgetDrag.start(dragId!!) }
+                    if (!dragging && (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop)) { dragging = true; removeCallbacks(menu); com.aaideas.launcher.ui.WidgetDrag.onStart() }
                     if (dragging) com.aaideas.launcher.ui.WidgetDrag.move(ev.rawX - lx, ev.rawY - ly)
                     lx = ev.rawX; ly = ev.rawY
                     parent?.requestDisallowInterceptTouchEvent(true)
                 } else if (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop) removeCallbacks(check)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
-                removeCallbacks(check)
+                removeCallbacks(check); removeCallbacks(menu)
                 if (dragging) { dragging = false; com.aaideas.launcher.ui.WidgetDrag.end() }
+                else if (fired && dragId != null) com.aaideas.launcher.ui.WidgetDrag.cancel()
             }
         }
     }

@@ -277,9 +277,11 @@ object WidgetDrag {
     var onStart: () -> Unit = {}
     /** Set by the page that shows the dragged widget: where to put it for a given finger offset. */
     var onDrop: ((Int, androidx.compose.ui.geometry.Offset) -> Unit)? = null
-    fun start(member: Int) { id = member; offset = androidx.compose.ui.geometry.Offset.Zero; onStart() }
+    fun start(member: Int) { id = member; offset = androidx.compose.ui.geometry.Offset.Zero }
     fun move(dx: Float, dy: Float) { if (id != null) offset += androidx.compose.ui.geometry.Offset(dx, dy) }
     fun end() { val m = id ?: return; onDrop?.invoke(m, offset); id = null; offset = androidx.compose.ui.geometry.Offset.Zero }
+    /** Put back without moving (held, then let go). */
+    fun cancel() { id = null; offset = androidx.compose.ui.geometry.Offset.Zero }
 }
 
 /**

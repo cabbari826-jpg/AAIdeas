@@ -158,6 +158,9 @@ private fun DemoInfo(top: String, big: String, bottom: String) {
  * Long press anywhere on the widget, even over its buttons or text: seen before the children
  * (Initial pass), and once it fires the rest of the touch is kept from them.
  */
+/** How long a lifted widget is held still before its menu opens. */
+private const val MENU_HOLD_MS = 450L
+
 fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier = pointerInput(onLongPress, dragId) {
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
@@ -174,24 +177,31 @@ fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier =
             @Suppress("UNREACHABLE_CODE") true
         }
         if (ended == null) {
+            // Held: the widget lifts and can be dragged at once; the menu opens only if the finger
+            // stays still a while longer (owner, 29.11: menu «при долгом удержании, а не сразу»).
             PressGuard.at = System.currentTimeMillis()
-            onLongPress()
-            // Still holding: moving the finger now drags the widget (when it can be dragged).
+            if (dragId != null) WidgetDrag.start(dragId)
+            val lifted = System.currentTimeMillis()
+            var menu = false
             var drag = Offset.Zero
             var dragging = false
             while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val left = MENU_HOLD_MS - (System.currentTimeMillis() - lifted)
+                val ev = if (!menu && !dragging && left > 0) withTimeoutOrNull(left) { awaitPointerEvent(PointerEventPass.Initial) } else awaitPointerEvent(PointerEventPass.Initial)
+                if (ev == null) { menu = true; onLongPress(); continue }
                 val ch = ev.changes.firstOrNull { it.id == down.id }
-                if (dragId != null && ch != null && ch.pressed) {
+                if (ch != null && ch.pressed) {
                     val d = ch.positionChange()
                     drag += d
-                    if (!dragging && (abs(drag.x) > slop || abs(drag.y) > slop)) { dragging = true; WidgetDrag.start(dragId); WidgetDrag.move(drag.x, drag.y) }
-                    else if (dragging) WidgetDrag.move(d.x, d.y)
+                    if (dragId != null) {
+                        if (!dragging && (abs(drag.x) > slop || abs(drag.y) > slop)) { dragging = true; WidgetDrag.onStart(); WidgetDrag.move(drag.x, drag.y) }
+                        else if (dragging) WidgetDrag.move(d.x, d.y)
+                    }
                 }
                 ev.changes.forEach { it.consume() }
                 if (ev.changes.none { it.pressed }) break
             }
-            if (dragging) WidgetDrag.end()
+            if (dragId != null) { if (dragging) WidgetDrag.end() else WidgetDrag.cancel() }
         }
     }
 }
