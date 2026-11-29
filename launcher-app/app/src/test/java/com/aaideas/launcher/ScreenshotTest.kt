@@ -274,6 +274,12 @@ class ScreenshotTest {
             IslandDemo(IslandContent.Call(com.aaideas.launcher.data.Live.Running("Мама", "", System.currentTimeMillis() - 95_000, false, "p.phone", null)), true),
             IslandDemo(IslandContent.Charging(64), true),
             IslandDemo(IslandContent.Notice(com.aaideas.launcher.data.Live.Note("k", "p.mail", "Leyla", "Axşam görüşürük? Saat 7-də kafedə olacam", null, 0L, null)), true),
+            // Redmi 8-style waterdrop at the top centre (about 74 × 28 dp), closed and open.
+            IslandDemo(demoMusic, false, art(), cutoutDp = listOf(169f, 0f, 243f, 28f)),
+            IslandDemo(IslandContent.Charging(64), false, cutoutDp = listOf(169f, 0f, 243f, 28f)),
+            IslandDemo(demoMusic, true, art(), cutoutDp = listOf(169f, 0f, 243f, 28f)),
+            // A hole on the left (some Samsung and Honor phones).
+            IslandDemo(demoMusic, false, art(), cutoutDp = listOf(30f, 10f, 56f, 36f)),
         )
         rule.setContent { Frame { HomeContent(); key(step) { DynamicIsland({}, {}, shots[step]) } } }
         for (i in shots.indices) {

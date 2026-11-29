@@ -79,7 +79,8 @@ sealed interface IslandContent {
 }
 
 /** For screenshot tests: what to show instead of the live state. */
-class IslandDemo(val content: IslandContent?, val expanded: Boolean, val art: ImageBitmap? = null)
+/** For screenshot tests: what to show instead of the live state, and a pretend camera cutout (left, top, right, bottom in dp). */
+class IslandDemo(val content: IslandContent?, val expanded: Boolean, val art: ImageBitmap? = null, val cutoutDp: List<Float>? = null)
 
 private val IslandInk = Color.White
 private val IslandBlack = Color(0xFF050506)
@@ -105,9 +106,20 @@ fun DynamicIsland(
     val cut = remember(view) {
         if (Build.VERSION.SDK_INT >= 28) view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull() else null
     }
-    val centerX: Dp? = cut?.let { with(density) { it.exactCenterX().toDp() } }
-    val camTop: Dp = cut?.let { with(density) { it.top.toDp() } } ?: 8.dp
-    val camH: Dp = cut?.let { with(density) { it.height().toDp() } }?.coerceIn(22.dp, 40.dp) ?: 30.dp
+    // Any cutout shape: a hole (centre or side), a waterdrop or a wide notch. The pill covers it
+    // fully, centred on it, and opens downwards; with no cutout it sits at the top centre.
+    val fake = demo?.cutoutDp
+    val cutL = fake?.get(0)?.dp ?: cut?.let { with(density) { it.left.toDp() } }
+    val cutT = fake?.get(1)?.dp ?: cut?.let { with(density) { it.top.toDp() } }
+    val cutR = fake?.get(2)?.dp ?: cut?.let { with(density) { it.right.toDp() } }
+    val cutB = fake?.get(3)?.dp ?: cut?.let { with(density) { it.bottom.toDp() } }
+    val hasCut = cutL != null && cutT != null && cutR != null && cutB != null
+    val centerX: Dp? = if (hasCut) (cutL!! + cutR!!) / 2 else null
+    val camTop: Dp = if (hasCut) cutT!! else 8.dp
+    val camH: Dp = if (hasCut) (cutB!! - cutT!!).coerceIn(22.dp, 40.dp) else 30.dp
+    val camW: Dp = if (hasCut) (cutR!! - cutL!!) else 0.dp
+    val screenW = with(density) { view.width.toDp() }.takeIf { it > 0.dp } ?: 412.dp
+    val camAt = when { centerX == null -> 0; centerX < screenW / 3 -> -1; centerX > screenW * 2 / 3 -> 1; else -> 0 }
 
     // Charging: shown for a few seconds after the charger goes in.
     var chargingShownUntil by remember { mutableLongStateOf(0L) }
@@ -168,7 +180,7 @@ fun DynamicIsland(
                 ) {
                     if (content != null) {
                         if (open) Expanded(content, tick, null, onOpen, onOpenApp, close = { expanded = false })
-                        else Compact(content, tick, camH, null)
+                        else Compact(content, tick, camH, null, camW)
                     }
                 }
             }
@@ -178,7 +190,7 @@ fun DynamicIsland(
 
     if (open && demo == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
 
-    Box(Modifier.fillMaxWidth().padding(top = camTop - (if (open) 0.dp else 4.dp))) {
+    Box(Modifier.fillMaxWidth().padding(top = (camTop - (if (open) 0.dp else 4.dp)).coerceAtLeast(0.dp))) {
         val align = if (centerX == null) Modifier.align(Alignment.TopCenter) else Modifier
         AnimatedVisibility(
             visible = content != null,
@@ -190,7 +202,15 @@ fun DynamicIsland(
                 val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
                 Box(
                     Modifier
-                        .then(if (centerX != null && !open) Modifier.offset(x = centerX - with(density) { view.width.toDp() } / 2) else Modifier)
+                        .then(
+                            if (centerX == null || open) Modifier
+                            else when (camAt) {
+                                // Side hole: the pill starts (or ends) at the hole, the hole inside its end.
+                                -1 -> Modifier.offset(x = centerX - 10.dp - camGap(camH, camW) / 2 - screenW / 2 + compactWidth(camH, camW) / 2)
+                                1 -> Modifier.offset(x = centerX + 10.dp + camGap(camH, camW) / 2 - screenW / 2 - compactWidth(camH, camW) / 2)
+                                else -> Modifier.offset(x = centerX - screenW / 2)
+                            },
+                        )
                         .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
                         .then(if (open) Modifier.padding(horizontal = 12.dp).fillMaxWidth() else Modifier)
                         .clip(shape)
@@ -200,7 +220,7 @@ fun DynamicIsland(
                 ) {
                     if (content != null) {
                         if (open) Expanded(content, tick, demo?.art, onOpen, onOpenApp, close = { expanded = false })
-                        else Compact(content, tick, camH, demo?.art)
+                        else Compact(content, tick, camH, demo?.art, camW, camAt)
                     }
                 }
             }
@@ -217,12 +237,15 @@ private fun runningText(r: Live.Running, now: Long) = if (r.down) clock(r.base -
 
 /** The small pill: something on the left, the camera in the middle, something on the right. */
 @Composable
-private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?) {
+private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?, camW: Dp = 0.dp, camAt: Int = 0) {
     Row(
         Modifier.height(camH + 8.dp).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val side = camH + 8.dp
+        val gap = camGap(camH, camW)
+        // A hole near the left or right edge sits at that end of the pill; otherwise in the middle.
+        if (camAt < 0) Spacer(Modifier.width(gap))
         Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterStart) {
             when (c) {
                 is IslandContent.Call -> Dot(Color(0xFF34C759), Glyphs.Phone)
@@ -232,7 +255,7 @@ private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?
                 is IslandContent.Charging -> GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 18.dp)
             }
         }
-        Spacer(Modifier.width(camH + 18.dp)) // the camera
+        Spacer(Modifier.width(if (camAt == 0) gap else 12.dp)) // the camera (a wide waterdrop needs more room)
         Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterEnd) {
             when (c) {
                 is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -242,8 +265,14 @@ private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?
                 is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+        if (camAt > 0) Spacer(Modifier.width(gap))
     }
 }
+
+/** Width of the closed pill: two 52 dp sides, the camera gap (side holes: 12 dp between the sides), 10 dp ends. */
+private fun compactWidth(camH: Dp, camW: Dp): Dp = 52.dp * 2 + 20.dp + 12.dp + camGap(camH, camW)
+
+private fun camGap(camH: Dp, camW: Dp): Dp = maxOf(camH + 18.dp, camW + 12.dp)
 
 @Composable
 private fun Dot(color: Color, glyph: androidx.compose.ui.graphics.vector.ImageVector) {
