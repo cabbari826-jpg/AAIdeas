@@ -351,10 +351,11 @@ private fun SmallCircle(glyph: androidx.compose.ui.graphics.vector.ImageVector, 
 
 @Composable
 fun RoundButton(glyph: androidx.compose.ui.graphics.vector.ImageVector, sizeDp: Int, onClick: () -> Unit) {
+    // Plain glyph, no round backing: the whole square stays tappable.
     Box(
-        Modifier.size(sizeDp.dp).glass(CircleShape, extraWhite = 0.12f).clickable(MutableInteractionSource(), null, onClick = onClick),
+        Modifier.size(sizeDp.dp).clickable(MutableInteractionSource(), null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, LocalInk.current.text, (sizeDp * 0.45f).dp) }
+    ) { GlyphIcon(glyph, LocalInk.current.text, (sizeDp * 0.62f).dp) }
 }
 
 // --- Photo ------------------------------------------------------------------------------
