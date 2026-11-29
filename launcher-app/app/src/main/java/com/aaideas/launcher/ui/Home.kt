@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
@@ -105,7 +106,7 @@ class HomeUi(
     /** The clock dragged to another row of the first page. */
     val onClockDrop: (Int) -> Unit = {},
     /** A widget dropped by drag and drop at a column and row of the page it is on. */
-    val onWidgetDrop: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    val onWidgetDrop: (Int, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     /** An icon dropped by drag and drop on a page, column and row. */
     val onAppDrop: (AppEntry, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     /** The search bar above the dock; off, search opens with a swipe up only. */
@@ -119,14 +120,50 @@ const val HOME_PAGE = 0
 fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
     val pages = ui.pages ?: remember(ui.layout) { HomeGrid.pack(ui.layout.favourites + ui.layout.rest, emptyList()) }
     // The status bar's room is kept even while it is hidden for the island, so nothing jumps.
-    Column(modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility).navigationBarsPadding()) {
+    val dragging = WidgetDrag.id != null
+    // Carried to another page: hold the widget or icon at the screen's edge and the page turns
+    // (owner, 29.11: «нельзя переместить виджет из одного экрана на другой»), like Pixel and iOS.
+    val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    androidx.compose.runtime.LaunchedEffect(WidgetDrag.id) {
+        if (WidgetDrag.id == null || WidgetDrag.id == CLOCK_DRAG) return@LaunchedEffect
+        WidgetDrag.origin = pager.currentPage
+        WidgetDrag.shift = 0
+        var held = 0 // steps of 40 ms at the edge
+        while (WidgetDrag.id != null) {
+            val x = WidgetDrag.fingerX
+            val dir = when {
+                x < edge && pager.currentPage > 0 -> -1
+                x > WidgetDrag.width - edge && WidgetDrag.width > 0f && pager.currentPage < pages.size - 1 -> 1
+                else -> 0
+            }
+            held = if (dir == 0) 0 else held + 1
+            // A short hold at the edge, so passing by it does not turn the page; held on, the
+            // next page turns after a longer pause.
+            if (held > 9) {
+                pager.animateScrollToPage(pager.currentPage + dir)
+                WidgetDrag.shift = pager.currentPage - WidgetDrag.origin
+                held = -10
+            }
+            kotlinx.coroutines.delay(40)
+        }
+    }
+    Column(
+        modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility).navigationBarsPadding()
+            .onSizeChangedPx { WidgetDrag.width = it }
+            .pointerInput(Unit) {
+                // Only watches the finger (nothing is consumed): where it is while something is carried.
+                awaitPointerEventScope { while (true) { awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull()?.let { WidgetDrag.fingerX = it.position.x } } }
+            },
+    ) {
         HorizontalPager(
             state = pager,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            beyondViewportPageCount = 1,
+            // While carrying, the page it came from stays alive: it still draws the carried item.
+            beyondViewportPageCount = if (dragging) pages.size else 1,
         ) { page ->
             Box(
                 Modifier.fillMaxSize()
+                    .zIndex(if (dragging && page == WidgetDrag.origin) 1f else 0f)
                     .pointerInput(page) { detectTapGestures(onLongPress = { if (!PressGuard.recent) ui.onEmptyLongPress(page) }) }
                     .pointerInput(Unit) { detectVerticalSwipe(ui.onSwipeDown, ui.onSwipeUp) },
             ) {
@@ -165,6 +202,8 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi, page: Int) {
         val heights = kind.map { when (it) { 1 -> widgetRow; 2 -> clockRow; else -> iconRow } }
         fun top(r: Int) = heights.take(r).fold(0.dp) { acc, h -> acc + h }
         fun span(r: Int, h: Int) = heights.subList(r, r + h).fold(0.dp) { acc, x -> acc + x }
+        // This page's rows, for an item carried here from another page.
+        with(androidx.compose.ui.platform.LocalDensity.current) { WidgetDrag.rows[page] = (0 until HomeGrid.ROWS).map { r -> top(r).toPx() to heights[r].toPx() } }
         for (it in items) {
             when (it) {
                 is HomeGrid.App -> {
@@ -180,16 +219,18 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi, page: Int) {
                             with(density) {
                                 val col = kotlin.math.round((cellW * a.col).toPx() / cellW.toPx() + o.x / cellW.toPx()).toInt().coerceIn(0, HomeGrid.COLS - 1)
                                 val y = (top(a.row) + heights[a.row] / 2).toPx() + o.y
+                                val to = page + WidgetDrag.shift
+                                val rows = WidgetDrag.rows[to] ?: (0 until HomeGrid.ROWS).map { r -> top(r).toPx() to heights[r].toPx() }
                                 var row = 0
                                 var best = Float.MAX_VALUE
-                                for (r in 0 until HomeGrid.ROWS) { val d = kotlin.math.abs((top(r) + heights[r] / 2).toPx() - y); if (d < best) { best = d; row = r } }
-                                ui.onAppDrop(app, page, col, row)
+                                for (r in rows.indices) { val d = kotlin.math.abs(rows[r].first + rows[r].second / 2 - y); if (d < best) { best = d; row = r } }
+                                ui.onAppDrop(app, to, col, row)
                             }
                         }
                     }
                     Box(
                         Modifier.offset(x = cellW * it.col, y = top(it.row) + pad).size(cellW, heights[it.row])
-                            .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x; translationY = WidgetDrag.offset.y; scaleX = 1.1f; scaleY = 1.1f } else Modifier),
+                            .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x + WidgetDrag.shift * WidgetDrag.width; translationY = WidgetDrag.offset.y; scaleX = 1.1f; scaleY = 1.1f } else Modifier),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) }, onLift = { AppDrag.key = app.key })
@@ -232,15 +273,17 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi, page: Int) {
                                 val y = top(w.row).toPx() + o.y
                                 // Any cell of the grid (owner, 29.11: «чтобы внутри сетки был», where I leave it).
                                 val col = kotlin.math.round(x / cellW.toPx()).toInt().coerceIn(0, HomeGrid.COLS - w.w)
+                                val to = page + WidgetDrag.shift
+                                val rows = WidgetDrag.rows[to] ?: (0 until HomeGrid.ROWS).map { r -> top(r).toPx() to heights[r].toPx() }
                                 var row = 0
                                 var best = Float.MAX_VALUE
-                                for (r in 0..HomeGrid.ROWS - w.h) { val d = kotlin.math.abs(top(r).toPx() - y); if (d < best) { best = d; row = r } }
-                                ui.onWidgetDrop(id, col, row)
+                                for (r in 0..HomeGrid.ROWS - w.h) { val d = kotlin.math.abs(rows[r].first - y); if (d < best) { best = d; row = r } }
+                                ui.onWidgetDrop(id, to, col, row)
                             }
                         }
                     }
                     val mod = Modifier.offset(x = left, y = top(it.row)).size(right - left, span(it.row, it.h) - gap)
-                        .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x; translationY = WidgetDrag.offset.y; scaleX = 1.04f; scaleY = 1.04f; shape = WidgetShape; shadowElevation = 24f } else Modifier)
+                        .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x + WidgetDrag.shift * WidgetDrag.width; translationY = WidgetDrag.offset.y; scaleX = 1.04f; scaleY = 1.04f; shape = WidgetShape; shadowElevation = 24f } else Modifier)
                     if (members.size == 1) Member(members[0], ui, mod.clip(WidgetShape))
                     else key(members) { WidgetStack(members, mod) { id, m -> Member(id, ui, m) } }
                 }
@@ -307,11 +350,19 @@ object WidgetDrag {
     var onStart: () -> Unit = {}
     /** Set by the page that shows the dragged widget: where to put it for a given finger offset. */
     var onDrop: ((Int, androidx.compose.ui.geometry.Offset) -> Unit)? = null
-    fun start(member: Int) { id = member; offset = androidx.compose.ui.geometry.Offset.Zero }
+    /** Where the finger is across the screen, and the screen's width (px). */
+    var fingerX = 0f
+    var width = 0f
+    /** The page the carried item came from, and how many pages it has been carried since. */
+    var origin = -1
+    var shift by androidx.compose.runtime.mutableIntStateOf(0)
+    /** Each page's rows (top, height in px), so an item lands on the row it is let go at. */
+    val rows = HashMap<Int, List<Pair<Float, Float>>>()
+    fun start(member: Int) { id = member; offset = androidx.compose.ui.geometry.Offset.Zero; shift = 0 }
     fun move(dx: Float, dy: Float) { if (id != null) offset += androidx.compose.ui.geometry.Offset(dx, dy) }
-    fun end() { val m = id ?: return; onDrop?.invoke(m, offset); id = null; offset = androidx.compose.ui.geometry.Offset.Zero }
+    fun end() { val m = id ?: return; onDrop?.invoke(m, offset); id = null; offset = androidx.compose.ui.geometry.Offset.Zero; shift = 0 }
     /** Put back without moving (held, then let go). */
-    fun cancel() { id = null; offset = androidx.compose.ui.geometry.Offset.Zero }
+    fun cancel() { id = null; offset = androidx.compose.ui.geometry.Offset.Zero; shift = 0 }
 }
 
 /**
@@ -436,3 +487,5 @@ private fun MakeDefaultCard(ui: HomeUi) {
 }
 
 fun capital(s: String) = s.replaceFirstChar { it.titlecase(ru) }
+
+private fun Modifier.onSizeChangedPx(onWidth: (Float) -> Unit) = onSizeChanged { onWidth(it.width.toFloat()) }

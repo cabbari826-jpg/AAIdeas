@@ -500,6 +500,26 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/icons-free.png")
     }
 
+    /** Carrying an icon to the page before: held at the left edge, the page turns under it. */
+    @Test fun crossPageDrag() {
+        rule.setContent { Frame { HomeContent(page = 1, widgets = emptyList()) } }
+        val w = rule.onRoot().fetchSemanticsNode().size.width.toFloat()
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(w * 0.165f, 170f)) }
+        rule.mainClock.advanceTimeBy(700)
+        rule.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(w * 0.12f, 400f)) }
+        rule.mainClock.advanceTimeBy(100)
+        rule.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(10f, 900f)) }
+        rule.mainClock.advanceTimeBy(1200)
+        rule.onRoot().captureRoboImage("screenshots/drag-carried.png")
+        rule.onRoot().performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(w * 0.5f, 700f)) }
+        rule.mainClock.advanceTimeBy(300)
+        rule.onRoot().captureRoboImage("screenshots/drag-carried2.png")
+        rule.onRoot().performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onRoot().captureRoboImage("screenshots/drag-dropped.png")
+    }
+
     /** Search: «Отмена» beside the field; pulling the list down or tapping beside closes it. */
     @Test fun search() {
         rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.SearchOverlay(layout.favourites + layout.rest, icons, emptyMap(), 60.dp, { _, _ -> }, { _, _ -> }, {}, {}) } }
