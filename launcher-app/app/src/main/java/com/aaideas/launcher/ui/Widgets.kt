@@ -226,7 +226,7 @@ fun MediaSourcesOverlay(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    GlassAppIcon(icons[app.key], app.label, 36.dp, colors[app.key])
+                    GlassAppIcon(icons[app.key], app.label, 36.dp, colors[app.key], pkg = app.packageName)
                     Text(app.label, color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     if (app.packageName == current) GlyphIcon(Glyphs.Check, ink.text, 20.dp)
                 }

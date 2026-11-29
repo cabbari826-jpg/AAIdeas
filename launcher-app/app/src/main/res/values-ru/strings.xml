@@ -150,7 +150,7 @@
     <string name="clock_font_system">Системный</string>
     <string name="clock_font_serif">С засечками</string>
     <string name="sec_about">О ПРИЛОЖЕНИИ</string>
-    <string name="about_fonts">Шрифты часов: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). Лицензия SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Шрифты часов: Onest (The Onest Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Sora (The Sora Project Authors), Anybody (The Anybody Project Authors), Newsreader (The Newsreader Project Authors), Red Hat Display (The Red Hat Project Authors), Urbanist (The Urbanist Project Authors), Climate Crisis (The Climate Crisis Project Authors), Manrope (The Manrope Project Authors), Geologica (The Geologisk Project Authors). Лицензия SIL Open Font License 1.1.</string>
     <string name="sec_depth">ОБЪЁМНЫЕ ОБОИ</string>
     <string name="depth_on">Объект перед часами</string>
     <string name="depth_note">Гора, питомец или люди на фото встают перед временем. Всё делается на телефоне.</string>

@@ -495,11 +495,16 @@ class MainActivity : ComponentActivity() {
             val fade = android.app.ActivityOptions.makeCustomAnimation(this@MainActivity, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
             if (bounds.width() <= 0 || launching != null) { repo.launch(app, bounds, fade); return }
             val icon = repo.icons[app.key]
-            launching = LaunchTile(r, Color(prefs.colors[app.key] ?: icon?.color ?: 0xFF64748B.toInt()), icon?.field?.takeIf { prefs.colors[app.key] == null }, icon?.glyph?.takeIf { icon.whiteGlyph })
+            launching = LaunchTile(r, Color(prefs.colors[app.key] ?: icon?.let { if (com.aaideas.launcher.ui.manyHues(it)) 0xFF3A3F47.toInt() else it.color } ?: 0xFF64748B.toInt()), null, icon?.glyph?.takeIf { icon.whiteGlyph })
             scope.launch {
                 grow.snapTo(0f)
                 grow.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                repo.launch(app, bounds, fade)
+                // The tile now covers the screen: the app scales up from the whole screen, so it seems
+                // to appear inside the tile. (A plain custom animation is often replaced by the system's
+                // sideways app-to-app slide, above all while Şüşə is not the default home app.)
+                val dv = this@MainActivity.window.decorView
+                val full = android.app.ActivityOptions.makeScaleUpAnimation(dv, 0, 0, dv.width, dv.height).toBundle()
+                repo.launch(app, bounds, full)
                 // If the app did not open (or once it has), clear the tile.
                 delay(1500)
                 launching = null

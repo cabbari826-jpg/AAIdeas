@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +39,7 @@ import com.aaideas.launcher.data.GlassIcon
 
 /** Glass tile with the app's glyph; tinted with the app's colour (or the one picked in "Цвет стекла"). */
 @Composable
-fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, modifier: Modifier = Modifier) {
+fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, modifier: Modifier = Modifier, pkg: String? = null) {
     // Icons in many colours (Chrome, Photos, Maps) average out to a muddy olive; they get graphite glass instead.
     val multi = remember(icon) { customColor == null && icon != null && manyHues(icon) }
     val color = customColor ?: (if (multi) 0xFF3A3F47.toInt() else null) ?: icon?.color ?: 0xFF64748B.toInt()
@@ -49,7 +51,10 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             .glass(IconShape, tint = Color(color), tint2 = androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.22f), tintScale = 1f),
         contentAlignment = Alignment.Center,
     ) {
-        if (icon != null && !icon.whiteGlyph) {
+        if (pkg != null && pkg in CLOCK_APPS) {
+            // The clock app shows the real time, like on Pixel and iPhone.
+            LiveClockGlyph(Color(icon?.glyphColor ?: 0xFFFFFFFF.toInt()))
+        } else if (icon != null && !icon.whiteGlyph) {
             // An icon with no glyph to pull out (photo-like art): the original, in our shape.
             Image(icon.glyph, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(IconShape))
@@ -60,6 +65,41 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             // Until the icon is processed (first second after start): the first letter.
             Text(label.take(1).uppercase(), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+/** Clock apps of the common phone makers: their icon shows the real time. */
+val CLOCK_APPS = setOf(
+    "com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage",
+    "com.oneplus.deskclock", "com.coloros.alarmclock", "com.oplus.alarmclock", "com.huawei.deskclock",
+    "com.miui.clock", "com.transsion.deskclock", "com.motorola.timeweatherwidget",
+)
+
+/** An analog clock face in the glyph colour; the hands move every minute (the second hand would waste battery). */
+@Composable
+fun LiveClockGlyph(color: Color) {
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000 - now % 60_000 + 50) }
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val m = cal.get(java.util.Calendar.MINUTE); val h = cal.get(java.util.Calendar.HOUR) + m / 60f
+        val c = center; val r = size.minDimension * 0.30f
+        val w = size.minDimension * 0.045f
+        drawCircle(color, r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+        for (i in 0 until 12 step 3) {
+            val a = Math.toRadians(i * 30.0 - 90)
+            val p1 = androidx.compose.ui.geometry.Offset(c.x + (r * 0.78f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.78f) * kotlin.math.sin(a).toFloat())
+            drawCircle(color.copy(alpha = 0.7f), w * 0.45f, p1)
+        }
+        fun hand(turns: Float, len: Float, width: Float) {
+            val a = Math.toRadians(turns * 360.0 - 90)
+            drawLine(color, c, androidx.compose.ui.geometry.Offset(c.x + len * kotlin.math.cos(a).toFloat(), c.y + len * kotlin.math.sin(a).toFloat()), width, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        hand(h / 12f, r * 0.5f, w * 1.3f)
+        hand(m / 60f, r * 0.75f, w)
+        drawCircle(color, w * 0.9f, c)
     }
 }
 
@@ -103,7 +143,7 @@ fun AppCell(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        GlassAppIcon(icon, app.label, iconSize, customColor, Modifier.onGloballyPositioned { holder[0] = it })
+        GlassAppIcon(icon, app.label, iconSize, customColor, Modifier.onGloballyPositioned { holder[0] = it }, pkg = app.packageName)
         if (showLabel) {
             Text(
                 app.label,

@@ -135,7 +135,9 @@ class ScreenshotTest {
         Triple("Маркет", "bag", 0xFF16A34A), Triple("Избранное", "star", 0xFFF59E0B), Triple("Здоровье", "heart", 0xFFE11D48), Triple("Книги", "book", 0xFFA16207),
         Triple("Часы", "clock", 0xFF334155), Triple("Файлы", "folder", 0xFF2563EB), Triple("Калькулятор", "calc", 0xFFF97316), Triple("Настройки", "gear", 0xFF64748B),
     )
-    private val apps = sample.map { (n, k, _) -> AppEntry("p.$k/.A#0", n, ComponentName("p.$k", "p.$k.A"), null) }
+    // The clock app has a real clock package, so its icon shows the live time.
+    private fun pkgOf(k: String) = if (k == "clock") "com.google.android.deskclock" else "p.$k"
+    private val apps = sample.map { (n, k, _) -> AppEntry("p.$k/.A#0", n, ComponentName(pkgOf(k), "p.$k.A"), null) }
     private val icons = sample.associate { (_, k, c) -> "p.$k/.A#0" to GlassIcon(glyph(k, 180).asImageBitmap(), c.toInt(), true) }
     private val layout = HomeLayout.arrange(apps, listOf("p.phone", "p.msg", "p.web", "p.cam"), listOf("p.photo", "p.mail", "p.map", "p.music"), emptySet())
 
@@ -260,7 +262,7 @@ class ScreenshotTest {
     /** Long press on the clock: the editor at the bottom, the clock above as the live preview. */
     @Test fun clockEditor() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.SHOULDERS); changeClockWeight(500); changeClockGlass(true) }
+        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.BRICOLAGE); changeClockWeight(500); changeClockGlass(true) }
         rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass)) {
             HomeContent(); com.aaideas.launcher.ui.ClockOverlay(prefs) {}
         } } }
@@ -275,7 +277,7 @@ class ScreenshotTest {
     private fun clockGallery(glass: Boolean, weight: Int) {
         rule.setContent { Frame {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 30.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                for (f in com.aaideas.launcher.ui.ClockFont.entries) com.aaideas.launcher.ui.ClockText("20:40", 76.sp, com.aaideas.launcher.ui.ClockStyle(f, weight, glass))
+                for (f in com.aaideas.launcher.ui.ClockFont.entries) com.aaideas.launcher.ui.ClockText("20:40", 58.sp, com.aaideas.launcher.ui.ClockStyle(f, weight, glass))
             }
         } }
         rule.onRoot().captureRoboImage("screenshots/clock-${if (glass) "glass" else "plain"}-$weight.png")
@@ -285,9 +287,9 @@ class ScreenshotTest {
      * Volumetric wallpaper on the owner's own photo: DEPTH_WALL is the photo and DEPTH_FG its
      * cut-out (made off the phone for the test; on the phone ML Kit makes it). Neither is in the repo.
      */
-    @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.UNBOUNDED, 700, false), true)
-    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SHOULDERS, 600, true), true)
-    @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.UNBOUNDED, 700, false), false)
+    @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false), true)
+    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.BRICOLAGE, 600, true), true)
+    @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false), false)
 
     private fun depth(name: String, style: com.aaideas.launcher.ui.ClockStyle, on: Boolean) {
         val wallPath = System.getenv("DEPTH_WALL") ?: return

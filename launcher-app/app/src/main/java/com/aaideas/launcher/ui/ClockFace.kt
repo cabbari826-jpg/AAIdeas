@@ -59,13 +59,17 @@ import com.aaideas.launcher.data.Prefs
  */
 enum class ClockFont(val res: Int?, val generic: FontFamily?, val min: Int, val max: Int, val label: String?) {
     SYSTEM(null, FontFamily.SansSerif, 100, 900, null),
-    SERIF(null, FontFamily.Serif, 400, 700, null),
-    OUTFIT(R.font.clock_outfit, null, 100, 900, "Outfit"),
-    FRAUNCES(R.font.clock_fraunces, null, 100, 900, "Fraunces"),
-    SHOULDERS(R.font.clock_shoulders, null, 100, 900, "Big Shoulders"),
-    UNBOUNDED(R.font.clock_unbounded, null, 200, 900, "Unbounded"),
-    NUNITO(R.font.clock_nunito, null, 200, 900, "Nunito"),
-    GROTESK(R.font.clock_grotesk, null, 300, 700, "Space Grotesk");
+    ONEST(R.font.clock_onest, null, 100, 900, "Onest"),
+    SYNE(R.font.clock_syne, null, 400, 800, "Syne"),
+    BRICOLAGE(R.font.clock_bricolage, null, 200, 800, "Bricolage"),
+    SORA(R.font.clock_sora, null, 100, 800, "Sora"),
+    ANYBODY(R.font.clock_anybody, null, 100, 900, "Anybody"),
+    NEWSREADER(R.font.clock_newsreader, null, 200, 800, "Newsreader"),
+    REDHAT(R.font.clock_redhat, null, 300, 900, "Red Hat"),
+    URBANIST(R.font.clock_urbanist, null, 100, 900, "Urbanist"),
+    CLIMATE(R.font.clock_climate, null, 400, 400, "Climate Crisis"),
+    MANROPE(R.font.clock_manrope, null, 200, 800, "Manrope"),
+    GEOLOGICA(R.font.clock_geologica, null, 100, 900, "Geologica");
 
     fun clamp(w: Int) = w.coerceIn(min, max)
 
@@ -73,11 +77,11 @@ enum class ClockFont(val res: Int?, val generic: FontFamily?, val min: Int, val 
     @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
     fun family(weight: Int): FontFamily {
         val w = clamp(weight)
-        return res?.let { FontFamily(Font(it, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))) } ?: generic!!
+        return res?.let { if (min == max) FontFamily(Font(it)) else FontFamily(Font(it, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))) } ?: generic!!
     }
 
     @Composable
-    fun title(): String = label ?: stringResource(if (this == SYSTEM) R.string.clock_font_system else R.string.clock_font_serif)
+    fun title(): String = label ?: stringResource(R.string.clock_font_system)
 }
 
 data class ClockStyle(val font: ClockFont = ClockFont.SYSTEM, val weight: Int = 300, val glass: Boolean = false)
@@ -177,7 +181,7 @@ fun ClockOverlay(p: Prefs, onDismiss: () -> Unit) {
     }
 }
 
-/** Font tiles (two rows of four), the weight slider and plain / liquid glass. */
+/** Font tiles (three rows of four), the weight slider and plain / liquid glass. */
 @Composable
 fun ClockEditor(p: Prefs) {
     val ink = LocalInk.current
