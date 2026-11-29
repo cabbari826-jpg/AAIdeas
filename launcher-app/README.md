@@ -43,3 +43,12 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Clock: 8 fonts, weight, liquid glass digits; editor on long press.
 - Volumetric wallpaper (premium): the photo's subject stands in front of the clock (on-device ML Kit).
 - 120 Hz and a smoothness / battery benchmark in settings.
+
+## 0.5
+- «Оформление» screen: wallpaper, clock, volumetric wallpaper, icons and glass in one place (long press on the clock or on an empty spot).
+- Clock styles swipe in a live preview: 4 digital (Классика, Линия, Стопка, Карточки) and 16 analog faces, incl. complications (date, moon phase, phone and headphone battery) and an open-heart movement.
+- 29 clock fonts picked by the owner (28 OFL + Roboto); weight, size, colour (auto, wallpaper's two colours, white, black, own), liquid glass, soft shadow with a strength setting.
+- Smooth menu and window animations, with a switch to turn them off.
+- Icon engine smooths jagged edges; third-party icon packs (Nova / ADW format).
+- Liquid lens: shared and cached, smoother rim; clock app icon shows the real time; graphite glass for many-colour icons.
+- «Премиум (тест)» switch in test builds.
