@@ -65,41 +65,40 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Clock fonts: 26 open fonts (SIL OFL 1.1, none with a Reserved Font Name; credited in
- * Settings → About), cut down to the digits and the colon (6–40 KB each), and Android's own four.
+ * Clock fonts, chosen by the owner (29.11): 28 open fonts (SIL OFL 1.1, none with a Reserved Font
+ * Name; credited in Settings → About), cut down to the digits and the colon, and Android's Roboto.
  * [min]..[max] is the weight range; a font with one weight has min == max.
  */
 enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: Int, val label: String) {
     ROBOTO(null, "sans-serif", 100, 900, "Roboto"),
-    ROBOTO_CONDENSED(null, "sans-serif-condensed", 300, 700, "Roboto Condensed"),
-    NOTO_SERIF(null, "serif", 400, 700, "Noto Serif"),
-    MONO(null, "monospace", 400, 400, "Mono"),
     INTER(R.font.clock_inter, null, 100, 900, "Inter"),
     MANROPE(R.font.clock_manrope, null, 200, 800, "Manrope"),
     ONEST(R.font.clock_onest, null, 100, 900, "Onest"),
     OUTFIT(R.font.clock_outfit, null, 100, 900, "Outfit"),
-    URBANIST(R.font.clock_urbanist, null, 100, 900, "Urbanist"),
     JOST(R.font.clock_jost, null, 100, 900, "Jost"),
     SORA(R.font.clock_sora, null, 100, 800, "Sora"),
     GEOLOGICA(R.font.clock_geologica, null, 100, 900, "Geologica"),
     MONTSERRAT(R.font.clock_montserrat, null, 100, 900, "Montserrat"),
+    FAMILJEN(R.font.clock_familjen, null, 400, 700, "Familjen Grotesk"),
+    RUBIK(R.font.clock_rubik, null, 300, 900, "Rubik"),
+    FREDOKA(R.font.clock_fredoka, null, 300, 700, "Fredoka"),
     SYNE(R.font.clock_syne, null, 400, 800, "Syne"),
-    BRICOLAGE(R.font.clock_bricolage, null, 200, 800, "Bricolage"),
     UNBOUNDED(R.font.clock_unbounded, null, 200, 900, "Unbounded"),
-    SPACE_GROTESK(R.font.clock_spacegrotesk, null, 300, 700, "Space Grotesk"),
-    ANYBODY(R.font.clock_anybody, null, 100, 900, "Anybody"),
     BIG_SHOULDERS(R.font.clock_bigshoulders, null, 100, 900, "Big Shoulders"),
     OSWALD(R.font.clock_oswald, null, 200, 700, "Oswald"),
-    BEBAS(R.font.clock_bebasneue, null, 400, 400, "Bebas Neue"),
     CLIMATE(R.font.clock_climate, null, 400, 400, "Climate Crisis"),
     TEKTUR(R.font.clock_tektur, null, 400, 900, "Tektur"),
+    TEKO(R.font.clock_teko, null, 300, 700, "Teko"),
+    MICHROMA(R.font.clock_michroma, null, 400, 400, "Michroma"),
     FRAUNCES(R.font.clock_fraunces, null, 100, 900, "Fraunces"),
     NEWSREADER(R.font.clock_newsreader, null, 200, 800, "Newsreader"),
     INSTRUMENT(R.font.clock_instrument, null, 400, 400, "Instrument Serif"),
     GLOOCK(R.font.clock_gloock, null, 400, 400, "Gloock"),
+    BODONI(R.font.clock_bodoni, null, 400, 900, "Bodoni Moda"),
     JETBRAINS(R.font.clock_jetbrains, null, 100, 800, "JetBrains Mono"),
     DOTO(R.font.clock_doto, null, 100, 900, "Doto"),
-    SIXTYFOUR(R.font.clock_sixtyfour, null, 400, 400, "Sixtyfour");
+    SIXTYFOUR(R.font.clock_sixtyfour, null, 400, 400, "Sixtyfour"),
+    MAJOR_MONO(R.font.clock_majormono, null, 400, 400, "Major Mono Display");
 
     val variable get() = min < max
     fun clamp(w: Int) = w.coerceIn(min, max)
@@ -130,7 +129,7 @@ enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: 
 enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
     CLASSIC(2, ClockFont.INTER, 500),
     LINE(2, ClockFont.MANROPE, 200),
-    STACK(4, ClockFont.BRICOLAGE, 800),
+    STACK(4, ClockFont.RUBIK, 800),
     CARDS(2, ClockFont.ONEST, 500),
 }
 

@@ -292,7 +292,7 @@ class ScreenshotTest {
     @Test fun clockStackWall() = homeClock("stack-wall", L(D.STACK, T.WALL))
     @Test fun clockStackOwn() = homeClock("stack-own", L(D.STACK, T.OWN, font = F.FRAUNCES, weight = 700, hue = 25, intensity = 70))
     @Test fun clockCardsAuto() = homeClock("cards-auto", L(D.CARDS))
-    @Test fun clockCardsGlass() = homeClock("cards-glass", L(D.CARDS, T.WHITE, glass = true, font = F.BEBAS))
+    @Test fun clockCardsGlass() = homeClock("cards-glass", L(D.CARDS, T.WHITE, glass = true, font = F.TEKO))
     @Test fun clockStackDoto() = homeClock("stack-doto", L(D.STACK, T.WHITE, font = F.DOTO, weight = 900))
 
     private fun homeClock(tag: String, look: L) {
