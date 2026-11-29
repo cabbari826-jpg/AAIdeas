@@ -48,6 +48,9 @@ class Prefs(context: Context) {
     fun changeTintStrength(v: Int) { tintStrength = v; sp.edit().putInt("tint", v).apply() }
     fun changeIconScale(v: Int) { iconScale = v; sp.edit().putInt("iconScale", v).apply() }
     fun changeLabels(v: Boolean) { labels = v; sp.edit().putBoolean("labels", v).apply() }
+    /** The search bar above the dock (search still opens with a swipe up). */
+    var searchBar by mutableStateOf(sp.getBoolean("searchBar", true)); private set
+    fun changeSearchBar(v: Boolean) { searchBar = v; sp.edit().putBoolean("searchBar", v).apply() }
     fun changeDarkInk(v: Boolean) { darkInk = v; sp.edit().putBoolean("darkInk", v).apply() }
     fun changeWallpaper(v: WallpaperKind) { wallpaper = v; sp.edit().putString("wallpaper", v.name).apply() }
     fun changeLiquid(v: Boolean) { liquid = v; sp.edit().putBoolean("liquid", v).apply() }

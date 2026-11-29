@@ -645,6 +645,7 @@ class MainActivity : ComponentActivity() {
                         onClock = { safeStart(Intent(AlarmClock.ACTION_SHOW_ALARMS)) },
                         onClockLongPress = { overlay = Overlay.ClockMenu },
                         onClockDrop = { row -> prefs.changeClockRow(row) },
+                        searchBar = prefs.searchBar,
                         onAppDrop = { app, page, col, row -> prefs.changeAppSpots(HomeGrid.move(homePages, app.key, page, col, row)) },
                         onWidgetDrop = { id, col, row -> widgets.drop(id, HomeGrid.pageOf(homePages, id).coerceAtLeast(0), col, row) },
                         onCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },

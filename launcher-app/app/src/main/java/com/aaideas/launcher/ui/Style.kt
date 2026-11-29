@@ -148,6 +148,7 @@ private fun StylePage(ui: StyleUi) {
             IconPackRow(ui)
             Sep()
             SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
+            SwitchRow(stringResource(R.string.search_bar), p.searchBar, p::changeSearchBar)
             Sep()
             ChoiceRow(stringResource(R.string.text_color), listOf(InkMode.AUTO to stringResource(R.string.auto), InkMode.DARK to stringResource(R.string.dark), InkMode.LIGHT to stringResource(R.string.white)), p.inkMode, p::changeInkMode)
         }

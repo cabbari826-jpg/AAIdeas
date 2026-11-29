@@ -252,4 +252,5 @@
         <item quantity="one">%d vidcet</item>
         <item quantity="other">%d vidcet</item>
     </plurals>
+    <string name="search_bar">Ana ekranda axtarış sətri</string>
 </resources>

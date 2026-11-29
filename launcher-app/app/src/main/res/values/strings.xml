@@ -253,4 +253,5 @@
         <item quantity="one">%d widget</item>
         <item quantity="other">%d widgets</item>
     </plurals>
+    <string name="search_bar">Search bar on home</string>
 </resources>

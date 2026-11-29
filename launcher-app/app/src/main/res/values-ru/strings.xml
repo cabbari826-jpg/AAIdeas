@@ -256,4 +256,5 @@
         <item quantity="many">%d виджетов</item>
         <item quantity="other">%d виджета</item>
     </plurals>
+    <string name="search_bar">Строка поиска на главном экране</string>
 </resources>

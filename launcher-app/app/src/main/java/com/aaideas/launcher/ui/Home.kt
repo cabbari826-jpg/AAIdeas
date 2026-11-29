@@ -108,6 +108,8 @@ class HomeUi(
     val onWidgetDrop: (Int, Int, Int) -> Unit = { _, _, _ -> },
     /** An icon dropped by drag and drop on a page, column and row. */
     val onAppDrop: (AppEntry, Int, Int, Int) -> Unit = { _, _, _, _ -> },
+    /** The search bar above the dock; off, search opens with a swipe up only. */
+    val searchBar: Boolean = true,
 )
 
 /** Page 0 is the main home screen (clock on top), then more pages; widgets sit among the icons. */
@@ -133,7 +135,8 @@ fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
             }
         }
         PageDots(count = pages.size, current = pager.currentPage)
-        SearchPill(onClick = ui.onSearch, modifier = Modifier.padding(horizontal = SIDE).padding(top = 14.dp, bottom = 16.dp))
+        if (ui.searchBar) SearchPill(onClick = ui.onSearch, modifier = Modifier.padding(horizontal = SIDE).padding(top = 14.dp, bottom = 16.dp))
+        else Spacer(Modifier.height(14.dp))
         Dock(ui, Modifier.padding(horizontal = SIDE).padding(bottom = 18.dp))
     }
 }
