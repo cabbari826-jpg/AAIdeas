@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import com.aaideas.launcher.ui.glass
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -38,6 +40,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.PathParser
@@ -339,6 +343,98 @@ class ScreenshotTest {
             }
         }
         rule.onRoot().captureRoboImage("screenshots/hard-icons.png")
+    }
+
+    /**
+     * Icons drawn like the owner's Google apps and a few others (Photos, Gmail, Chrome, Maps,
+     * McDonald's, Instagram): top row original, bottom row 0.4 with the colours kept in the glass.
+     */
+    @Test fun colourIcons() {
+        val big = 324; val m = big / 2f
+        val res = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        fun layer(draw: (Canvas, Paint) -> Unit) = android.graphics.drawable.BitmapDrawable(res,
+            Bitmap.createBitmap(big, big, Bitmap.Config.ARGB_8888).apply { draw(Canvas(this), Paint(Paint.ANTI_ALIAS_FLAG)) })
+        fun color(c: Long) = android.graphics.drawable.ColorDrawable(c.toInt())
+        val R = 0xFFEA4335; val B = 0xFF4285F4; val G = 0xFF34A853; val Y = 0xFFFBBC04
+        val photos = android.graphics.drawable.AdaptiveIconDrawable(color(0xFFFFFFFF), layer { c, p ->
+            // four petals around the centre, Google colours
+            for ((i, col) in longArrayOf(R, Y, G, B).withIndex()) {
+                p.color = col.toInt()
+                c.save(); c.rotate(i * 90f, m, m)
+                c.drawArc(RectF(m - 64, m - 64, m, m), 90f, 180f, true, p)
+                c.drawRect(m - 32, m - 64, m, m, p)
+                c.restore()
+            }
+        }, null)
+        val gmail = android.graphics.drawable.AdaptiveIconDrawable(color(0xFFFFFFFF), layer { c, p ->
+            p.style = Paint.Style.STROKE; p.strokeWidth = 26f; p.strokeCap = Paint.Cap.ROUND
+            p.color = B.toInt(); c.drawLine(m - 60, m + 50, m - 60, m - 40, p)
+            p.color = G.toInt(); c.drawLine(m + 60, m + 50, m + 60, m - 40, p)
+            p.color = R.toInt(); c.drawLine(m - 60, m - 40, m, m + 5, p); c.drawLine(m, m + 5, m + 60, m - 40, p)
+            p.color = Y.toInt(); c.drawPoint(m + 60, m - 40, p)
+        }, null)
+        val chrome = android.graphics.drawable.AdaptiveIconDrawable(color(0xFFFFFFFF), layer { c, p ->
+            for ((i, col) in longArrayOf(R, Y, G).withIndex()) { p.color = col.toInt(); c.drawArc(RectF(m - 70, m - 70, m + 70, m + 70), -150f + i * 120f, 120f, true, p) }
+            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(m, m, 32f, p); p.color = B.toInt(); c.drawCircle(m, m, 24f, p)
+        }, null)
+        val maps = android.graphics.drawable.AdaptiveIconDrawable(color(0xFFFFFFFF), layer { c, p ->
+            p.color = G.toInt(); c.drawCircle(m, m - 18, 50f, p)
+            p.color = B.toInt(); c.drawRect(m - 50, m - 18, m, m + 10, p)
+            p.color = R.toInt(); c.drawCircle(m + 18, m - 40, 22f, p)
+            p.color = Y.toInt(); val path = android.graphics.Path().apply { moveTo(m - 30, m + 20); lineTo(m + 30, m + 20); lineTo(m, m + 70); close() }; c.drawPath(path, p)
+            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(m, m - 18, 16f, p)
+        }, null)
+        val mcd = android.graphics.drawable.AdaptiveIconDrawable(color(0xFFDA291C), layer { c, p ->
+            p.color = 0xFFFFC72C.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 22f
+            c.drawArc(RectF(m - 70, m - 50, m, m + 110), 180f, 180f, false, p); c.drawArc(RectF(m, m - 50, m + 70, m + 110), 180f, 180f, false, p)
+        }, null)
+        val insta = android.graphics.drawable.AdaptiveIconDrawable(android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BL_TR, intArrayOf(0xFFFEDA75.toInt(), 0xFFD62976.toInt(), 0xFF4F5BD5.toInt())), layer { c, p ->
+            p.color = 0xFFFFFFFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 14f
+            c.drawRoundRect(RectF(m - 56, m - 56, m + 56, m + 56), 30f, 30f, p); c.drawCircle(m, m, 26f, p)
+        }, null)
+        val list = listOf(photos, gmail, chrome, maps, mcd, insta)
+        val processed = list.map { IconProcessor.process(it, 216) }
+        rule.setContent {
+            Frame {
+                Column(Modifier.fillMaxSize().padding(top = 120.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for (d in list) Image(d.toBitmap(216, 216).asImageBitmap(), null, Modifier.size(52.dp).clip(RoundedCornerShape(30)))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) { for (p in processed) GlassAppIcon(p, "", 52.dp, null, Modifier) }
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/colour-icons.png")
+    }
+
+    /** Plain glass tiles at fixed spots, plus the raw wallpaper, for the liquid-glass comparison. */
+    @Test fun glassDemo() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        java.io.File("screenshots").mkdirs()
+        java.io.FileOutputStream("screenshots/wall.png").use { Wallpaper.render(ctx, WallpaperKind.SEA, 1236, 2676).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        rule.setContent {
+            Frame {
+                Box(Modifier.fillMaxSize()) {
+                    val d = 3f
+                    @Composable fun tile(x: Int, y: Int, w: Int, h: Int, r: androidx.compose.ui.graphics.Shape) =
+                        Box(Modifier.offset((x / d).dp, (y / d).dp).size((w / d).dp, (h / d).dp).glass(r))
+                    tile(66, 300, 1104, 480, RoundedCornerShape(34.dp))
+                    for (i in 0 until 4) tile(93 + i * 270, 900, 180, 180, RoundedCornerShape(30))
+                    tile(66, 1200, 1104, 156, RoundedCornerShape(26.dp))
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/glass-plain.png")
+    }
+
+    @Test fun settingsStatusBar() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, previews, emptyList(), false, {}, {}, {}, {})) } }
+        rule.onNodeWithText("Чёрные").performScrollTo()
+        rule.onRoot().captureRoboImage("screenshots/settings-statusbar.png")
     }
 
     @Suppress("unused") private fun block() = runBlocking { }

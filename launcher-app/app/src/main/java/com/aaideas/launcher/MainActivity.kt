@@ -61,6 +61,13 @@ import com.aaideas.launcher.data.WeatherNow
 import com.aaideas.launcher.ui.AppMenuOverlay
 import com.aaideas.launcher.ui.Backdrop
 import com.aaideas.launcher.ui.GlassStyle
+import com.aaideas.launcher.data.StatusIcons
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import com.aaideas.launcher.ui.HOME_PAGE
 import com.aaideas.launcher.ui.WidgetMenuOverlay
 import com.aaideas.launcher.ui.WidgetPage
@@ -70,6 +77,8 @@ import com.aaideas.launcher.data.WidgetRepository
 import android.appwidget.AppWidgetManager
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.aaideas.launcher.ui.LiquidLens
 import com.aaideas.launcher.ui.HomeScreen
 import com.aaideas.launcher.ui.HomeUi
@@ -95,6 +104,38 @@ private sealed interface Overlay {
     data class Menu(val app: AppEntry, val anchor: Rect, val shortcuts: List<ShortcutInfo>) : Overlay
     data object WidgetPicker : Overlay
     data class WidgetMenu(val id: Int) : Overlay
+}
+
+/** The tile that grows out of a tapped icon while its app starts. */
+private class LaunchTile(val from: Rect, val color: Color, val field: ImageBitmap?, val glyph: ImageBitmap?)
+
+@Composable
+private fun LaunchOverlay(t: LaunchTile, p: Float) {
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val l = t.from.left * (1 - p); val top = t.from.top * (1 - p)
+        val r = t.from.right + (size.width - t.from.right) * p
+        val b = t.from.bottom + (size.height - t.from.bottom) * p
+        val w = r - l; val h = b - top
+        val corner = (t.from.width * 0.30f) * (1 - p) + 28.dp.toPx() * p
+        val path = androidx.compose.ui.graphics.Path().apply {
+            addRoundRect(androidx.compose.ui.geometry.RoundRect(l, top, r, b, androidx.compose.ui.geometry.CornerRadius(corner)))
+        }
+        clipPath(path) {
+            drawRect(t.color)
+            t.field?.let {
+                drawImage(it, srcSize = androidx.compose.ui.unit.IntSize(it.width, it.height),
+                    dstOffset = androidx.compose.ui.unit.IntOffset(l.toInt(), top.toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1)),
+                    filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+            }
+            t.glyph?.let {
+                val s = t.from.width * (1 + p * 0.6f)
+                drawImage(it, srcSize = androidx.compose.ui.unit.IntSize(it.width, it.height),
+                    dstOffset = androidx.compose.ui.unit.IntOffset((l + w / 2 - s / 2).toInt(), (top + h / 2 - s / 2).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(s.toInt(), s.toInt()), alpha = (1f - p * 1.4f).coerceIn(0f, 1f))
+            }
+        }
+    }
 }
 
 private const val REQ_BIND_WIDGET = 11
@@ -274,25 +315,61 @@ class MainActivity : ComponentActivity() {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
         val ink = if (prefs.darkInk) Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)) else Ink(Color.White, Color(0x73000000))
-        LaunchedEffect(prefs.darkInk) {
-            WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView).isAppearanceLightStatusBars = prefs.darkInk
+        // Status bar: shown or hidden, transparent, icons white / black / matched to the wallpaper top.
+        val wallTopIsLight = remember(wallpaper) { wallpaper?.let { topIsLight(it) } ?: prefs.darkInk }
+        LaunchedEffect(prefs.statusIcons, prefs.statusHidden, prefs.statusShade, wallTopIsLight) {
+            val w = this@MainActivity.window
+            val c = WindowCompat.getInsetsController(w, w.decorView)
+            c.isAppearanceLightStatusBars = when (prefs.statusIcons) {
+                StatusIcons.DARK -> true
+                StatusIcons.LIGHT -> false
+                StatusIcons.AUTO -> wallTopIsLight
+            }
+            @Suppress("DEPRECATION")
+            w.statusBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= 29) w.isStatusBarContrastEnforced = false
+            c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (prefs.statusHidden) c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            else c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
         val iconSize = (60 * prefs.iconScale / 100f).dp
 
+        // Opening an app: our own tile in the app's colour grows from the icon to the whole
+        // screen, then the app fades in on top of it. Done by the launcher itself, because phone
+        // makers (realme, Xiaomi…) often ignore the animation a launcher asks the system for.
+        var launching by remember { mutableStateOf<LaunchTile?>(null) }
+        val grow = remember { Animatable(0f) }
+        LifecycleResumeEffect(Unit) {
+            launching = null
+            onPauseOrDispose { }
+        }
         fun open(app: AppEntry, r: Rect) {
             overlay = Overlay.None
             val bounds = android.graphics.Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-            // The app's window grows out of the tapped icon (like Pixel), not the default side slide.
-            val opts = if (bounds.width() > 0) android.app.ActivityOptions.makeScaleUpAnimation(
-                this@MainActivity.window.decorView, bounds.left, bounds.top, bounds.width(), bounds.height(),
-            ).toBundle() else null
-            repo.launch(app, bounds, opts)
+            val fade = android.app.ActivityOptions.makeCustomAnimation(this@MainActivity, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
+            if (bounds.width() <= 0 || launching != null) { repo.launch(app, bounds, fade); return }
+            val icon = repo.icons[app.key]
+            launching = LaunchTile(r, Color(prefs.colors[app.key] ?: icon?.color ?: 0xFF64748B.toInt()), icon?.field?.takeIf { prefs.colors[app.key] == null }, icon?.glyph?.takeIf { icon.whiteGlyph })
+            scope.launch {
+                grow.snapTo(0f)
+                grow.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                repo.launch(app, bounds, fade)
+                // If the app did not open (or once it has), clear the tile.
+                delay(1500)
+                launching = null
+            }
         }
 
         Box(Modifier.fillMaxSize().onSizeChanged { window = it }) {
             wallpaper?.let { Image(it, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
+            if (prefs.statusShade && !prefs.statusHidden) {
+                val darkIcons = when (prefs.statusIcons) { StatusIcons.DARK -> true; StatusIcons.LIGHT -> false; StatusIcons.AUTO -> wallTopIsLight }
+                val shade = if (darkIcons) Color.White else Color.Black
+                Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shade.copy(alpha = 0.35f), shade.copy(alpha = 0.12f)))))
+            }
             CompositionLocalProvider(
-                LocalBackdrop provides Backdrop(blurred, window),
+                LocalBackdrop provides Backdrop(blurred, window, wallpaper),
                 LocalGlass provides GlassStyle(prefs.whiteness / 100f, prefs.tintStrength / 100f, liquid = prefs.liquid && LiquidLens.supported),
                 LocalInk provides ink,
             ) {
@@ -401,8 +478,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 UpdateBanner()
+                launching?.let { LaunchOverlay(it, grow.value) }
             }
         }
+    }
+
+    /** Whether the top of the wallpaper (under the status bar) is light. */
+    private fun topIsLight(img: ImageBitmap): Boolean {
+        val b = img.asAndroidBitmap()
+        val h = (b.height * 0.04f).toInt().coerceAtLeast(1)
+        var sum = 0.0; var n = 0
+        for (y in 0 until h step 2) for (x in 0 until b.width step 8) {
+            val c = b.getPixel(x, y)
+            sum += 0.2126 * ((c shr 16) and 0xFF) + 0.7152 * ((c shr 8) and 0xFF) + 0.0722 * (c and 0xFF); n++
+        }
+        return n > 0 && sum / n > 150
     }
 
     private suspend fun refreshWeather(context: android.content.Context, done: (WeatherNow?, String?) -> Unit) {

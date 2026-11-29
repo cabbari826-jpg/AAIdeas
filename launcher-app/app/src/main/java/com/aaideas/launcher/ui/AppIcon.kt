@@ -41,7 +41,7 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
     Box(
         modifier
             .size(size)
-            .glass(IconShape, tint = Color(color), tint2 = icon?.color2?.takeIf { customColor == null }?.let { Color(it) }, tintScale = 1f),
+            .glass(IconShape, tint = Color(color), tint2 = icon?.color2?.takeIf { customColor == null }?.let { Color(it) }, tintImage = icon?.field?.takeIf { customColor == null }, tintScale = 1f),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null && !icon.whiteGlyph) {

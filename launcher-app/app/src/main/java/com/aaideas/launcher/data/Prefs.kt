@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Colour of the clock, battery and other status-bar icons on the home screen. */
+enum class StatusIcons { AUTO, LIGHT, DARK }
+
 /** Wallpaper the launcher draws itself (it needs the pixels to blur them for glass). */
 enum class WallpaperKind { SEA, SAND, NIGHT, PHOTO }
 
@@ -28,6 +31,10 @@ class Prefs(context: Context) {
     var colors by mutableStateOf(readColors()); private set
     /** "Жидкое стекло": edges bend the wallpaper like a glass lens (Android 13+). */
     var liquid by mutableStateOf(sp.getBoolean("liquid", false)); private set
+    var statusIcons by mutableStateOf(runCatching { StatusIcons.valueOf(sp.getString("statusIcons", null)!!) }.getOrDefault(StatusIcons.AUTO)); private set
+    /** A soft shade behind the status bar; off = fully transparent, the wallpaper shows through. */
+    var statusShade by mutableStateOf(sp.getBoolean("statusShade", false)); private set
+    var statusHidden by mutableStateOf(sp.getBoolean("statusHidden", false)); private set
     var homePrompted by mutableStateOf(sp.getBoolean("homePrompted", false)); private set
 
     fun changeBlur(v: Int) { blur = v; sp.edit().putInt("blur", v).apply() }
@@ -38,6 +45,9 @@ class Prefs(context: Context) {
     fun changeDarkInk(v: Boolean) { darkInk = v; sp.edit().putBoolean("darkInk", v).apply() }
     fun changeWallpaper(v: WallpaperKind) { wallpaper = v; sp.edit().putString("wallpaper", v.name).apply() }
     fun changeLiquid(v: Boolean) { liquid = v; sp.edit().putBoolean("liquid", v).apply() }
+    fun changeStatusIcons(v: StatusIcons) { statusIcons = v; sp.edit().putString("statusIcons", v.name).apply() }
+    fun changeStatusShade(v: Boolean) { statusShade = v; sp.edit().putBoolean("statusShade", v).apply() }
+    fun changeStatusHidden(v: Boolean) { statusHidden = v; sp.edit().putBoolean("statusHidden", v).apply() }
     fun changeHomePrompted() { homePrompted = true; sp.edit().putBoolean("homePrompted", true).apply() }
 
     fun hide(key: String) { hidden = hidden + key; sp.edit().putStringSet("hidden", hidden).apply() }

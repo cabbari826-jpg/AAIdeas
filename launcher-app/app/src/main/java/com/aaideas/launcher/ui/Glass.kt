@@ -28,7 +28,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /** The blurred wallpaper every glass element shows through, and the window size it covers. */
-class Backdrop(val blurred: ImageBitmap?, val window: IntSize)
+/** [sharp]: the wallpaper itself, which the liquid lens bends (blur hides any bending). */
+class Backdrop(val blurred: ImageBitmap?, val window: IntSize, val sharp: ImageBitmap? = null)
 
 /** Glass settings from Настройки → Стекло. All 0..1. */
 data class GlassStyle(val whiteness: Float, val tintStrength: Float, val rim: Float = 0.75f, val liquid: Boolean = false)
@@ -54,6 +55,8 @@ fun Modifier.glass(
     shape: Shape,
     tint: Color? = null,
     tint2: Color? = null,
+    /** The icon's colour picture (GlassIcon.field): drawn soft under the glyph instead of one colour. */
+    tintImage: ImageBitmap? = null,
     extraWhite: Float = 0f,
     tintScale: Float = 1f,
 ): Modifier = composed {
@@ -70,7 +73,7 @@ fun Modifier.glass(
                 start = Offset.Zero, end = Offset(size.width, size.height),
             )
             val t = (style.tintStrength * tintScale).coerceIn(0f, 1f)
-            val tintBrush = tint?.takeIf { t > 0f }?.let {
+            val tintBrush = if (tintImage != null) null else tint?.takeIf { t > 0f }?.let {
                 if (tint2 != null) Brush.linearGradient(
                     listOf(it.copy(alpha = t), tint2.copy(alpha = t)),
                     start = Offset.Zero, end = Offset(size.width, size.height),
@@ -92,7 +95,7 @@ fun Modifier.glass(
                     val stroke = Stroke(width = 1.dp.toPx())
             val img = backdrop.blurred
             val corner = (shape as? CornerBasedShape)?.topStart?.toPx(size, this) ?: 0f
-            val lens = if (style.liquid && img != null) LiquidLens.brush(img, backdrop.window, size, corner) else null
+            val lens = if (style.liquid && img != null) LiquidLens.brush(backdrop.sharp ?: img, img, backdrop.window, size, corner) else null
             onDrawBehind {
                 clipPath(path) {
                     if (lens != null) {
@@ -101,6 +104,10 @@ fun Modifier.glass(
                         drawRect(lens.brush)
                         drawRect(Color.White.copy(alpha = white * 0.6f))
                         tintBrush?.let { drawRect(it) }
+                        if (tintImage != null && t > 0f) drawImage(
+                            tintImage, srcOffset = IntOffset.Zero, srcSize = IntSize(tintImage.width, tintImage.height),
+                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = t, filterQuality = FilterQuality.Low,
+                        )
                     } else {
                         img?.let {
                             drawImage(
@@ -114,6 +121,10 @@ fun Modifier.glass(
                         }
                         drawRect(sheen)
                         tintBrush?.let { drawRect(it) }
+                        if (tintImage != null && t > 0f) drawImage(
+                            tintImage, srcOffset = IntOffset.Zero, srcSize = IntSize(tintImage.width, tintImage.height),
+                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = t, filterQuality = FilterQuality.Low,
+                        )
                         drawRect(highlight)
                     }
                 }

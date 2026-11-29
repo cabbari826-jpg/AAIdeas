@@ -82,6 +82,8 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     /** Processed glass icons, filled in the background as they are made. */
     val icons = mutableStateMapOf<String, GlassIcon>()
     private val infos = HashMap<String, LauncherActivityInfo>()
+    private val stamps = HashMap<String, String>()
+    private val cache = IconCache(context)
     private var iconJob: Job? = null
     var iconSizePx = 168
 
@@ -101,9 +103,14 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     fun stop() = launcherApps.unregisterCallback(callback)
 
     private fun reload(changedPackage: String?) {
-        if (changedPackage != null) icons.keys.filter { it.startsWith("$changedPackage/") }.forEach { icons.remove(it) }
+        if (changedPackage != null) {
+            icons.keys.filter { it.startsWith("$changedPackage/") }.forEach { icons.remove(it) }
+            synchronized(stamps) { stamps.keys.removeAll { it.startsWith("$changedPackage/") } }
+        }
         scope.launch {
-            val list = withContext(Dispatchers.Default) { load() }
+            // The list and the saved icons arrive together, so the screen never fills in piece by piece.
+            val (list, saved) = withContext(Dispatchers.IO) { load().let { it to loadSaved(it) } }
+            icons.putAll(saved)
             apps = list
             dockPackages = listOf(
                 resolve(Intent(Intent.ACTION_DIAL)),
@@ -138,6 +145,28 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         return out
     }
 
+    private fun loadSaved(list: List<AppEntry>): Map<String, GlassIcon> {
+        val out = HashMap<String, GlassIcon>()
+        val keep = ArrayList<Pair<String, String>>()
+        for (a in list) {
+            if (a.key in icons) continue
+            val stamp = stampFor(a)
+            keep += a.key to stamp
+            cache.load(a.key, stamp)?.let { out[a.key] = it }
+        }
+        if (keep.size == list.size) cache.prune(keep)
+        return out
+    }
+
+    /** Changes when the app is updated or the icon processing changes. */
+    private fun stampFor(a: AppEntry): String = synchronized(stamps) {
+        stamps.getOrPut(a.key) {
+            val t = runCatching { pm.getPackageInfo(a.packageName, 0).lastUpdateTime }.getOrNull()
+                ?: synchronized(infos) { infos[a.key]?.firstInstallTime } ?: 0L
+            "${IconProcessor.VERSION}-$iconSizePx-$t"
+        }
+    }
+
     /** Package of the default app for [intent], or null when there is none or only a chooser. */
     private fun resolve(intent: Intent): String? {
         val ri = runCatching { pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) }.getOrNull()
@@ -154,6 +183,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
             for ((key, info) in todo) {
                 val drawable = runCatching { info.getIcon(context.resources.displayMetrics.densityDpi) }.getOrNull() ?: continue
                 val icon = runCatching { IconProcessor.process(drawable, size) }.getOrNull() ?: continue
+                apps.firstOrNull { it.key == key }?.let { cache.save(key, stampFor(it), icon) }
                 withContext(Dispatchers.Main) { icons[key] = icon }
             }
         }

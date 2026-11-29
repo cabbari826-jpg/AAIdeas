@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aaideas.launcher.data.AppEntry
 import com.aaideas.launcher.data.Prefs
+import com.aaideas.launcher.data.StatusIcons
 import com.aaideas.launcher.data.WallpaperKind
 import kotlin.math.roundToInt
 
@@ -108,6 +109,21 @@ fun SettingsOverlay(ui: SettingsUi) {
             SwitchRow("Подписи под иконками", p.labels, p::changeLabels)
             Sep()
             SwitchRow("Тёмный текст", p.darkInk, p::changeDarkInk)
+        }
+
+        Card("СТАТУС-БАР") {
+            SwitchRow("Скрыть статус-бар", p.statusHidden, p::changeStatusHidden, note = "Показывается свайпом сверху")
+            Sep()
+            SwitchRow("Подложка под полоской", p.statusShade, p::changeStatusShade, note = "Выключено: полоска прозрачная, видны обои", enabled = !p.statusHidden)
+            Sep()
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Цвет значков", color = ink.text.copy(alpha = if (p.statusHidden) 0.45f else 1f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for ((v, name) in listOf(StatusIcons.AUTO to "Авто", StatusIcons.LIGHT to "Белые", StatusIcons.DARK to "Чёрные")) {
+                        GlassButton(name, { p.changeStatusIcons(v) }, Modifier.weight(1f), strong = p.statusIcons == v)
+                    }
+                }
+            }
         }
 
         if (ui.hiddenApps.isNotEmpty()) {

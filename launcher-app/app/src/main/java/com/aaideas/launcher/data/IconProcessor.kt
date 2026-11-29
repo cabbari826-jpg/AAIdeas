@@ -26,6 +26,12 @@ class GlassIcon(
     val whiteGlyph: Boolean = true,
     /** Second colour for icons whose art is a gradient (top-left [color] to bottom-right this). */
     val color2: Int? = null,
+    /**
+     * The icon's colours laid out where they are in the original (a small picture, drawn
+     * stretched and soft under the glyph): Google Photos gets its four colours, Instagram its
+     * gradient, a one-colour icon just that colour.
+     */
+    val field: ImageBitmap? = null,
 )
 
 /**
@@ -38,6 +44,9 @@ class GlassIcon(
  * Apps with a real monochrome icon (Android 13+) use it in step 3 instead.
  */
 object IconProcessor {
+    /** Bump when the processing changes, so saved icons are made again. */
+    const val VERSION = 4
+
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
     private const val GLYPH_WIDE = 0.72f
@@ -53,7 +62,7 @@ object IconProcessor {
         val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && d is AdaptiveIconDrawable) d.monochrome else null
         if (mono != null) {
             val m = clean(layerAlpha(mono, size))
-            if (isGlyph(m) && !isColourPicture(mono, size)) return finish(m, full, bg, size)
+            if (isGlyph(m) && !isColourPicture(mono, size)) return finish(m, full, bg, size, bgLayer)
         }
 
         // 2. Everything that differs from the background is the drawing.
@@ -67,28 +76,89 @@ object IconProcessor {
                 val third = full.width / 3
                 val a = averageOutside(full, pick, 0, third) ?: ringColor(full)
                 val b = averageOutside(full, pick, full.width - third, full.width) ?: a
-                return GlassIcon(normalize(pick, size).asImageBitmap(), readable(a), color2 = readable(b).takeIf { distance(a, b) > 0.12f })
+                val f = field(full, pick) { _, m -> 1f - m }
+                return GlassIcon(normalize(pick, size).asImageBitmap(), readable(a), color2 = readable(b).takeIf { distance(a, b) > 0.12f }, field = f?.first?.asImageBitmap())
             }
         }
 
         // 4. A plate inside the icon (atb360: purple card on white; Azercell-like: white card):
         //    the plate is the real background and the drawing is what sits on it.
+        val plateBg = bg
         repeat(2) {
             if (isGlyph(mask)) return@repeat
             val plate = plateColor(full, mask) ?: return@repeat
             val inner = clean(insidePlate(full, mask, plate))
             if (coverage(inner) >= 0.01f) { bg = plate; mask = inner }
         }
-        if (isGlyph(mask)) return finish(mask, full, bg, size)
+        if (isGlyph(mask)) return finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
         // A solid but shaped logo (not a plain square): its silhouette, like a themed icon.
-        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return finish(mask, full, bg, size)
+        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
 
         // 5. Nothing clean to pull out (photo-like art): the original picture.
         return GlassIcon(full.asImageBitmap(), average(full, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
     }
 
-    private fun finish(mask: Bitmap, full: Bitmap, bg: Int, size: Int) =
-        GlassIcon(normalize(mask, size).asImageBitmap(), readable(glassColor(full, mask, bg)))
+    private fun finish(mask: Bitmap, full: Bitmap, bg: Int, size: Int, bgLayer: Drawable?, peeled: Boolean = false): GlassIcon {
+        val main = readable(glassColor(full, mask, bg))
+        val f = when {
+            // A card inside the icon became the background: its one colour.
+            peeled -> null
+            // Light background (Google apps): the logo's own colours, spread where they sit.
+            // A white or grey logo has none, then the background's own tint is used.
+            lightness(bg) >= 0.78f -> field(full, mask) { c, m -> if (saturation(c) > 0.25f) m else 0f }
+                ?: bgLayer?.let { field(layerOnly(it, size), null) { _, _ -> 1f } }
+            // Coloured background layer: its own colours and gradients.
+            bgLayer != null -> field(layerOnly(bgLayer, size), null) { _, _ -> 1f }
+            // Otherwise the art around the glyph.
+            else -> field(full, mask) { _, m -> 1f - m }
+        }
+        return GlassIcon(normalize(mask, size).asImageBitmap(), f?.second ?: main, field = f?.first?.asImageBitmap())
+    }
+
+    /**
+     * A small colour picture of [src]: each of 5×5 cells takes the weighted average colour of
+     * its pixels (weight from [weight], given the pixel colour and the [mask] value 0..1 there),
+     * empty cells borrow from the nearest coloured ones, then it is softened and made readable
+     * under a white glyph. Returns the picture (32×32, smooth) and its average colour.
+     */
+    private fun field(src: Bitmap, mask: Bitmap?, weight: (Int, Float) -> Float): Pair<Bitmap, Int>? {
+        val w = src.width; val h = src.height
+        val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
+        val m = IntArray(w * h); mask?.getPixels(m, 0, w, 0, 0, w, h)
+        val n = 5
+        val sr = FloatArray(n * n); val sg = FloatArray(n * n); val sb = FloatArray(n * n); val sw = FloatArray(n * n)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            val c = px[i]
+            if ((c ushr 24) < 200) continue
+            val k = weight(c, (m[i] ushr 24) / 255f)
+            if (k <= 0.01f) continue
+            val cell = (y * n / h) * n + (x * n / w)
+            sr[cell] += k * ((c shr 16) and 0xFF); sg[cell] += k * ((c shr 8) and 0xFF); sb[cell] += k * (c and 0xFF); sw[cell] += k
+        }
+        val total = sw.sum()
+        if (total < w * h * 0.004f) return null
+        val out = IntArray(n * n)
+        val minW = total / (n * n) * 0.08f
+        for (cy in 0 until n) for (cx in 0 until n) {
+            var r = 0f; var g = 0f; var b = 0f; var ws = 0f
+            for (oy in 0 until n) for (ox in 0 until n) {
+                val o = oy * n + ox
+                if (sw[o] < minW) continue
+                val d2 = ((ox - cx) * (ox - cx) + (oy - cy) * (oy - cy)).toFloat()
+                val k = if (d2 == 0f) 1000f * sw[o] else sw[o] / (d2 * d2)
+                r += k * sr[o] / sw[o]; g += k * sg[o] / sw[o]; b += k * sb[o] / sw[o]; ws += k
+            }
+            out[cy * n + cx] = readable(argb((r / ws).toLong().coerceIn(0, 255), (g / ws).toLong().coerceIn(0, 255), (b / ws).toLong().coerceIn(0, 255)))
+        }
+        val small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(out, 0, n, 0, 0, n, n) }
+        // Two smooth steps up so the cells melt into a soft gradient.
+        val mid = Bitmap.createScaledBitmap(small, 10, 10, true)
+        val big = Bitmap.createScaledBitmap(mid, 32, 32, true)
+        var ar = 0L; var ag = 0L; var ab = 0L
+        for (c in out) { ar += (c shr 16) and 0xFF; ag += (c shr 8) and 0xFF; ab += c and 0xFF }
+        return big to argb(ar / out.size, ag / out.size, ab / out.size)
+    }
 
     /** A drawing, not a block and not a speck. */
     private fun isGlyph(m: Bitmap): Boolean = coverage(m) in 0.012f..0.5f && solidness(m) < 0.8f
