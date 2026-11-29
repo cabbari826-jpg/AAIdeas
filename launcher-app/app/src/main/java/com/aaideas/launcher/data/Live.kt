@@ -65,7 +65,8 @@ object Live {
     private val main = Handler(Looper.getMainLooper())
     private var component: ComponentName? = null
     private var all: List<MediaController> = emptyList()
-    private val watched = HashMap<MediaSession.Token, MediaController.Callback>()
+    /** Each session's callback, with the controller it was registered on (needed to take it off again). */
+    private val watched = HashMap<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { pick(it) }
     private var store: android.content.SharedPreferences? = null
     private var cacheDir: java.io.File? = null
@@ -78,6 +79,7 @@ object Live {
         cacheDir = context.cacheDir
         sessions = context.getSystemService(MediaSessionManager::class.java)
         runCatching {
+            sessions?.removeOnActiveSessionsChangedListener(sessionsChanged)
             sessions?.addOnActiveSessionsChangedListener(sessionsChanged, component, main)
             pick(sessions?.getActiveSessions(component))
         }
@@ -85,25 +87,65 @@ object Live {
 
     internal fun stopMedia() {
         runCatching { sessions?.removeOnActiveSessionsChangedListener(sessionsChanged) }
-        watch(emptyList()); current = null; media = null
+        watch(emptyList()); current = null; media = null; sessions = null
     }
 
     /** Every session is watched, so the player follows whichever app starts playing. */
     private fun watch(list: List<MediaController>) {
         val keep = list.map { it.sessionToken }.toSet()
-        for (c in all) if (c.sessionToken !in keep) watched.remove(c.sessionToken)?.let { c.unregisterCallback(it) }
+        watched.keys.filter { it !in keep }.forEach { t -> watched.remove(t)?.let { (c, cb) -> runCatching { c.unregisterCallback(cb) } } }
         for (c in list) if (c.sessionToken !in watched) {
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) = choose()
                 override fun onMetadataChanged(metadata: MediaMetadata?) = choose()
                 override fun onSessionDestroyed() { pick(sessions?.let { runCatching { it.getActiveSessions(component) }.getOrNull() }) }
             }
-            c.registerCallback(cb, main); watched[c.sessionToken] = cb
+            c.registerCallback(cb, main); watched[c.sessionToken] = c to cb
         }
         all = list
     }
 
     private fun pick(list: List<MediaController>?) { watch(list.orEmpty()); choose() }
+
+    /**
+     * Reads every session again and registers fresh callbacks. Android drops a callback when a
+     * call to it fails (for example while the launcher sat frozen in the background), and from
+     * then on the player would show a finished song forever. Called when home comes back.
+     */
+    fun resync(context: Context) {
+        if (!hasAccess(context)) return
+        if (sessions == null) {
+            // Notification access is on, but the listener is not running (after an update, or
+            // the system stopped it): ask Android to start it again, and read the sessions now.
+            runCatching { NotificationListenerService.requestRebind(ComponentName(context, LiveListener::class.java)) }
+            component = ComponentName(context, LiveListener::class.java)
+            store = context.getSharedPreferences("media", Context.MODE_PRIVATE)
+            cacheDir = context.cacheDir
+            sessions = context.getSystemService(MediaSessionManager::class.java)
+            runCatching { sessions?.addOnActiveSessionsChangedListener(sessionsChanged, component, main) }
+        }
+        runCatching {
+            val list = sessions?.getActiveSessions(component)
+            watched.values.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
+            watched.clear()
+            pick(list)
+        }
+    }
+
+    /**
+     * A cheap check while the player is on screen: if what the app says now differs from what is
+     * shown (a missed update), everything is read again.
+     */
+    fun check(context: Context) {
+        val c = current ?: return
+        val shown = media
+        val st = runCatching { c.playbackState }.getOrNull()
+        val title = runCatching { c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) }.getOrNull().orEmpty()
+        if (title.isEmpty()) return
+        val stale = shown == null || shown.controller?.sessionToken != c.sessionToken || title != shown.title ||
+            (st?.state == PlaybackState.STATE_PLAYING) != shown.playing || (st?.lastPositionUpdateTime ?: 0) != shown.updatedAt
+        if (stale) resync(context)
+    }
 
     /** Playing wins; then the owner's chosen source; then the most recent session. */
     private fun choose() {

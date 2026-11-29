@@ -136,6 +136,7 @@ fun GlassWidget(id: Int, actions: GlassActions, onLongPress: () -> Unit, modifie
                 GlassKind.WEATHER -> DemoInfo(stringResource(R.string.weather), "12°", "☁ 14°/8°")
                 // The old date widget is the calendar's "today" view now.
                 GlassKind.DATE -> CalendarWidget(id, actions, fixed = CalendarView.TODAY)
+                GlassKind.PANEL -> PanelWidget(id, actions)
             }
         }
     }
@@ -210,7 +211,7 @@ fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier =
 }
 
 @Composable
-private fun Card(
+internal fun Card(
     onClick: (() -> Unit)? = null, tint: Color? = null, tintScale: Float = 1f,
     /** The app's colours (all of them, as on its icon); wins over [tint]. */
     palette: Palette? = null,
@@ -367,7 +368,16 @@ private fun PlayerWidget(actions: GlassActions) {
     }
     // Time: ticks once a second while playing; the ticker stops when the music stops.
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(playing, m) { while (playing && !demo) { now = SystemClock.elapsedRealtime(); delay(1000) } }
+    val ctx = LocalContext.current
+    LaunchedEffect(playing, m) {
+        var n = 0
+        while (playing && !demo) {
+            now = SystemClock.elapsedRealtime()
+            // Every few seconds: make sure the song shown is still the one playing.
+            if (n++ % 3 == 2) Live.check(ctx)
+            delay(1000)
+        }
+    }
     val duration = if (demo) 195_000L else m?.duration ?: 0L
     val position = if (demo) 84_000L else m?.positionAt(now) ?: 0L
     val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else null

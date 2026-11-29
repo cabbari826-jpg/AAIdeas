@@ -231,4 +231,9 @@
     <string name="gw_ping_label">Пинг</string>
     <string name="gw_last_min">за минуту</string>
     <string name="gw_devices_allow">Разрешить</string>
+    <string name="gw_panel">Панель с часами</string>
+    <string name="gw_second_city">Второй город</string>
+    <string name="gw_wifi">Wi‑Fi</string>
+    <string name="gw_bt">Bluetooth</string>
+    <string name="gw_data">Моб. данные</string>
 </resources>

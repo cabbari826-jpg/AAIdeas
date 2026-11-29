@@ -231,4 +231,9 @@
     <string name="gw_ping_label">Ping</string>
     <string name="gw_last_min">son dəqiqə</string>
     <string name="gw_devices_allow">İcazə ver</string>
+    <string name="gw_panel">Saat paneli</string>
+    <string name="gw_second_city">İkinci şəhər</string>
+    <string name="gw_wifi">Wi‑Fi</string>
+    <string name="gw_bt">Bluetooth</string>
+    <string name="gw_data">Mobil data</string>
 </resources>

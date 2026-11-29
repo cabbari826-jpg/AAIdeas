@@ -98,6 +98,8 @@ object Glyphs {
     val Speaker = line("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7", "M19 6a8.5 8.5 0 0 1 0 12")
     val Swap = line("M4 8h13", "M14 4l4 4-4 4", "M20 16H7", "M10 12l-4 4 4 4")
     val Bell = line("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0")
+    val Wifi = line("M2.5 9.5a14 14 0 0 1 19 0", "M5.5 13a9.5 9.5 0 0 1 13 0", "M8.5 16.5a5 5 0 0 1 7 0", "M12 20h.01")
+    val Signal = line("M5 19v-3", "M9.5 19v-6", "M14 19v-9", "M18.5 19V6")
     val Refresh = line("M20 12a8 8 0 1 1-2.3-5.6", "M20 4v5h-5")
 }
 

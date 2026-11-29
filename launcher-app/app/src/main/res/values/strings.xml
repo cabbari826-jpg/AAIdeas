@@ -232,4 +232,9 @@
     <string name="gw_ping_label">Ping</string>
     <string name="gw_last_min">last minute</string>
     <string name="gw_devices_allow">Allow</string>
+    <string name="gw_panel">Clock panel</string>
+    <string name="gw_second_city">Second city</string>
+    <string name="gw_wifi">Wi‑Fi</string>
+    <string name="gw_bt">Bluetooth</string>
+    <string name="gw_data">Mobile data</string>
 </resources>

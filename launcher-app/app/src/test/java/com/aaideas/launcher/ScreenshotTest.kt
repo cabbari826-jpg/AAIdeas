@@ -163,6 +163,9 @@ class ScreenshotTest {
             repeat(5) { k -> c.drawCircle(x + k * sw * 0.035f, y - (if (k % 2 == 1) sw * 0.02f else 0f), sw * (0.03f + rnd.nextFloat() * 0.025f), cloud) }
         }
         c.drawRect(0f, sh * 0.62f, sw.toFloat(), sh.toFloat(), android.graphics.Paint().apply { color = 0xFF4E6B3A.toInt() })
+        // Thin dark lines (wires, branches): where a stretched photo shows its steps.
+        val wire = android.graphics.Paint().apply { color = 0xFF1A2230.toInt(); strokeWidth = 1f }
+        for (i in 0 until 6) c.drawLine(0f, sh * (0.1f + i * 0.09f), sw.toFloat(), sh * (0.18f + i * 0.07f), wire)
         val jpg = java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 35, it) }.toByteArray()
         val back = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
         return android.graphics.Bitmap.createScaledBitmap(back, w, h, true)
@@ -421,6 +424,27 @@ class ScreenshotTest {
     }
 
     /** Liquid glass on the home page: icons share one lens, each must still show its own part of the wallpaper. */
+    /** Liquid glass over a small, compressed photo blown up to the screen. */
+    @Test fun liquidSky() {
+        val w = 1236; val h = 2676
+        val wall = skyPhoto(w, h)
+        val blurred = Wallpaper.blurred(wall, 11, 3f)
+        val mid = Wallpaper.softened(wall)
+        com.aaideas.launcher.ui.LiquidLens.stretch = 4f
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                CompositionLocalProvider(
+                    LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), wall.asImageBitmap(), mid.asImageBitmap()),
+                    LocalGlass provides GlassStyle(0.11f, 0.9f, liquid = true),
+                    LocalInk provides Ink(Color.White, Color(0x59000000)),
+                ) { HomeContent(page = 1, widgets = listOf(PlacedWidget(listOf(-(16 + 1)), 1, com.aaideas.launcher.data.WidgetSize.WIDE))) }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/liquid-sky.png")
+        com.aaideas.launcher.ui.LiquidLens.stretch = 1f
+    }
+
     @Test fun liquidHome() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = 1236; val h = 2676
@@ -455,6 +479,25 @@ class ScreenshotTest {
         val placed = listOf(PlacedWidget(listOf(-(16 + 5)), 1, com.aaideas.launcher.data.WidgetSize.LARGE))
         rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(page = 1, widgets = placed) } }
         rule.onRoot().captureRoboImage("screenshots/speed-large.png")
+    }
+
+    /** The clock panel (4×2): plain dial, a second city, charge and the three switches. */
+    @Test fun panelWide() {
+        val placed = listOf(PlacedWidget(listOf(-(16 + 9)), 1, com.aaideas.launcher.data.WidgetSize.WIDE))
+        rule.setContent { Frame(sky = true) { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/panel-wide.png")
+    }
+
+    @Test fun panelNight() {
+        val placed = listOf(PlacedWidget(listOf(-(16 + 9)), 1, com.aaideas.launcher.data.WidgetSize.WIDE))
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/panel-night.png")
+    }
+
+    @Test fun panelLarge() {
+        val placed = listOf(PlacedWidget(listOf(-(16 + 9)), 1, com.aaideas.launcher.data.WidgetSize.LARGE))
+        rule.setContent { Frame(sky = true) { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/panel-large.png")
     }
 
     /** One small widget with icons beside it: the icons keep the usual spacing. */

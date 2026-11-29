@@ -263,6 +263,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Live.launcherVisible = true
+        // Callbacks from music apps can be lost while home is in the background: read them again.
+        Live.resync(this)
         // Back from Android settings: the over-apps island may now have its permission.
         if (prefs.islandEverywhere) {
             if (com.aaideas.launcher.data.IslandOverlay.allowed(this) && !Live.hasAccess(this)) safeStart(Live.accessIntent())

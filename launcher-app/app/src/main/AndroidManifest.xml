@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Internet speed widget: Wi-Fi or mobile. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 
     <!-- A launcher must see every app that has a launcher icon, and the
          default phone, messages, browser and camera apps for the dock. -->

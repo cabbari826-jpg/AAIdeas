@@ -44,7 +44,7 @@ data class PlacedWidget(
 
 /** The launcher's own glass widgets. A member id is -(serial * 16 + code). */
 enum class GlassKind(val code: Int) {
-    BATTERY(1), PLAYER(2), PHOTO(3), NOTE(4), SPEED(5), CALENDAR(6), WEATHER(7), DATE(8);
+    BATTERY(1), PLAYER(2), PHOTO(3), NOTE(4), SPEED(5), CALENDAR(6), WEATHER(7), DATE(8), PANEL(9);
     companion object {
         fun of(member: Int): GlassKind? = if (member >= 0) null else entries.firstOrNull { it.code == (-member) % 16 }
     }
@@ -85,9 +85,10 @@ val GlassKind.title: Int get() = when (this) {
     GlassKind.CALENDAR -> com.aaideas.launcher.R.string.gw_calendar
     GlassKind.WEATHER -> com.aaideas.launcher.R.string.weather
     GlassKind.DATE -> com.aaideas.launcher.R.string.gw_date
+    GlassKind.PANEL -> com.aaideas.launcher.R.string.gw_panel
 }
 val GlassKind.startSize: WidgetSize get() = when (this) {
-    GlassKind.BATTERY, GlassKind.PLAYER -> WidgetSize.WIDE
+    GlassKind.BATTERY, GlassKind.PLAYER, GlassKind.PANEL -> WidgetSize.WIDE
     else -> WidgetSize.SMALL
 }
 
