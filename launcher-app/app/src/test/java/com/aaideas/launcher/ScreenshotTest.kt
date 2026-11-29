@@ -532,6 +532,12 @@ class ScreenshotTest {
     }
 
     /** While the island shows something, it takes the status bar's place: time and battery beside it. */
+    /** A hole reported from the screen's top edge down (as many phones do): the pill still has a margin above. */
+    @Test fun islandStatusEdge() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.IslandStatus(1795711200000L, darkText = true); DynamicIsland({}, {}, IslandDemo(demoMusic, false, art(), cutoutDp = listOf(193f, 0f, 219f, 40f))) } }
+        rule.onRoot().captureRoboImage("screenshots/island-status-edge.png")
+    }
+
     @Test fun islandStatus() {
         rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.IslandStatus(1795711200000L, darkText = true); DynamicIsland({}, {}, IslandDemo(demoMusic, false, art(), cutoutDp = listOf(190f, 8f, 222f, 40f))) } }
         rule.mainClock.advanceTimeBy(1500)

@@ -126,8 +126,20 @@ fun DynamicIsland(
     val cutB = fake?.get(3)?.dp ?: cut?.let { with(density) { it.bottom.toDp() } }
     val hasCut = cutL != null && cutT != null && cutR != null && cutB != null
     val centerX: Dp? = if (hasCut) (cutL!! + cutR!!) / 2 else null
-    val camTop: Dp = if (hasCut) cutT!! else 8.dp
-    val camH: Dp = if (hasCut) (cutB!! - cutT!!).coerceIn(22.dp, 40.dp) else 30.dp
+    // The hole: a box about as wide as tall is the hole itself (centred in it); a taller box runs
+    // from the screen's top edge down to the hole, which is then its bottom square. The pill keeps
+    // the same margin all round the hole and never touches the screen's edge (owner, 29.11:
+    // «прилипает к верхнему краю»).
+    val holeD: Dp
+    val holeY: Dp
+    if (hasCut) {
+        val w = cutR!! - cutL!!; val h = cutB!! - cutT!!
+        holeD = minOf(w, h).coerceIn(16.dp, 28.dp)
+        holeY = if (h > w * 1.3f) cutB - w / 2 else (cutT + cutB) / 2
+    } else { holeD = 22.dp; holeY = 24.dp }
+    val pillTop: Dp = maxOf(holeY - holeD / 2 - HolePad, 8.dp)
+    val pillH: Dp = maxOf(holeY + holeD / 2 + HolePad - pillTop, holeD + HolePad * 2)
+    val camH: Dp = pillH - 8.dp
     val camW: Dp = if (hasCut) (cutR!! - cutL!!) else 0.dp
     val screenW = with(density) { view.width.toDp() }.takeIf { it > 0.dp } ?: 412.dp
     val camAt = when { centerX == null -> 0; centerX < screenW / 3 -> -1; centerX > screenW * 2 / 3 -> 1; else -> 0 }
@@ -204,7 +216,7 @@ fun DynamicIsland(
 
     if (open && demo?.expanded == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
 
-    Box(Modifier.fillMaxWidth().padding(top = (camTop - (if (open) 0.dp else 4.dp)).coerceAtLeast(0.dp))) {
+    Box(Modifier.fillMaxWidth().padding(top = pillTop)) {
         val align = if (centerX == null) Modifier.align(Alignment.TopCenter) else Modifier
         AnimatedVisibility(
             visible = content != null,
@@ -256,42 +268,55 @@ private fun clock(ms: Long): String {
 
 private fun runningText(r: Live.Running, now: Long) = if (r.down) clock(r.base - now) else clock(now - r.base)
 
-/** The small pill: something on the left, the camera in the middle, something on the right. */
+/**
+ * The small pill: something on the left, the camera in the middle, something on the right. The
+ * left and right things sit in squares as tall as the pill less [Inset] on each side, so the
+ * cover is the same distance from the pill's top, bottom and end (studio rule: symmetry).
+ */
 @Composable
 private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?, camW: Dp = 0.dp, camAt: Int = 0) {
+    val side = camH + 8.dp
+    val slot = side - Inset * 2
     Row(
-        Modifier.height(camH + 8.dp).padding(horizontal = 10.dp),
+        Modifier.height(side).padding(horizontal = Inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val side = camH + 8.dp
         val gap = camGap(camH, camW)
         // A hole near the left or right edge sits at that end of the pill; otherwise in the middle.
         if (camAt < 0) Spacer(Modifier.width(gap))
-        Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterStart) {
-            when (c) {
-                is IslandContent.Call -> Dot(Color(0xFF34C759), Glyphs.Phone)
-                is IslandContent.Timer -> Dot(Color(0xFFFF9F0A), Glyphs.Timer)
-                is IslandContent.Music -> Art(demoArt ?: remember(c.m.art) { c.m.art?.asImageBitmap() }, camH - 4.dp)
-                is IslandContent.Notice -> NoticeIcon(c.n, camH - 6.dp)
-                is IslandContent.Charging -> GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 18.dp)
+        Box(Modifier.width(SideW), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
+                when (c) {
+                    is IslandContent.Call -> Dot(Color(0xFF34C759), Glyphs.Phone)
+                    is IslandContent.Timer -> Dot(Color(0xFFFF9F0A), Glyphs.Timer)
+                    is IslandContent.Music -> Art(demoArt ?: remember(c.m.art) { c.m.art?.asImageBitmap() }, slot)
+                    is IslandContent.Notice -> NoticeIcon(c.n, slot)
+                    is IslandContent.Charging -> GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 18.dp)
+                }
             }
         }
         Spacer(Modifier.width(if (camAt == 0) gap else 12.dp)) // the camera (a wide waterdrop needs more room)
-        Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.width(SideW), contentAlignment = Alignment.CenterEnd) {
             when (c) {
-                is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                is IslandContent.Timer -> Text(runningText(c.r, now), color = Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                is IslandContent.Music -> Bars(c.m.playing || demoArt != null, c.m.pkg)
-                is IslandContent.Notice -> Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF0A84FF)))
-                is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
+                is IslandContent.Timer -> Text(runningText(c.r, now), color = Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
+                is IslandContent.Music -> Box(Modifier.size(slot), contentAlignment = Alignment.Center) { Bars(c.m.playing || demoArt != null, c.m.pkg) }
+                is IslandContent.Notice -> Box(Modifier.size(slot), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF0A84FF))) }
+                is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
             }
         }
         if (camAt > 0) Spacer(Modifier.width(gap))
     }
 }
 
-/** Width of the closed pill: two 52 dp sides, the camera gap (side holes: 12 dp between the sides), 10 dp ends. */
-private fun compactWidth(camH: Dp, camW: Dp): Dp = 52.dp * 2 + 20.dp + 12.dp + camGap(camH, camW)
+/** Margin between the pill's edge and what is inside it, the same on every side. */
+private val Inset = 6.dp
+/** Margin between the camera hole and the pill around it. */
+private val HolePad = 7.dp
+private val SideW = 52.dp
+
+/** Width of the closed pill: two sides, the camera gap (side holes: 12 dp between the sides), the inset at each end. */
+private fun compactWidth(camH: Dp, camW: Dp): Dp = SideW * 2 + Inset * 2 + 12.dp + camGap(camH, camW)
 
 private fun camGap(camH: Dp, camW: Dp): Dp = maxOf(camH + 18.dp, camW + 12.dp)
 
@@ -302,7 +327,7 @@ private fun Dot(color: Color, glyph: androidx.compose.ui.graphics.vector.ImageVe
 
 @Composable
 private fun Art(img: ImageBitmap?, size: Dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
         if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else GlyphIcon(Glyphs.Music, IslandInk, size * 0.6f)
     }
