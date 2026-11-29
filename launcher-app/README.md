@@ -60,6 +60,17 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Long press on the clock edits only the clock; full pages sit on strongly blurred wallpaper; menus fade in place instead of growing from the corner; Inter is the default clock font.
 - Settings → Островок → «Убрать двойные уведомления»: the apps the island showed, each opening its Android notification page to switch off pop-ups.
 
+## 0.10
+- Icons: logos with lettering or several colours keep their own art; Google's many-colour logos get one graphite glass; round logos sit centred in a clean circle; small old square icons fill the tile. Icons are processed once more after the update.
+- Icons and widgets go anywhere on the grid, and to another page: hold them at the screen's edge and the page turns.
+- New widget list (sheet from below, search, live previews, each app's widgets in their real sizes, «Добавить виджет»). Third-party widgets are rounded like ours and keep their allowed sizes.
+- Clock panel widget: dial, a second city, battery and Wi‑Fi / Bluetooth / data switches.
+- Photo widget: many photos, memories from this day in past years, or the whole gallery.
+- Glass clocks: one soft edge (no second outline in the digits), the same light on every digit. Stack dots fade after flipping.
+- Island: one window, a margin above apps, music and a stopwatch together in one pill, a smooth close, no longer stuck on music after the app closes. Player widget no longer stuck on an old song.
+- Search: «Отмена», pull down, tap beside or Back closes it; the search bar can be hidden from home.
+- Bluetooth: only reads connected devices, explained before Android asks.
+
 ## 0.9
 - The clock is placed like a widget: hold it for its menu (three sizes, its style, move up or down) or drag it to another row.
 - Widgets drop on any cell of the grid (the nearest free one if it is taken). Holding a widget lifts it; its menu opens only after holding still a little longer.
