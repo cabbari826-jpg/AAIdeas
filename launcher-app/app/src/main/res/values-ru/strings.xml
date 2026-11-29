@@ -178,4 +178,5 @@
     <string name="clock_plain">Обычные</string>
     <string name="clock_own">Свой</string>
     <string name="clock_intensity">Интенсивность</string>
+    <string name="clock_shadow">Тень</string>
 </resources>

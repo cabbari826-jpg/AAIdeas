@@ -110,6 +110,7 @@ fun StyleOverlay(ui: StyleUi) {
             FontRow(p)
             if (p.clockLook().face.variable) LabeledSlider(stringResource(R.string.clock_weight), p.clockLook().wght, p.clockLook().face.min..p.clockLook().face.max, "${p.clockLook().wght}", { p.changeClockWeight((it + 50) / 100 * 100) })
             LabeledSlider(stringResource(R.string.clock_size), p.clockScale, 80..130, "${p.clockScale}%", { p.changeClockScale((it + 2) / 5 * 5) })
+            LabeledSlider(stringResource(R.string.clock_shadow), p.clockShadow, 0..100, if (p.clockShadow == 0) stringResource(R.string.off) else "${p.clockShadow}%", { p.changeClockShadow((it + 2) / 5 * 5) })
             Sep()
             ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
             Sep()

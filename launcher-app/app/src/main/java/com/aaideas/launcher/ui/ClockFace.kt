@@ -149,6 +149,8 @@ data class ClockLook(
     val glass: Boolean = false,
     val hue: Int = 210,
     val intensity: Int = 60,
+    /** Shadow strength, 0..100 (0 = none). */
+    val shadow: Int = 45,
 ) {
     val face get() = font ?: design.font
     val wght get() = face.clamp(weight ?: design.weight)
@@ -158,7 +160,7 @@ data class ClockLook(
 
 val LocalClockLook = staticCompositionLocalOf { ClockLook() }
 
-fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity)
+fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity, clockShadow)
 
 /** How the clock's text is painted: one colour, or two colours top to bottom (the studio's blend). */
 private class Paint(val first: Color, val second: Color, val shadow: Shadow?) {
@@ -172,24 +174,35 @@ fun ownColors(hue: Int, intensity: Int, light: Boolean = true): Pair<Color, Colo
     return Color.hsv(hue.toFloat().coerceIn(0f, 359f), s, v) to Color.hsv(((hue + 28) % 360).toFloat(), (s * 1.1f).coerceAtMost(1f), v * 0.9f)
 }
 
-/** A soft shadow: far, blurred and faint, like a real one, so it never reads as a second copy of the digits. */
-private fun softShadow(dark: Boolean, px: Float) =
-    Shadow(if (dark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.25f), Offset(0f, px * 0.025f), blurRadius = px * 0.14f)
+/**
+ * The clock's shadow: a soft blurred one a little below the digits, like light from above, never
+ * a sharp second copy. [strength] 0..100 sets how dark and how far it falls; on light digits it is
+ * dark, on dark digits a soft light glow, so it always separates the time from the wallpaper.
+ */
+private fun softShadow(darkShadow: Boolean, px: Float, strength: Int): Shadow? {
+    if (strength <= 0) return null
+    val k = strength / 100f
+    return Shadow(
+        (if (darkShadow) Color.Black else Color.White).copy(alpha = 0.12f + 0.5f * k),
+        Offset(0f, px * (0.012f + 0.04f * k)),
+        blurRadius = px * (0.05f + 0.09f * k),
+    )
+}
 
 @Composable
 private fun paint(look: ClockLook, px: Float): Paint {
     val ink = LocalInk.current
     val lightInk = ink.text.luminance() > 0.5f
     return when (look.tone) {
-        ClockTone.AUTO -> Paint(ink.text, ink.text, softShadow(lightInk, px))
-        ClockTone.WHITE -> Paint(Color.White, Color.White, softShadow(true, px))
-        ClockTone.BLACK -> Paint(Color(0xFF15181C), Color(0xFF15181C), softShadow(false, px))
+        ClockTone.AUTO -> Paint(ink.text, ink.text, softShadow(lightInk, px, look.shadow))
+        ClockTone.WHITE -> Paint(Color.White, Color.White, softShadow(true, px, look.shadow))
+        ClockTone.BLACK -> Paint(Color(0xFF15181C), Color(0xFF15181C), softShadow(false, px, look.shadow))
         ClockTone.WALL -> {
             val img = LocalBackdrop.current.blurred
             val (a, b) = remember(img, lightInk) { wallColors(img, lightInk) }
-            Paint(a, b, softShadow(lightInk, px))
+            Paint(a, b, softShadow(lightInk, px, look.shadow))
         }
-        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> Paint(a, b, softShadow(a.luminance() > 0.45f, px)) }
+        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> Paint(a, b, softShadow(a.luminance() > 0.45f, px, look.shadow)) }
     }
 }
 
@@ -395,7 +408,7 @@ private fun GlassText(text: String, base: TextStyle, look: ClockLook) {
         val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.12f)), Offset.Zero, Offset.Infinite)
         Canvas(Modifier.size(with(density) { layout.size.width.toDp() }, with(density) { layout.size.height.toDp() })) {
             // The glass body with its soft shadow on the wallpaper.
-            drawText(layout, brush = lens, shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, px * 0.03f), blurRadius = px * 0.16f))
+            drawText(layout, brush = lens, shadow = softShadow(true, px, look.shadow))
             // Frost and light: whiter at the top, as light falls on glass.
             drawText(layout, brush = Brush.verticalGradient(frost))
             // Volume: the lower part of each digit a touch deeper, as thick glass is.

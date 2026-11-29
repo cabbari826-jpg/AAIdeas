@@ -179,4 +179,5 @@
     <string name="clock_plain">Plain</string>
     <string name="clock_own">Own</string>
     <string name="clock_intensity">Intensity</string>
+    <string name="clock_shadow">Shadow</string>
 </resources>

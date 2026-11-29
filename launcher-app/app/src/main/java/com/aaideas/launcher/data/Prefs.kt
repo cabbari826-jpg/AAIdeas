@@ -71,6 +71,8 @@ class Prefs(context: Context) {
     var clockGlass by mutableStateOf(sp.getBoolean("clockGlass", false)); private set
     var clockHue by mutableStateOf(sp.getInt("clockHue", 210)); private set
     var clockIntensity by mutableStateOf(sp.getInt("clockIntensity", 60)); private set
+    var clockShadow by mutableStateOf(sp.getInt("clockShadow", 45)); private set
+    fun changeClockShadow(v: Int) { clockShadow = v; sp.edit().putInt("clockShadow", v).apply() }
     /** A new design starts with the font and weight it was made with. */
     fun changeClockDesign(v: com.aaideas.launcher.ui.ClockDesign) {
         if (v == clockDesign) return
