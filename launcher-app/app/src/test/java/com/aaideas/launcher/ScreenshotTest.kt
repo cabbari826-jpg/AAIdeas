@@ -858,6 +858,53 @@ class ScreenshotTest {
     }
 
     /**
+     * The owner's own icons (never committed): set ICON_LAB to a folder of exported layers
+     * (one folder per app with bg/fg/mono/full.png, visible 72 dp part) and ICON_OUT to where the
+     * sheets go. Each sheet: originals above, the launcher's glass icons below. Skipped otherwise.
+     */
+    @Test fun iconLab() {
+        val dir = System.getenv("ICON_LAB")?.let { java.io.File(it) }?.takeIf { it.isDirectory } ?: return
+        val out = System.getenv("ICON_OUT") ?: return
+        val res = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        fun layer(f: java.io.File): android.graphics.drawable.Drawable? {
+            if (!f.exists()) return null
+            val b = android.graphics.BitmapFactory.decodeFile(f.path) ?: return null
+            // Back to a full 108 dp layer: the exported 72 dp part in the middle.
+            val pad = b.width / 4
+            val big = Bitmap.createBitmap(b.width + pad * 2, b.height + pad * 2, Bitmap.Config.ARGB_8888)
+            Canvas(big).drawBitmap(b, pad.toFloat(), pad.toFloat(), null)
+            return android.graphics.drawable.BitmapDrawable(res, big)
+        }
+        val low = System.getenv("ICON_LOW")?.toIntOrNull()
+        val apps = dir.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name }
+        val items = apps.map { a ->
+            val full = android.graphics.BitmapFactory.decodeFile(java.io.File(a, "full.png").path)
+            val bg = layer(java.io.File(a, "bg.png")); val fg = layer(java.io.File(a, "fg.png"))
+            val d: android.graphics.drawable.Drawable = if (low != null) android.graphics.drawable.BitmapDrawable(res, Bitmap.createScaledBitmap(full, low, low, true))
+                else if (bg != null && fg != null) android.graphics.drawable.AdaptiveIconDrawable(bg, fg, layer(java.io.File(a, "mono.png")))
+                else android.graphics.drawable.BitmapDrawable(res, full)
+            Triple(a.name, (if (low != null) Bitmap.createScaledBitmap(full, low, low, true) else full).asImageBitmap(), IconProcessor.process(d, 216))
+        }
+        val sheets = items.chunked(24)
+        var sheet by mutableIntStateOf(0)
+        rule.setContent {
+            val chunk = sheets[sheet]
+                Frame(WallpaperKind.NIGHT) {
+                    Column(Modifier.fillMaxSize().padding(top = 40.dp, start = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (row in chunk.chunked(6)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (it in row) Image(it.second, null, Modifier.size(54.dp).clip(RoundedCornerShape(30)), filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (it in row) GlassAppIcon(it.third, "", 54.dp, null, Modifier) }
+                        }
+                    }
+                }
+        }
+        for (i in sheets.indices) {
+            sheet = i; rule.waitForIdle()
+            rule.onRoot().captureRoboImage("$out/lab-$i.png")
+        }
+    }
+
+    /**
      * Icons that 0.1 showed as plain pictures on the owner's phone (cut from their screenshot):
      * top row as they were, bottom row what 0.2 makes of them.
      */

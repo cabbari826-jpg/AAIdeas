@@ -47,7 +47,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 6
+    const val VERSION = 7
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -64,7 +64,7 @@ object IconProcessor {
         val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && d is AdaptiveIconDrawable) d.monochrome else null
         if (mono != null) {
             val m = clean(layerAlpha(mono, size))
-            if (isGlyph(m) && !isColourPicture(mono, size)) return finish(m, full, bg, size, bgLayer)
+            if (isGlyph(m) && !isColourPicture(mono, size)) return if (busy(full, m)) picture(full) else finish(m, full, bg, size, bgLayer)
         }
 
         // 2. Everything that differs from the background is the drawing.
@@ -79,6 +79,7 @@ object IconProcessor {
         //    is the white (or black) drawing on the coloured art, found by lightness.
         if (coverage(mask) > 0.6f || (!adaptive && ringShare(full) < 0.5f)) {
             val pick = listOf(toneMask(full, light = true), toneMask(full, light = false)).map { clean(it) }.firstOrNull { isGlyph(it) }
+            if (pick != null && busy(full, pick)) return picture(full)
             if (pick != null) {
                 val third = full.width / 3
                 val a = averageOutside(full, pick, 0, third) ?: ringColor(full)
@@ -98,12 +99,76 @@ object IconProcessor {
             val inner = clean(insidePlate(full, mask, plate))
             if (coverage(inner) >= 0.01f) { bg = plate; mask = inner }
         }
+        // Lettering and detailed logos (a word, a card with text) come out mangled as a one-colour
+        // glyph (owner, 29.11: logos looked crude): those keep their own artwork.
+        if (coverage(mask) >= 0.012f && busy(full, mask)) return picture(full)
         if (isGlyph(mask)) return finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
         // A solid but shaped logo (not a plain square): its silhouette, like a themed icon.
-        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
+        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return if (busy(full, mask)) picture(full) else finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
 
         // 5. Nothing clean to pull out (photo-like art): the original picture.
-        return GlassIcon(full.asImageBitmap(), average(full, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+        return picture(full)
+    }
+
+    private fun picture(full: Bitmap) = GlassIcon(full.asImageBitmap(), average(full, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+
+    /** Lettering, or a logo whose detail the one-colour glyph would lose (text inside a shape). */
+    private fun busy(full: Bitmap, mask: Bitmap): Boolean = complexity(mask, 128) >= BUSY || complexity(mask, 50) >= BUSY + 2 || lostDetail(full, mask) > 0.3f
+
+    /**
+     * Edges in the original art deep inside the glyph (lettering or marks drawn on a shape),
+     * against the glyph's own outline: near 0 when the glyph is a flat shape, high when the
+     * one-colour glyph would swallow what was drawn on it (mygov: black word on a blue circle).
+     */
+    private fun lostDetail(full: Bitmap, mask: Bitmap): Float {
+        val w = mask.width; val h = mask.height
+        val m = IntArray(w * h); mask.getPixels(m, 0, w, 0, 0, w, h)
+        val f = IntArray(w * h); Bitmap.createScaledBitmap(full, w, h, true).getPixels(f, 0, w, 0, 0, w, h)
+        fun lum(c: Int) = (((c shr 16) and 0xFF) * 54 + ((c shr 8) and 0xFF) * 183 + (c and 0xFF) * 19) shr 8
+        fun solid(x: Int, y: Int) = x in 0 until w && y in 0 until h && (m[y * w + x] ushr 24) > 240
+        val r = maxOf(2, w / 72)
+        var inner = 0; var outline = 0
+        for (y in 0 until h - 1) for (x in 0 until w - 1) {
+            val i = y * w + x
+            if (kotlin.math.abs((m[i] ushr 24) - (m[i + 1] ushr 24)) > 100 || kotlin.math.abs((m[i] ushr 24) - (m[i + w] ushr 24)) > 100) outline++
+            if (!(solid(x - r, y) && solid(x + r, y) && solid(x, y - r) && solid(x, y + r))) continue
+            if (kotlin.math.abs(lum(f[i]) - lum(f[i + 1])) > 64 || kotlin.math.abs(lum(f[i]) - lum(f[i + w])) > 64) inner++
+        }
+        return inner / (outline + 20f)
+    }
+
+    /** Pieces plus holes at which a glyph counts as lettering or a detailed logo. */
+    private const val BUSY = 7
+
+    /**
+     * How many separate pieces and enclosed holes a glyph has, at full size: a symbol has a
+     * few (a gear: 2), a word or a card of text many (each letter, each "o" and "a").
+     */
+    private fun complexity(mask: Bitmap, level: Int): Int {
+        val n = mask.width.coerceAtMost(mask.height)
+        val px = IntArray(n * n); mask.getPixels(px, 0, n, 0, 0, n, n)
+        val on = BooleanArray(n * n) { (px[it] ushr 24) > level }
+        val seen = BooleanArray(n * n)
+        val stack = IntArray(n * n)
+        var pieces = 0; var holes = 0
+        for (start in 0 until n * n) {
+            if (seen[start]) continue
+            val v = on[start]
+            var sp = 0; stack[sp++] = start; seen[start] = true
+            var area = 0; var edge = false
+            while (sp > 0) {
+                val i = stack[--sp]; area++
+                val x = i % n; val y = i / n
+                if (x == 0 || y == 0 || x == n - 1 || y == n - 1) edge = true
+                if (x > 0 && !seen[i - 1] && on[i - 1] == v) { seen[i - 1] = true; stack[sp++] = i - 1 }
+                if (x < n - 1 && !seen[i + 1] && on[i + 1] == v) { seen[i + 1] = true; stack[sp++] = i + 1 }
+                if (y > 0 && !seen[i - n] && on[i - n] == v) { seen[i - n] = true; stack[sp++] = i - n }
+                if (y < n - 1 && !seen[i + n] && on[i + n] == v) { seen[i + n] = true; stack[sp++] = i + n }
+            }
+            if (area < n * n / 6000) continue // specks
+            if (v) pieces++ else if (!edge) holes++
+        }
+        return pieces + holes
     }
 
     private fun finish(mask: Bitmap, full: Bitmap, bg: Int, size: Int, bgLayer: Drawable?, peeled: Boolean = false): GlassIcon {

@@ -3,6 +3,9 @@ package com.aaideas.launcher.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +62,9 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             // An icon with no glyph to pull out (photo-like art): the original, in our shape.
             Image(icon.glyph, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(IconShape))
+            // The same light on it as on every glass tile: a soft sheen from the top and a fine rim.
+            Box(Modifier.fillMaxSize().clip(IconShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.06f))))
+                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.25f))), IconShape))
         } else if (icon != null) {
             Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize(),
                 colorFilter = if (icon.glyphColor == 0xFFFFFFFF.toInt()) null else androidx.compose.ui.graphics.ColorFilter.tint(Color(icon.glyphColor)))
