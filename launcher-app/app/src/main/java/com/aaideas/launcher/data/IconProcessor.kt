@@ -47,7 +47,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 7
+    const val VERSION = 8
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -64,7 +64,7 @@ object IconProcessor {
         val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && d is AdaptiveIconDrawable) d.monochrome else null
         if (mono != null) {
             val m = clean(layerAlpha(mono, size))
-            if (isGlyph(m) && !isColourPicture(mono, size)) return if (busy(full, m)) picture(full) else finish(m, full, bg, size, bgLayer)
+            if (isGlyph(m) && !isColourPicture(mono, size)) return if (busy(full, m, colours = false)) picture(full) else finish(m, full, bg, size, bgLayer)
         }
 
         // 2. Everything that differs from the background is the drawing.
@@ -79,7 +79,9 @@ object IconProcessor {
         //    is the white (or black) drawing on the coloured art, found by lightness.
         if (coverage(mask) > 0.6f || (!adaptive && ringShare(full) < 0.5f)) {
             val pick = listOf(toneMask(full, light = true), toneMask(full, light = false)).map { clean(it) }.firstOrNull { isGlyph(it) }
-            if (pick != null && busy(full, pick)) return picture(full)
+            // Old square icons are small pictures: lettering in them breaks up when made a glyph
+            // (Ozio's word), so they keep their art sooner.
+            if (pick != null && busy(full, pick, legacy = !adaptive)) return picture(full)
             if (pick != null) {
                 val third = full.width / 3
                 val a = averageOutside(full, pick, 0, third) ?: ringColor(full)
@@ -101,19 +103,85 @@ object IconProcessor {
         }
         // Lettering and detailed logos (a word, a card with text) come out mangled as a one-colour
         // glyph (owner, 29.11: logos looked crude): those keep their own artwork.
-        if (coverage(mask) >= 0.012f && busy(full, mask)) return picture(full)
+        if (coverage(mask) >= 0.012f && busy(full, mask, legacy = !adaptive)) return picture(full)
         if (isGlyph(mask)) return finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
         // A solid but shaped logo (not a plain square): its silhouette, like a themed icon.
-        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return if (busy(full, mask)) picture(full) else finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
+        if (coverage(mask) in 0.012f..0.6f && solidness(mask) < 0.93f) return if (busy(full, mask, legacy = !adaptive)) picture(full) else finish(mask, full, bg, size, bgLayer, peeled = bg != plateBg)
 
         // 5. Nothing clean to pull out (photo-like art): the original picture.
         return picture(full)
     }
 
-    private fun picture(full: Bitmap) = GlassIcon(full.asImageBitmap(), average(full, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+    private fun picture(full: Bitmap): GlassIcon {
+        val art = filled(full)
+        return GlassIcon(art.asImageBitmap(), average(art, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+    }
+
+    /**
+     * An old icon drawn smaller than its canvas (Ozio, Colibri: a small square with empty space
+     * around) is enlarged to fill the tile, so it does not sit as a card inside our card.
+     */
+    private fun filled(full: Bitmap): Bitmap {
+        val w = full.width; val h = full.height
+        val px = IntArray(w * h); full.getPixels(px, 0, w, 0, 0, w, h)
+        var l = w; var t = h; var r = -1; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if ((px[y * w + x] ushr 24) > 40) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+        if (r < 0) return full
+        val side = maxOf(r - l + 1, b - t + 1)
+        if (side >= w * 0.9f) return full
+        // Only a solid square art: a round or shaped logo keeps its own margin.
+        var solid = 0
+        for (y in t..b) for (x in l..r) if ((px[y * w + x] ushr 24) > 200) solid++
+        if (solid < (r - l + 1) * (b - t + 1) * 0.86f) return full
+        // A little inside the art's edge, which is often a rounded or soft corner.
+        val inset = side * 0.06f
+        val src = android.graphics.Rect((l + inset).toInt(), (t + inset).toInt(), (r + 1 - inset).toInt(), (b + 1 - inset).toInt())
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(out).drawBitmap(full, src, android.graphics.Rect(0, 0, w, h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
 
     /** Lettering, or a logo whose detail the one-colour glyph would lose (text inside a shape). */
-    private fun busy(full: Bitmap, mask: Bitmap): Boolean = complexity(mask, 128) >= BUSY || complexity(mask, 50) >= BUSY + 2 || lostDetail(full, mask) > 0.3f
+    // A themed (monochrome) icon from the app itself is made to be one colour: Google's own many-colour
+    // logos keep their glyph there (owner likes Drive, Maps, Messages so).
+    private fun busy(full: Bitmap, mask: Bitmap, colours: Boolean = true, legacy: Boolean = false): Boolean = complexity(mask, 128) >= (if (legacy) BUSY - 2 else BUSY) || complexity(mask, 50) >= BUSY + 2 || lostDetail(full, mask) > 0.3f || (colours && manyColours(full, mask))
+
+    /**
+     * The drawing is more than one colour (Google One's four, Starex's orange cross on white,
+     * Birbank's striped ribbon): made one white glyph it loses its brand look (owner, 29.11:
+     * «некачественные иконки»), so it keeps its own art. Shades of one colour still count as one.
+     */
+    private fun manyColours(full: Bitmap, mask: Bitmap, outside: Boolean = true): Boolean {
+        val w = mask.width; val h = mask.height
+        val m = IntArray(w * h); mask.getPixels(m, 0, w, 0, 0, w, h)
+        val f = IntArray(w * h); Bitmap.createScaledBitmap(full, w, h, true).getPixels(f, 0, w, 0, 0, w, h)
+        val inside = ArrayList<Int>(); val around = ArrayList<Int>()
+        // The tile's corners are left out: the round icon mask cuts them, they are not art.
+        val r = w * 0.2f
+        for (i in m.indices) {
+            if ((f[i] ushr 24) <= 200) continue
+            val x = i % w; val y = i / w
+            if ((x < r || x > w - r) && (y < r || y > h - r)) continue
+            if ((m[i] ushr 24) > 240) inside.add(f[i]) else if ((m[i] ushr 24) < 15) around.add(f[i])
+        }
+        // The glyph: one colour. Around it: one colour too (else a second colour of the logo,
+        // like Starex's orange, Birbank's ribbon, would vanish into the glass).
+        return mixed(inside, 0.12f) || (outside && mixed(around, 0.08f))
+    }
+
+    private fun mixed(px: List<Int>, share: Float): Boolean {
+        if (px.size < 50) return false
+        val counts = HashMap<Int, Int>()
+        for (c in px) { val q = c and 0xE0E0E0; counts[q] = (counts[q] ?: 0) + 1 }
+        val top = counts.maxBy { it.value }.key or (0xFF shl 24)
+        val far = px.count { c -> distance(c, top) > 0.22f && kotlin.math.abs(hueOf(c) - hueOf(top)).let { minOf(it, 360f - it) } > 25f || distance(c, top) > 0.45f }
+        return far > px.size * share
+    }
+
+    private fun hueOf(c: Int): Float {
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c, hsv)
+        return if (hsv[1] < 0.15f) -1000f else hsv[0]
+    }
 
     /**
      * Edges in the original art deep inside the glyph (lettering or marks drawn on a shape),
@@ -139,6 +207,9 @@ object IconProcessor {
 
     /** Pieces plus holes at which a glyph counts as lettering or a detailed logo. */
     private const val BUSY = 7
+
+    /** The one glass colour of many-colour logos on white. */
+    private const val GRAPHITE = 0xFF3A3E46.toInt()
 
     /**
      * How many separate pieces and enclosed holes a glyph has, at full size: a symbol has a
@@ -187,6 +258,10 @@ object IconProcessor {
             else -> field(full, mask) { _, m -> 1f - m }
         }
         val g = f?.let { glass(it.first, it.second) }
+        // Many logo colours on white (Google's apps) blend into a muddy tint (Google One came out
+        // olive): all of them get the same graphite glass, as Drive, Maps and Play already look.
+        if (g != null && !peeled && lightness(bg) >= 0.78f && chroma(g.second) < 0.3f && manyColours(full, mask, outside = false))
+            return GlassIcon(normalize(mask, size).asImageBitmap(), GRAPHITE, glyphColor = 0xFFFFFFFF.toInt())
         if (g == null) {
             // One colour (a card that became the background).
             val raw = glassColor(full, mask, bg)
@@ -553,6 +628,12 @@ object IconProcessor {
             r += (px[i] shr 16) and 0xFF; g += (px[i] shr 8) and 0xFF; b += px[i] and 0xFF; n++
         }
         return if (n == 0L) 0xFF64748B.toInt() else argb(r / n, g / n, b / n)
+    }
+
+    /** How far from grey, by the colour's own amount (dark greys count as grey, unlike [saturation]). */
+    private fun chroma(c: Int): Float {
+        val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+        return (max(r, max(g, b)) - min(r, min(g, b))) / 255f
     }
 
     private fun saturation(c: Int): Float {
