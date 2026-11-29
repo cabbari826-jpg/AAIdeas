@@ -52,3 +52,10 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Icon engine smooths jagged edges; third-party icon packs (Nova / ADW format).
 - Liquid lens: shared and cached, smoother rim; clock app icon shows the real time; graphite glass for many-colour icons.
 - «Премиум (тест)» switch in test builds.
+
+## 0.6
+- Widgets: drag and drop (hold, then move); per-widget choices in the long-press menu: calendar «Сегодня»/«Месяц», player progress fill/edge. The date card is folded into the calendar.
+- Player resumes the app that played last instead of asking for a source.
+- Island: opens on a tap just below the camera too (the status bar takes taps over the camera); the open music card has a seek bar.
+- Long press on the clock edits only the clock; full pages sit on strongly blurred wallpaper; menus fade in place instead of growing from the corner; Inter is the default clock font.
+- Settings → Островок → «Убрать двойные уведомления»: the apps the island showed, each opening its Android notification page to switch off pop-ups.
