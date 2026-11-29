@@ -245,4 +245,7 @@
     <string name="wo_photos">Фото</string>
     <string name="wo_picked">Выбранные</string>
     <string name="wo_gallery">Вся галерея</string>
+    <string name="bt_note_title">Заряд наушников и часов</string>
+    <string name="bt_note_text">Виджет только читает заряд устройств, которые уже подключены к телефону. Он ничего не ищет вокруг и не показывает всплывающих «найдено устройство». Android называет это разрешение «Устройства поблизости».</string>
+    <string name="cancel">Отмена</string>
 </resources>

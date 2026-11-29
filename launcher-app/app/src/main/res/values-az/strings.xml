@@ -243,4 +243,7 @@
     <string name="wo_photos">Fotolar</string>
     <string name="wo_picked">Seçilmiş</string>
     <string name="wo_gallery">Bütün qalereya</string>
+    <string name="bt_note_title">Qulaqlıq və saatın şarjı</string>
+    <string name="bt_note_text">Vidcet yalnız telefona artıq qoşulmuş cihazların şarjını oxuyur. Ətrafda heç nə axtarmır və «cihaz tapıldı» bildirişləri göstərmir. Android bu icazəni «Yaxınlıqdakı cihazlar» adlandırır.</string>
+    <string name="cancel">Ləğv et</string>
 </resources>

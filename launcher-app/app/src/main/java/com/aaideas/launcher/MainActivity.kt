@@ -132,6 +132,7 @@ private sealed interface Overlay {
     data object Doubles : Overlay
     /** Long-press on the clock: the widget-style menu (size, move, style). */
     data object ClockMenu : Overlay
+    data object BluetoothNote : Overlay
 }
 
 /** Choices of one of the launcher's own widgets, for its long-press menu; null when it has none. */
@@ -431,7 +432,7 @@ class MainActivity : ComponentActivity() {
         val glassActions = remember(widgetPhotoVersion, permVersion, repo.icons, prefs.colors) {
             GlassActions(
                 pickPhoto = { id -> widgetPhotoFor = id; widgetPhotoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                askBluetooth = { if (Build.VERSION.SDK_INT >= 31) askPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+                askBluetooth = { if (Build.VERSION.SDK_INT >= 31) overlay = Overlay.BluetoothNote },
                 askCalendar = { askPermission.launch(Manifest.permission.READ_CALENDAR) },
                 openAccess = { safeStart(Live.accessIntent()) },
                 openCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
@@ -793,6 +794,11 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    Overlay.BluetoothNote -> com.aaideas.launcher.ui.PermissionNote(
+                        androidx.compose.ui.res.stringResource(R.string.bt_note_title), androidx.compose.ui.res.stringResource(R.string.bt_note_text),
+                        onAllow = { overlay = Overlay.None; if (Build.VERSION.SDK_INT >= 31) askPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+                        onDismiss = { overlay = Overlay.None },
+                    )
                     Overlay.ClockMenu -> {
                         val rows = prefs.clockLook().rows
                         val at = prefs.clockRow.coerceIn(0, HomeGrid.ROWS - rows.coerceAtMost(HomeGrid.ROWS))

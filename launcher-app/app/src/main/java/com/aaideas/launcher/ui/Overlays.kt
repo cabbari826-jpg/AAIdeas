@@ -1,5 +1,6 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.content.pm.ShortcutInfo
 import com.aaideas.launcher.R
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,29 @@ fun Veil(onDismiss: () -> Unit) {
 }
 
 /**
+ * Our own short word before Android's permission question (owner, 29.11: «Устройства поблизости»
+ * sounded like constant scanning). What it reads, what it never does; then the system dialog.
+ */
+@Composable
+fun PermissionNote(title: String, text: String, onAllow: () -> Unit, onDismiss: () -> Unit) {
+    val ink = LocalInk.current
+    Veil(onDismiss)
+    Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.35f).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(title, color = ink.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Text(text, color = ink.text.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassButton(androidx.compose.ui.res.stringResource(com.aaideas.launcher.R.string.not_now), onDismiss, Modifier.weight(1f))
+                GlassButton(androidx.compose.ui.res.stringResource(com.aaideas.launcher.R.string.gw_devices_allow), onAllow, Modifier.weight(1f), strong = true)
+            }
+        }
+    }
+}
+
+/**
  * Behind full pages (Settings, «Оформление», widgets): the wallpaper so strongly blurred that
  * nothing of the home screen reads through (owner, 29.11: the see-through page was confusing).
  * Glass on the page takes its colour from that same blur, so cards and background match.
@@ -106,10 +130,42 @@ fun SearchOverlay(
         val q = query.trim()
         if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
     }
-    Veil(onDismiss)
+    // A dense frost, so the home screen does not read through the results; a tap on it closes.
+    run {
+        val b = LocalBackdrop.current
+        val frost = b.frosted ?: b.blurred
+        Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null, onClick = onDismiss)) {
+            if (frost != null) androidx.compose.foundation.Image(frost, null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(if (ink.text == Color.White) Color(0x66101418) else Color(0x80E8EFF2)))
+        }
+    }
+    // Leaving search the usual ways (owner, 29.11: «выйти оттуда — та ещё задача»): Back, Home,
+    // a tap on empty space, «Отмена», or pulling the list down from its top (as on iPhone and
+    // Pixel). Scrolling the list puts the keyboard away.
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pull = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var pulled = 0f
+            override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (kotlin.math.abs(available.y) > 1f) keyboard?.hide()
+                if (available.y < 0f) pulled = 0f
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                // What the list could not scroll any further up is a pull on the whole page.
+                if (available.y > 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) {
+                    pulled += available.y
+                    if (pulled > with(density) { 90.dp.toPx() }) { pulled = 0f; onDismiss() }
+                }
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = SIDE)) {
+        Row(Modifier.padding(top = 14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
-            Modifier.padding(top = 14.dp).fillMaxWidth().height(54.dp).glass(RoundedCornerShape(27.dp), extraWhite = 0.2f).padding(horizontal = 20.dp),
+            Modifier.weight(1f).height(54.dp).glass(RoundedCornerShape(27.dp), extraWhite = 0.2f).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -130,6 +186,11 @@ fun SearchOverlay(
                 )
             }
         }
+        Text(
+            stringResource(R.string.cancel), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.clickable(MutableInteractionSource(), null, onClick = onDismiss).padding(vertical = 14.dp),
+        )
+        }
         if (query.isNotBlank()) {
             Row(
                 Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).glass(RoundedCornerShape(24.dp))
@@ -143,7 +204,7 @@ fun SearchOverlay(
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(COLUMNS),
-            modifier = Modifier.padding(top = 16.dp).fillMaxWidth().weight(1f),
+            modifier = Modifier.padding(top = 16.dp).fillMaxWidth().weight(1f).nestedScroll(pull),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(found, key = { it.key }) { app ->

@@ -1,5 +1,14 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.VerticalPager
@@ -74,7 +83,38 @@ fun WidgetStack(members: List<Int>, modifier: Modifier, widget: @Composable (Int
 
 /** Full-screen list of every widget the installed apps offer, grouped by app. */
 @Composable
-fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) = FrostedPage { WidgetPickerPage(choices, onPick, onBack) }
+fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) {
+    // A solid page, not glass over the home screen (owner, 29.11: «всё прозрачное, непонятно,
+    // что выйдет»): each widget is shown on a piece of the blurred wallpaper, as it will sit at home.
+    val dark = LocalInk.current.text.luminance() > 0.5f
+    Box(Modifier.fillMaxSize().background(if (dark) PickerDark else PickerLight).clickable(MutableInteractionSource(), null) { }) {
+        WidgetPickerPage(choices, onPick, onBack)
+    }
+}
+
+private val PickerDark = Color(0xFF14171C)
+private val PickerLight = Color(0xFFEEF1F4)
+
+/** A rounded piece of the home screen's blurred wallpaper, exactly what lies behind this spot at home. */
+@Composable
+private fun WallTile(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val b = LocalBackdrop.current
+    var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    Box(
+        modifier.clip(RoundedCornerShape(24.dp))
+            .onGloballyPositioned { at = it.positionInWindow() }
+            .drawBehind {
+                val img = b.blurred
+                if (img != null && b.window.width > 0) {
+                    val k = b.window.width / img.width.toFloat()
+                    drawImage(img, dstOffset = androidx.compose.ui.unit.IntOffset((-at.x).toInt(), (-at.y).toInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(b.window.width, (img.height * k).toInt()))
+                } else drawRect(Color(0xFF5A6B7D))
+            },
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
 
 @Composable
 private fun WidgetPickerPage(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) {
@@ -117,14 +157,15 @@ private fun Center(text: String) {
 @Composable
 private fun ChoiceCard(c: WidgetChoice, onPick: (WidgetChoice) -> Unit) {
     val ink = LocalInk.current
+    val dark = ink.text.luminance() > 0.5f
     Column(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.18f)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(if (dark) Color(0xFF22262D) else Color.White)
             .clickable(MutableInteractionSource(), null) { onPick(c) }
-            .padding(16.dp),
+            .padding(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.fillMaxWidth().then(if (c.glass != null) Modifier else Modifier.heightIn(min = 60.dp, max = 150.dp)), contentAlignment = Alignment.Center) {
+        WallTile(Modifier.fillMaxWidth().padding(0.dp)) { Box(Modifier.fillMaxWidth().padding(14.dp).then(if (c.glass != null) Modifier else Modifier.heightIn(min = 60.dp, max = 150.dp)), contentAlignment = Alignment.Center) {
             val g = c.glass
             if (g != null) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val sz = g.startSize
@@ -138,10 +179,11 @@ private fun ChoiceCard(c: WidgetChoice, onPick: (WidgetChoice) -> Unit) {
             // The preview only shows the widget: a tap anywhere on it adds it (owner, 29.11: the photo
             // preview took the tap for itself, and the note could be typed in before it was added).
             Box(Modifier.matchParentSize().clickable(MutableInteractionSource(), null) { onPick(c) })
-        }
+        } }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(c.label, color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text(c.cells, color = ink.text.copy(alpha = 0.7f), fontSize = 14.sp)
+            val cardInk = if (dark) Color.White else Color(0xFF1B1F24)
+            Text(c.label, color = cardInk, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(c.cells, color = cardInk.copy(alpha = 0.6f), fontSize = 14.sp)
         }
     }
 }
@@ -151,8 +193,6 @@ private fun ChoiceCard(c: WidgetChoice, onPick: (WidgetChoice) -> Unit) {
 fun WidgetMenuOverlay(
     size: WidgetSize,
     onSize: (WidgetSize) -> Unit,
-    /** The sizes this widget allows (other apps' widgets set their own limits). */
-    sizes: List<WidgetSize> = WidgetSize.entries,
     canEarlier: Boolean,
     canLater: Boolean,
     canPrevPage: Boolean,
@@ -166,6 +206,8 @@ fun WidgetMenuOverlay(
     onUnstack: (() -> Unit)? = null,
     /** The widget's own choices (calendar view, player progress), shown under the sizes. */
     options: (@Composable () -> Unit)? = null,
+    /** The sizes this widget allows (other apps' widgets set their own limits). */
+    sizes: List<WidgetSize> = WidgetSize.entries,
 ) {
     val ink = LocalInk.current
     Veil(onDismiss)

@@ -500,6 +500,12 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/icons-free.png")
     }
 
+    /** Search: «Отмена» beside the field; pulling the list down or tapping beside closes it. */
+    @Test fun search() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.SearchOverlay(layout.favourites + layout.rest, icons, emptyMap(), 60.dp, { _, _ -> }, { _, _ -> }, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/search.png")
+    }
+
     /** The clock panel (4×2): plain dial, a second city, charge and the three switches. */
     @Test fun panelWide() {
         val placed = listOf(PlacedWidget(listOf(-(16 + 9)), 1, com.aaideas.launcher.data.WidgetSize.WIDE))
