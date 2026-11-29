@@ -317,6 +317,26 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/$name.png")
     }
 
+    /** Liquid glass on the home page: icons share one lens, each must still show its own part of the wallpaper. */
+    @Test fun liquidHome() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val w = 1236; val h = 2676
+        val wall = Wallpaper.render(ctx, WallpaperKind.NIGHT, w, h)
+        val blurred = Wallpaper.blurred(wall, 11, 3f)
+        val mid = Wallpaper.softened(wall)
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                CompositionLocalProvider(
+                    LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), wall.asImageBitmap(), mid.asImageBitmap()),
+                    LocalGlass provides GlassStyle(0.11f, 0.9f, liquid = true),
+                    LocalInk provides Ink(Color.White, Color(0x59000000)),
+                ) { HomeContent() }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/liquid-home.png")
+    }
+
     @Test fun widgets3() {
         val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(
