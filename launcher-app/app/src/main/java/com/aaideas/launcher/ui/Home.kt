@@ -1,6 +1,8 @@
 package com.aaideas.launcher.ui
 
 import androidx.compose.foundation.clickable
+import com.aaideas.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -52,7 +54,7 @@ const val COLUMNS = 4
 const val ROWS_PER_PAGE = 5
 val SIDE = 22.dp
 
-private val ru = Locale("ru")
+private val ru: Locale get() = Locale.getDefault()
 
 /** Everything the home screen shows and reports back. */
 class HomeUi(
@@ -95,7 +97,7 @@ fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
             beyondViewportPageCount = 1,
         ) { page ->
             if (page == 0) {
-                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onLongPress = { ui.onSettings() }) }) { ui.widgetPage() }
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onLongPress = { if (!PressGuard.recent) ui.onSettings() }) }) { ui.widgetPage() }
                 return@HorizontalPager
             }
             Box(
@@ -158,12 +160,12 @@ private fun FirstPage(ui: HomeUi) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val w = ui.weather
             InfoCard(
-                top = w?.city?.ifEmpty { "Погода" } ?: "Погода",
+                top = w?.city?.ifEmpty { stringResource(R.string.weather) } ?: stringResource(R.string.weather),
                 big = w?.let { "${it.temp}°" } ?: "—",
                 bottom = when {
                     w != null -> "${w.text} · ${w.max}°/${w.min}°"
-                    ui.weatherNeedsPermission -> "Нажмите, чтобы включить"
-                    else -> ui.weatherNote ?: "Загрузка…"
+                    ui.weatherNeedsPermission -> stringResource(R.string.weather_tap)
+                    else -> ui.weatherNote ?: stringResource(R.string.loading)
                 },
                 onClick = ui.onWeather,
                 modifier = Modifier.weight(1f),
@@ -253,7 +255,7 @@ fun SearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         GlyphIcon(Glyphs.Search, ink.text, 22.dp)
-        Text("Поиск", color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(R.string.search), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -282,11 +284,11 @@ private fun MakeDefaultCard(ui: HomeUi) {
         Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.18f).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Сделать Şüşə главным экраном?", color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text("Тогда кнопка «Домой» будет открывать этот экран.", color = ink.text, fontSize = 14.sp)
+        Text(stringResource(R.string.default_title), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.default_text), color = ink.text, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassButton("Не сейчас", ui.onDismissMakeDefault, Modifier.weight(1f))
-            GlassButton("Сделать", ui.onMakeDefault, Modifier.weight(1f), strong = true)
+            GlassButton(stringResource(R.string.not_now), ui.onDismissMakeDefault, Modifier.weight(1f))
+            GlassButton(stringResource(R.string.do_it), ui.onMakeDefault, Modifier.weight(1f), strong = true)
         }
     }
 }

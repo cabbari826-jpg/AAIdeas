@@ -53,7 +53,7 @@ object IconExport {
             val send = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             withContext(Dispatchers.Main) {
-                context.startActivity(Intent.createChooser(send, "Значки для проверки").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(Intent.createChooser(send, context.getString(com.aaideas.launcher.R.string.icons_for_check)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             true
         }.getOrDefault(false)

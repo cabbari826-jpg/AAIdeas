@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** Text colour on the home screen: matched to the wallpaper, or fixed. */
+enum class InkMode { AUTO, DARK, LIGHT }
+
 /** Colour of the clock, battery and other status-bar icons on the home screen. */
 enum class StatusIcons { AUTO, LIGHT, DARK }
 
@@ -31,6 +34,9 @@ class Prefs(context: Context) {
     var colors by mutableStateOf(readColors()); private set
     /** "Жидкое стекло": edges bend the wallpaper like a glass lens (Android 13+). */
     var liquid by mutableStateOf(sp.getBoolean("liquid", false)); private set
+    var island by mutableStateOf(sp.getBoolean("island", true)); private set
+    var highHz by mutableStateOf(sp.getBoolean("highHz", true)); private set
+    var inkMode by mutableStateOf(runCatching { InkMode.valueOf(sp.getString("inkMode", null)!!) }.getOrDefault(InkMode.AUTO)); private set
     var statusIcons by mutableStateOf(runCatching { StatusIcons.valueOf(sp.getString("statusIcons", null)!!) }.getOrDefault(StatusIcons.AUTO)); private set
     /** A soft shade behind the status bar; off = fully transparent, the wallpaper shows through. */
     var statusShade by mutableStateOf(sp.getBoolean("statusShade", false)); private set
@@ -45,6 +51,9 @@ class Prefs(context: Context) {
     fun changeDarkInk(v: Boolean) { darkInk = v; sp.edit().putBoolean("darkInk", v).apply() }
     fun changeWallpaper(v: WallpaperKind) { wallpaper = v; sp.edit().putString("wallpaper", v.name).apply() }
     fun changeLiquid(v: Boolean) { liquid = v; sp.edit().putBoolean("liquid", v).apply() }
+    fun changeIsland(v: Boolean) { island = v; sp.edit().putBoolean("island", v).apply() }
+    fun changeHighHz(v: Boolean) { highHz = v; sp.edit().putBoolean("highHz", v).apply() }
+    fun changeInkMode(v: InkMode) { inkMode = v; sp.edit().putString("inkMode", v.name).apply() }
     fun changeStatusIcons(v: StatusIcons) { statusIcons = v; sp.edit().putString("statusIcons", v.name).apply() }
     fun changeStatusShade(v: Boolean) { statusShade = v; sp.edit().putBoolean("statusShade", v).apply() }
     fun changeStatusHidden(v: Boolean) { statusHidden = v; sp.edit().putBoolean("statusHidden", v).apply() }

@@ -20,8 +20,22 @@ import java.text.Collator
 import java.util.Locale
 import kotlin.math.abs
 
-/** A widget on the widgets page: its system id and the height the owner gave it. */
-data class PlacedWidget(val id: Int, val heightDp: Int)
+/**
+ * A card on the widgets page and the height the owner gave it. A card holds one widget or a
+ * stack of several that the owner flips through with a swipe up or down. Each member is a
+ * system widget id (> 0) or one of the launcher's own glass widgets (< 0, see [GlassKind]).
+ */
+data class PlacedWidget(val members: List<Int>, val heightDp: Int) {
+    val id: Int get() = members.first()
+}
+
+/** The launcher's own glass widgets. A member id is -(serial * 16 + code). */
+enum class GlassKind(val code: Int) {
+    BATTERY(1), PLAYER(2), PHOTO(3), NOTE(4), SPEED(5), CALENDAR(6);
+    companion object {
+        fun of(member: Int): GlassKind? = if (member >= 0) null else entries.firstOrNull { it.code == (-member) % 16 }
+    }
+}
 
 /** One widget in the picker. [info] is null only in screenshot tests. */
 class WidgetChoice(
@@ -30,12 +44,30 @@ class WidgetChoice(
     val label: String,
     val preview: ImageBitmap?,
     val cells: String,
+    /** One of the launcher's own widgets (then [info] is null). */
+    val glass: GlassKind? = null,
 )
 
 /**
  * Hosts other apps' widgets (AppWidgetHost). The list of placed widgets is kept in
  * SharedPreferences as "id:height" so it survives restarts; widgets whose app is gone are dropped.
  */
+val GlassKind.title: Int get() = when (this) {
+    GlassKind.BATTERY -> com.aaideas.launcher.R.string.gw_battery
+    GlassKind.PLAYER -> com.aaideas.launcher.R.string.gw_player
+    GlassKind.PHOTO -> com.aaideas.launcher.R.string.gw_photo
+    GlassKind.NOTE -> com.aaideas.launcher.R.string.gw_note
+    GlassKind.SPEED -> com.aaideas.launcher.R.string.gw_speed
+    GlassKind.CALENDAR -> com.aaideas.launcher.R.string.gw_calendar
+}
+val GlassKind.startHeight: Int get() = when (this) {
+    GlassKind.BATTERY -> 150; GlassKind.PLAYER -> 170; GlassKind.PHOTO -> 220
+    GlassKind.NOTE -> 170; GlassKind.SPEED -> 150; GlassKind.CALENDAR -> 320
+}
+val GlassKind.cells: String get() = when (this) {
+    GlassKind.PHOTO -> "4×3"; GlassKind.CALENDAR -> "4×3"; else -> "4×2"
+}
+
 class WidgetRepository(private val context: Context) {
     private val manager = AppWidgetManager.getInstance(context)
     private val host = Host(context)
@@ -46,21 +78,51 @@ class WidgetRepository(private val context: Context) {
     val placed = mutableStateListOf<PlacedWidget>().apply {
         addAll(
             sp.getString("list", "").orEmpty().split(',').mapNotNull { s ->
-                val (id, h) = s.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
-                PlacedWidget(id.toIntOrNull() ?: return@mapNotNull null, h.toIntOrNull() ?: 160)
-            }.filter { runCatching { manager.getAppWidgetInfo(it.id) }.getOrNull() != null },
+                // "id|id|id:height"; the old "id:height" is a stack of one.
+                val (ids, h) = s.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+                val members = ids.split('|').mapNotNull { it.toIntOrNull() }
+                    .filter { it < 0 || runCatching { manager.getAppWidgetInfo(it) }.getOrNull() != null }
+                if (members.isEmpty()) null else PlacedWidget(members, h.toIntOrNull() ?: 160)
+            },
         )
     }
 
     fun startListening() = runCatching { host.startListening() }
     fun stopListening() = runCatching { host.stopListening() }
 
-    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.id}:${it.heightDp}" }).apply()
+    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.members.joinToString("|")}:${it.heightDp}" }).apply()
+
+    /** The card a member is in. */
+    fun cardOf(member: Int): Int = placed.indexOfFirst { member in it.members }
+
+    /** One of the launcher's own widgets, as a new card at the end. */
+    fun addGlass(kind: GlassKind) {
+        val serial = sp.getInt("serial", 0) + 1
+        sp.edit().putInt("serial", serial).apply()
+        placed += PlacedWidget(listOf(-(serial * 16 + kind.code)), kind.startHeight); save()
+    }
+
+    /** Puts the next card's widgets into this card's stack. */
+    fun stackWithNext(member: Int) {
+        val i = cardOf(member)
+        if (i < 0 || i >= placed.lastIndex) return
+        val a = placed[i]; val b = placed.removeAt(i + 1)
+        placed[i] = PlacedWidget(a.members + b.members, maxOf(a.heightDp, b.heightDp)); save()
+    }
+
+    /** Takes a widget out of its stack: it becomes its own card just below. */
+    fun unstack(member: Int) {
+        val i = cardOf(member)
+        if (i < 0 || placed[i].members.size < 2) return
+        val c = placed[i]
+        placed[i] = c.copy(members = c.members - member)
+        placed.add(i + 1, PlacedWidget(listOf(member), c.heightDp)); save()
+    }
 
     /** Every widget offered by installed apps (all profiles), grouped by app name. */
     fun choices(): List<WidgetChoice> {
         val um = context.getSystemService(UserManager::class.java)
-        val collator = Collator.getInstance(Locale("ru")).apply { strength = Collator.PRIMARY }
+        val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
         val pm = context.packageManager
         return um.userProfiles.flatMap { runCatching { manager.getInstalledProvidersForProfile(it) }.getOrDefault(emptyList()) }
             .filter { it.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 }
@@ -78,6 +140,11 @@ class WidgetRepository(private val context: Context) {
                 WidgetChoice(info, app, info.loadLabel(pm) ?: app, preview, cells(info))
             }
             .sortedWith { a, b -> collator.compare(a.appLabel, b.appLabel).takeIf { it != 0 } ?: collator.compare(a.label, b.label) }
+    }
+
+    /** The launcher's own widgets, shown first in the picker. */
+    fun glassChoices(): List<WidgetChoice> = GlassKind.entries.map {
+        WidgetChoice(null, context.getString(com.aaideas.launcher.R.string.app_name), context.getString(it.title), null, it.cells, it)
     }
 
     private fun cells(info: AppWidgetProviderInfo): String {
@@ -116,27 +183,31 @@ class WidgetRepository(private val context: Context) {
     /** Last step: the widget goes to the end of the widgets page. */
     fun add(id: Int) {
         val info = info(id) ?: return discard(id)
-        if (placed.none { it.id == id }) { placed += PlacedWidget(id, startHeight(info)); save() }
+        if (cardOf(id) < 0) { placed += PlacedWidget(listOf(id), startHeight(info)); save() }
     }
 
     fun discard(id: Int) { runCatching { host.deleteAppWidgetId(id) } }
 
+    /** Removes one widget; a stack keeps its other widgets. */
     fun remove(id: Int) {
-        placed.removeAll { it.id == id }
-        views.remove(id)
-        discard(id)
+        val i = cardOf(id)
+        if (i >= 0) {
+            val rest = placed[i].members - id
+            if (rest.isEmpty()) placed.removeAt(i) else placed[i] = placed[i].copy(members = rest)
+        }
+        if (id > 0) { views.remove(id); discard(id) } else GlassStore.forget(context, id)
         save()
     }
 
     fun move(id: Int, by: Int) {
-        val i = placed.indexOfFirst { it.id == id }
+        val i = cardOf(id)
         val j = i + by
         if (i < 0 || j !in placed.indices) return
         val w = placed.removeAt(i); placed.add(j, w); save()
     }
 
     fun resize(id: Int, byDp: Int) {
-        val i = placed.indexOfFirst { it.id == id }
+        val i = cardOf(id)
         if (i < 0) return
         placed[i] = placed[i].copy(heightDp = (placed[i].heightDp + byDp).coerceIn(MIN_H, MAX_H)); save()
     }
@@ -183,6 +254,7 @@ class HostView(context: Context) : AppWidgetHostView(context) {
     private var fired = false
     private val check = Runnable {
         fired = true
+        com.aaideas.launcher.ui.PressGuard.at = System.currentTimeMillis()
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         onLongPress?.invoke()
     }
@@ -203,7 +275,7 @@ class HostView(context: Context) : AppWidgetHostView(context) {
             MotionEvent.ACTION_DOWN -> {
                 fired = false; x0 = ev.x; y0 = ev.y
                 removeCallbacks(check)
-                postDelayed(check, ViewConfiguration.getLongPressTimeout().toLong())
+                postDelayed(check, ViewConfiguration.getLongPressTimeout().toLong() - 100)
             }
             MotionEvent.ACTION_MOVE -> if (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop) removeCallbacks(check)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(check)

@@ -29,7 +29,7 @@ import kotlin.math.roundToInt
 
 /** The blurred wallpaper every glass element shows through, and the window size it covers. */
 /** [sharp]: the wallpaper itself, which the liquid lens bends (blur hides any bending). */
-class Backdrop(val blurred: ImageBitmap?, val window: IntSize, val sharp: ImageBitmap? = null)
+class Backdrop(val blurred: ImageBitmap?, val window: IntSize, val sharp: ImageBitmap? = null, val mid: ImageBitmap? = null)
 
 /** Glass settings from Настройки → Стекло. All 0..1. */
 data class GlassStyle(val whiteness: Float, val tintStrength: Float, val rim: Float = 0.75f, val liquid: Boolean = false)
@@ -95,7 +95,7 @@ fun Modifier.glass(
                     val stroke = Stroke(width = 1.dp.toPx())
             val img = backdrop.blurred
             val corner = (shape as? CornerBasedShape)?.topStart?.toPx(size, this) ?: 0f
-            val lens = if (style.liquid && img != null) LiquidLens.brush(backdrop.sharp ?: img, img, backdrop.window, size, corner) else null
+            val lens = if (style.liquid && img != null) LiquidLens.brush(backdrop.sharp ?: img, backdrop.mid ?: backdrop.sharp ?: img, img, backdrop.window, size, corner, density) else null
             onDrawBehind {
                 clipPath(path) {
                     if (lens != null) {

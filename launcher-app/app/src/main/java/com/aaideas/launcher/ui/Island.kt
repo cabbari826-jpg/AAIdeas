@@ -1,0 +1,328 @@
+package com.aaideas.launcher.ui
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import android.os.Build
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.graphics.drawable.toBitmap
+import com.aaideas.launcher.R
+import com.aaideas.launcher.data.Live
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+/** What the island shows; the first that applies wins (a call over a timer over music…). */
+sealed interface IslandContent {
+    data class Call(val r: Live.Running) : IslandContent
+    data class Timer(val r: Live.Running) : IslandContent
+    data class Music(val m: Live.Media) : IslandContent
+    data class Notice(val n: Live.Note) : IslandContent
+    data class Charging(val level: Int) : IslandContent
+}
+
+/** For screenshot tests: what to show instead of the live state. */
+class IslandDemo(val content: IslandContent?, val expanded: Boolean, val art: ImageBitmap? = null)
+
+private val IslandInk = Color.White
+private val IslandBlack = Color(0xFF050506)
+
+/**
+ * The island around the front camera on the home screen: a black pill that wakes up for a call,
+ * a timer, music, a new notification (for a few seconds) or when the charger goes in, and opens
+ * into a big card on tap. It lives in the launcher only, so it needs no "draw over apps" right.
+ */
+@Composable
+fun DynamicIsland(onOpen: (android.app.PendingIntent?) -> Unit, onOpenApp: (String) -> Unit, demo: IslandDemo? = null) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+
+    // Where the camera hole is (centre and size); a centred spot near the top when there is none.
+    val cut = remember(view) {
+        if (Build.VERSION.SDK_INT >= 28) view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull() else null
+    }
+    val centerX: Dp? = cut?.let { with(density) { it.exactCenterX().toDp() } }
+    val camTop: Dp = cut?.let { with(density) { it.top.toDp() } } ?: 8.dp
+    val camH: Dp = cut?.let { with(density) { it.height().toDp() } }?.coerceIn(22.dp, 40.dp) ?: 30.dp
+
+    // Charging: shown for a few seconds after the charger goes in.
+    var chargingShownUntil by remember { mutableLongStateOf(0L) }
+    var level by remember { mutableIntStateOf(0) }
+    DisposableEffect(demo) {
+        if (demo != null) return@DisposableEffect onDispose { }
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.action == Intent.ACTION_POWER_CONNECTED) chargingShownUntil = System.currentTimeMillis() + 4000
+                if (i.action == Intent.ACTION_POWER_DISCONNECTED) chargingShownUntil = 0
+                if (i.action == Intent.ACTION_BATTERY_CHANGED) level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / maxOf(1, i.getIntExtra(BatteryManager.EXTRA_SCALE, 100))
+            }
+        }
+        context.registerReceiver(r, IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_BATTERY_CHANGED)
+        })
+        onDispose { runCatching { context.unregisterReceiver(r) } }
+    }
+    // A new notification is shown for 5 seconds.
+    var noticeKey by remember { mutableStateOf<String?>(null) }
+    val latest = Live.latest
+    LaunchedEffect(latest?.key, latest?.at) {
+        if (latest == null || System.currentTimeMillis() - latest.at > 10_000) { noticeKey = null; return@LaunchedEffect }
+        noticeKey = latest.key; delay(5000); noticeKey = null
+    }
+    var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis() } }
+
+    val content: IslandContent? = demo?.content ?: when {
+        Live.call != null -> IslandContent.Call(Live.call!!)
+        Live.timer != null -> IslandContent.Timer(Live.timer!!)
+        Live.media?.playing == true -> IslandContent.Music(Live.media!!)
+        noticeKey != null && latest != null -> IslandContent.Notice(latest)
+        tick < chargingShownUntil -> IslandContent.Charging(level)
+        else -> null
+    }
+    var expanded by remember { mutableStateOf(false) }
+    val open = demo?.expanded ?: expanded
+    if (content == null && expanded) expanded = false
+
+    if (open && demo == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
+
+    Box(Modifier.fillMaxWidth().padding(top = camTop - (if (open) 0.dp else 4.dp))) {
+        val align = if (centerX == null) Modifier.align(Alignment.TopCenter) else Modifier
+        AnimatedVisibility(
+            visible = content != null,
+            enter = fadeIn() + scaleIn(initialScale = 0.6f),
+            exit = fadeOut() + scaleOut(targetScale = 0.6f),
+            modifier = align.then(if (centerX != null) Modifier.fillMaxWidth() else Modifier),
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
+                Box(
+                    Modifier
+                        .then(if (centerX != null && !open) Modifier.offset(x = centerX - with(density) { view.width.toDp() } / 2) else Modifier)
+                        .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                        .then(if (open) Modifier.padding(horizontal = 12.dp).fillMaxWidth() else Modifier)
+                        .clip(shape)
+                        .background(IslandBlack)
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape)
+                        .clickable(MutableInteractionSource(), null) { if (demo == null) expanded = !expanded },
+                ) {
+                    if (content != null) {
+                        if (open) Expanded(content, tick, demo?.art, onOpen, onOpenApp, close = { expanded = false })
+                        else Compact(content, tick, camH, demo?.art)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(Locale.US, s / 60, s % 60)
+}
+
+private fun runningText(r: Live.Running, now: Long) = if (r.down) clock(r.base - now) else clock(now - r.base)
+
+/** The small pill: something on the left, the camera in the middle, something on the right. */
+@Composable
+private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?) {
+    Row(
+        Modifier.height(camH + 8.dp).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val side = camH + 8.dp
+        Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterStart) {
+            when (c) {
+                is IslandContent.Call -> Dot(Color(0xFF34C759), Glyphs.Phone)
+                is IslandContent.Timer -> Dot(Color(0xFFFF9F0A), Glyphs.Timer)
+                is IslandContent.Music -> Art(demoArt ?: remember(c.m.art) { c.m.art?.asImageBitmap() }, camH - 4.dp)
+                is IslandContent.Notice -> NoticeIcon(c.n, camH - 6.dp)
+                is IslandContent.Charging -> GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 18.dp)
+            }
+        }
+        Spacer(Modifier.width(camH + 18.dp)) // the camera
+        Box(Modifier.size(width = 52.dp, height = side), contentAlignment = Alignment.CenterEnd) {
+            when (c) {
+                is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                is IslandContent.Timer -> Text(runningText(c.r, now), color = Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                is IslandContent.Music -> Bars(c.m.playing || demoArt != null)
+                is IslandContent.Notice -> Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF0A84FF)))
+                is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dot(color: Color, glyph: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(24.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Color.White, 14.dp) }
+}
+
+@Composable
+private fun Art(img: ImageBitmap?, size: Dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
+        if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else GlyphIcon(Glyphs.Music, IslandInk, size * 0.6f)
+    }
+}
+
+@Composable
+private fun NoticeIcon(n: Live.Note, size: Dp) {
+    val context = LocalContext.current
+    val img = remember(n.key) {
+        runCatching { context.packageManager.getApplicationIcon(n.pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull()
+    }
+    if (img != null) Image(img, null, modifier = Modifier.size(size).clip(RoundedCornerShape(30)))
+    else Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF0A84FF)))
+}
+
+/** Four little bars that move while music plays. */
+@Composable
+private fun Bars(playing: Boolean) {
+    var t by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(playing) { while (playing) { delay(120); t++ } }
+    Canvas(Modifier.size(width = 22.dp, height = 16.dp)) {
+        val w = size.width / 7
+        for (i in 0 until 4) {
+            val phase = ((t + i * 3) % 8) / 8f
+            val h = if (playing) size.height * (0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(phase * Math.PI.toFloat() + i))) else size.height * 0.3f
+            val x = w * (i * 2) + w / 2
+            drawLine(Color(0xFF8E8CF8), Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), strokeWidth = w, cap = StrokeCap.Round)
+        }
+    }
+}
+
+/** The open island: a big card with the details and buttons. */
+@Composable
+private fun Expanded(
+    c: IslandContent, now: Long, demoArt: ImageBitmap?,
+    onOpen: (android.app.PendingIntent?) -> Unit, onOpenApp: (String) -> Unit, close: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp)) {
+        when (c) {
+            is IslandContent.Music -> {
+                val m = c.m
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(MutableInteractionSource(), null) { close(); onOpenApp(m.pkg) }) {
+                    Art(demoArt ?: remember(m.art) { m.art?.asImageBitmap() }, 60.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(m.title, color = IslandInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (m.artist.isNotEmpty()) Text(m.artist, color = IslandInk.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Bars(m.playing)
+                }
+                Spacer(Modifier.height(16.dp))
+                val t = m.controller?.transportControls
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    IslandButton(Glyphs.Prev, 44) { t?.skipToPrevious() }
+                    IslandButton(if (m.playing) Glyphs.Pause else Glyphs.Play, 54) { if (m.playing) t?.pause() else t?.play() }
+                    IslandButton(Glyphs.Next, 44) { t?.skipToNext() }
+                }
+            }
+            is IslandContent.Call -> BigRow(Color(0xFF34C759), Glyphs.Phone, c.r.title.ifEmpty { stringResource(R.string.island_call) }, runningText(c.r, now)) { close(); onOpen(c.r.open) }
+            is IslandContent.Timer -> BigRow(Color(0xFFFF9F0A), Glyphs.Timer, c.r.title.ifEmpty { stringResource(R.string.island_timer) }, runningText(c.r, now)) { close(); onOpen(c.r.open) }
+            is IslandContent.Notice -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable(MutableInteractionSource(), null) { close(); Live.dismissLatest(); onOpen(c.n.open) },
+            ) {
+                NoticeIcon(c.n, 44.dp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.n.title, color = IslandInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (c.n.text.isNotEmpty()) Text(c.n.text, color = IslandInk.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            is IslandContent.Charging -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val w = 4.dp.toPx()
+                        drawArc(Color.White.copy(alpha = 0.2f), 0f, 360f, false, Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w))
+                        drawArc(Color(0xFF34C759), -90f, 3.6f * c.level, false, Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+                    }
+                    GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 22.dp)
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(stringResource(R.string.island_charging), color = IslandInk, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("${c.level}%", color = Color(0xFF34C759), fontSize = 28.sp, fontWeight = FontWeight.Light)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigRow(color: Color, glyph: androidx.compose.ui.graphics.vector.ImageVector, title: String, time: String, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(MutableInteractionSource(), null, onClick = onClick)) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) { GlyphIcon(glyph, Color.White, 24.dp) }
+        Spacer(Modifier.width(14.dp))
+        Text(title, color = IslandInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(time, color = color, fontSize = 30.sp, fontWeight = FontWeight.Light)
+    }
+}
+
+@Composable
+private fun IslandButton(glyph: androidx.compose.ui.graphics.vector.ImageVector, sizeDp: Int, onClick: () -> Unit) {
+    Box(
+        Modifier.size(sizeDp.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(MutableInteractionSource(), null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, IslandInk, (sizeDp * 0.45f).dp) }
+}

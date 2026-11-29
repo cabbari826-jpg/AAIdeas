@@ -1,6 +1,8 @@
 package com.aaideas.launcher.ui
 
 import androidx.compose.foundation.border
+import com.aaideas.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.aaideas.launcher.data.AppEntry
 import com.aaideas.launcher.data.Prefs
 import com.aaideas.launcher.data.StatusIcons
+import com.aaideas.launcher.data.InkMode
 import com.aaideas.launcher.data.WallpaperKind
 import kotlin.math.roundToInt
 
@@ -49,6 +52,10 @@ class SettingsUi(
     val onMakeDefault: () -> Unit,
     val onBack: () -> Unit,
     val extra: @Composable () -> Unit,
+    val notificationAccess: Boolean = false,
+    val onAccess: () -> Unit = {},
+    val onBench: () -> Unit = {},
+    val maxHz: Int = 60,
 )
 
 @Composable
@@ -66,26 +73,26 @@ fun SettingsOverlay(ui: SettingsUi) {
                     .clickable(MutableInteractionSource(), null, onClick = ui.onBack),
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
-            Text("Настройки", color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.settings), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Card("СТЕКЛО") {
-            LabeledSlider("Размытие", p.blur, 0..24, "${p.blur}", p::changeBlur)
-            LabeledSlider("Белизна", p.whiteness, 0..45, "${p.whiteness}%", p::changeWhiteness)
-            LabeledSlider("Оттенок приложения", p.tintStrength, 0..90, "${p.tintStrength}%", p::changeTintStrength)
-            LabeledSlider("Размер иконок", p.iconScale, 80..120, "${p.iconScale}%", p::changeIconScale)
+        Card(stringResource(R.string.sec_glass)) {
+            LabeledSlider(stringResource(R.string.blur), p.blur, 0..24, "${p.blur}", p::changeBlur)
+            LabeledSlider(stringResource(R.string.whiteness), p.whiteness, 0..45, "${p.whiteness}%", p::changeWhiteness)
+            LabeledSlider(stringResource(R.string.tint), p.tintStrength, 0..90, "${p.tintStrength}%", p::changeTintStrength)
+            LabeledSlider(stringResource(R.string.icon_size), p.iconScale, 80..120, "${p.iconScale}%", p::changeIconScale)
             SwitchRow(
-                "Жидкое стекло",
+                stringResource(R.string.liquid),
                 p.liquid && LiquidLens.supported,
                 p::changeLiquid,
-                note = if (LiquidLens.supported) "Края преломляют обои, как линза" else "Нужен Android 13 или новее",
+                note = if (LiquidLens.supported) stringResource(R.string.liquid_note) else stringResource(R.string.liquid_needs),
                 enabled = LiquidLens.supported,
             )
         }
 
-        Card("ОБОИ") {
+        Card(stringResource(R.string.sec_wallpaper)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for ((kind, name) in listOf(WallpaperKind.SEA to "Море", WallpaperKind.SAND to "Песок", WallpaperKind.NIGHT to "Ночь", WallpaperKind.PHOTO to "Фото")) {
+                for ((kind, name) in listOf(WallpaperKind.SEA to stringResource(R.string.wp_sea), WallpaperKind.SAND to stringResource(R.string.wp_sand), WallpaperKind.NIGHT to stringResource(R.string.wp_night), WallpaperKind.PHOTO to stringResource(R.string.wp_photo))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         val selected = p.wallpaper == kind
                         val shape = RoundedCornerShape(14.dp)
@@ -105,42 +112,51 @@ fun SettingsOverlay(ui: SettingsUi) {
             }
         }
 
-        Card("ВИД") {
-            SwitchRow("Подписи под иконками", p.labels, p::changeLabels)
+        Card(stringResource(R.string.sec_look)) {
+            SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
             Sep()
-            SwitchRow("Тёмный текст", p.darkInk, p::changeDarkInk)
+            ChoiceRow(stringResource(R.string.text_color), listOf(InkMode.AUTO to stringResource(R.string.auto), InkMode.DARK to stringResource(R.string.dark), InkMode.LIGHT to stringResource(R.string.white)), p.inkMode, p::changeInkMode)
         }
 
-        Card("СТАТУС-БАР") {
-            SwitchRow("Скрыть статус-бар", p.statusHidden, p::changeStatusHidden, note = "Показывается свайпом сверху")
+        Card(stringResource(R.string.sec_status)) {
+            SwitchRow(stringResource(R.string.status_hide), p.statusHidden, p::changeStatusHidden, note = stringResource(R.string.status_hide_note))
             Sep()
-            SwitchRow("Подложка под полоской", p.statusShade, p::changeStatusShade, note = "Выключено: полоска прозрачная, видны обои", enabled = !p.statusHidden)
+            SwitchRow(stringResource(R.string.status_shade), p.statusShade, p::changeStatusShade, note = stringResource(R.string.status_shade_note), enabled = !p.statusHidden)
             Sep()
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Цвет значков", color = ink.text.copy(alpha = if (p.statusHidden) 0.45f else 1f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((v, name) in listOf(StatusIcons.AUTO to "Авто", StatusIcons.LIGHT to "Белые", StatusIcons.DARK to "Чёрные")) {
-                        GlassButton(name, { p.changeStatusIcons(v) }, Modifier.weight(1f), strong = p.statusIcons == v)
-                    }
-                }
-            }
+            ChoiceRow(stringResource(R.string.status_icons), listOf(StatusIcons.AUTO to stringResource(R.string.auto), StatusIcons.LIGHT to stringResource(R.string.white_pl), StatusIcons.DARK to stringResource(R.string.black_pl)), p.statusIcons, p::changeStatusIcons, enabled = !p.statusHidden)
         }
 
         if (ui.hiddenApps.isNotEmpty()) {
-            Card("СКРЫТЫЕ ПРИЛОЖЕНИЯ") {
+            Card(stringResource(R.string.sec_hidden)) {
                 ui.hiddenApps.forEachIndexed { i, app ->
                     if (i > 0) Sep()
                     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(app.label, color = ink.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                        GlassButton("Вернуть", { p.unhide(app.key) })
+                        GlassButton(stringResource(R.string.unhide), { p.unhide(app.key) })
                     }
                 }
             }
         }
 
-        Card("ЛАУНЧЕР") {
+        Card(stringResource(R.string.sec_island)) {
+            SwitchRow(stringResource(R.string.island_on), p.island, p::changeIsland, note = stringResource(R.string.island_note))
+            Sep()
+            MenuRow(Glyphs.Info, stringResource(R.string.access_row), ink.text, ui.onAccess,
+                trailing = stringResource(if (ui.notificationAccess) R.string.on else R.string.off))
+        }
+
+        Card(stringResource(R.string.sec_smooth)) {
+            SwitchRow(
+                stringResource(R.string.high_hz, ui.maxHz), p.highHz && ui.maxHz > 60, p::changeHighHz,
+                note = stringResource(R.string.high_hz_note), enabled = ui.maxHz > 60,
+            )
+            Sep()
+            MenuRow(Glyphs.Gauge, stringResource(R.string.bench_run), ink.text, ui.onBench)
+        }
+
+        Card(stringResource(R.string.sec_launcher)) {
             if (!ui.isDefault) {
-                MenuRow(Glyphs.Home, "Сделать главным экраном", ink.text, ui.onMakeDefault)
+                MenuRow(Glyphs.Home, stringResource(R.string.make_default), ink.text, ui.onMakeDefault)
                 Sep()
             }
             ui.extra()
@@ -171,6 +187,18 @@ private fun LabeledSlider(title: String, value: Int, range: IntRange, shown: Str
             valueRange = range.first.toFloat()..range.last.toFloat(),
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ink.text, inactiveTrackColor = ink.text.copy(alpha = 0.18f)),
         )
+    }
+}
+
+/** A setting with two or three choices as equal glass buttons; the chosen one is whiter. */
+@Composable
+private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit, enabled: Boolean = true) {
+    val ink = LocalInk.current
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, color = ink.text.copy(alpha = if (enabled) 1f else 0.45f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((v, name) in options) GlassButton(name, { if (enabled) onChange(v) }, Modifier.weight(1f), strong = value == v)
+        }
     }
 }
 

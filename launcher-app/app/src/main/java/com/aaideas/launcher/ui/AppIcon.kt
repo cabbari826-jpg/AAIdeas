@@ -49,7 +49,8 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             Image(icon.glyph, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(IconShape))
         } else if (icon != null) {
-            Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize())
+            Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize(),
+                colorFilter = if (icon.glyphColor == 0xFFFFFFFF.toInt()) null else androidx.compose.ui.graphics.ColorFilter.tint(Color(icon.glyphColor)))
         } else {
             // Until the icon is processed (first second after start): the first letter.
             Text(label.take(1).uppercase(), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)

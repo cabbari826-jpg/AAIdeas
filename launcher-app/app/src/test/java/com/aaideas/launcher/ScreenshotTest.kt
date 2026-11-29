@@ -42,6 +42,17 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import com.aaideas.launcher.data.Bench
+import com.aaideas.launcher.ui.BenchResultOverlay
+import com.aaideas.launcher.ui.DynamicIsland
+import com.aaideas.launcher.ui.GlassActions
+import com.aaideas.launcher.ui.GlassWidget
+import com.aaideas.launcher.ui.IslandContent
+import com.aaideas.launcher.ui.IslandDemo
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.PathParser
@@ -76,7 +87,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Screenshots for the owner (no emulator here): ./gradlew testDebugUnitTest -Proborazzi.test.record=true */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w412dp-h892dp-xxhdpi", sdk = [35])
+@Config(qualifiers = "ru-w412dp-h892dp-xxhdpi", sdk = [35])
 class ScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
@@ -186,24 +197,101 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/settings.png")
     }
 
-    /** Fake widgets drawn as plain cards: real widgets need real apps on a phone. */
+    /** The launcher's own widgets, two of them in a stack (dots on the right), and a fake app widget. */
     @Test fun widgets() {
-        val placed = listOf(PlacedWidget(1, 170), PlacedWidget(2, 120))
+        val placed = listOf(
+            PlacedWidget(listOf(-(16 + 1), -(32 + 2)), 150),
+            PlacedWidget(listOf(-(48 + 4)), 150),
+            PlacedWidget(listOf(-(64 + 5)), 150),
+            PlacedWidget(listOf(-(80 + 6)), 300),
+        )
         rule.setContent {
             Frame {
                 HomeContent(page = 0) {
-                    WidgetPage(placed, {}) { w, mod ->
-                        Box(mod.background(if (w.id == 1) Color(0xFFF4F1EA) else Color(0xFF1F2937)).padding(20.dp)) {
-                            androidx.compose.material3.Text(
-                                if (w.id == 1) "Заметки\n• Купить хлеб\n• Позвонить маме" else "▶  Музыка — пауза",
-                                color = if (w.id == 1) Color(0xFF1B1F24) else Color.White, fontSize = 17.sp,
-                            )
-                        }
-                    }
+                    WidgetPage(placed, {}) { id, mod -> GlassWidget(id, GlassActions(demo = true), {}, mod) }
                 }
             }
         }
         rule.onRoot().captureRoboImage("screenshots/widgets.png")
+    }
+
+    /** Second widget of the stack (player) and the photo widget before a photo is chosen. */
+    @Test fun widgets2() {
+        val placed = listOf(
+            PlacedWidget(listOf(-(32 + 2)), 170),
+            PlacedWidget(listOf(-(96 + 3)), 200),
+            PlacedWidget(listOf(-(80 + 6)), 320),
+        )
+        rule.setContent {
+            Frame {
+                HomeContent(page = 0) {
+                    WidgetPage(placed, {}) { id, mod -> GlassWidget(id, GlassActions(demo = true), {}, mod) }
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/widgets2.png")
+    }
+
+    private fun art(): androidx.compose.ui.graphics.ImageBitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply {
+        val c = Canvas(this); val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 120f, 120f, 0xFFB45309.toInt(), 0xFF7C2D12.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 120f, 120f, p)
+        p.shader = null; p.color = 0x55FFFFFF; c.drawCircle(60f, 60f, 34f, p)
+    }.asImageBitmap()
+
+    private val demoMusic get() = IslandContent.Music(com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, true, "p.music", null))
+
+    @Test fun island() {
+        var step by mutableIntStateOf(0)
+        val shots = listOf(
+            IslandDemo(demoMusic, false, art()),
+            IslandDemo(demoMusic, true, art()),
+            IslandDemo(IslandContent.Timer(com.aaideas.launcher.data.Live.Running("Таймер", "", System.currentTimeMillis() + 272_000, true, "p.clock", null)), false),
+            IslandDemo(IslandContent.Call(com.aaideas.launcher.data.Live.Running("Мама", "", System.currentTimeMillis() - 95_000, false, "p.phone", null)), true),
+            IslandDemo(IslandContent.Charging(64), true),
+            IslandDemo(IslandContent.Notice(com.aaideas.launcher.data.Live.Note("k", "p.mail", "Leyla", "Axşam görüşürük? Saat 7-də kafedə olacam", null, 0L, null)), true),
+        )
+        rule.setContent { Frame { HomeContent(); key(step) { DynamicIsland({}, {}, shots[step]) } } }
+        for (i in shots.indices) {
+            step = i
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1500)
+            rule.onRoot().captureRoboImage("screenshots/island-$i.png")
+        }
+    }
+
+    @Test @Config(qualifiers = "az-w412dp-h892dp-xxhdpi") fun settingsAz() = settingsShot("settings-az.png")
+    @Test @Config(qualifiers = "en-w412dp-h892dp-xxhdpi") fun settingsEn() = settingsShot("settings-en.png")
+
+    private fun settingsShot(name: String) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, previews, emptyList(), false, {}, {}, {}, {}, maxHz = 120)) } }
+        rule.onRoot().captureRoboImage("screenshots/$name")
+    }
+
+    /** New settings sections: island and smoothness. */
+    @Test fun settingsIsland() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, previews, emptyList(), false, {}, {}, {}, {}, maxHz = 120)) } }
+        rule.onNodeWithText("Замерить плавность и батарею").performScrollTo()
+        rule.onRoot().captureRoboImage("screenshots/settings-island.png")
+    }
+
+    /** Layout of the result card (numbers here are placeholders, the real ones come from the phone). */
+    @Test fun benchResult() {
+        val r = listOf(
+            Bench.Result(Bench.Phase(Bench.Mode.LIQUID, 120), 960, 8.0, 5.1, 7.9, 0.8, 412),
+            Bench.Result(Bench.Phase(Bench.Mode.PLAIN, 120), 960, 8.0, 4.2, 6.5, 0.4, 388),
+            Bench.Result(Bench.Phase(Bench.Mode.OFF, 120), 960, 8.0, 3.6, 5.8, 0.2, 371),
+            Bench.Result(Bench.Phase(Bench.Mode.LIQUID, 60), 480, 8.0, 5.0, 7.7, 0.0, 341),
+            Bench.Result(Bench.Phase(Bench.Mode.PLAIN, 60), 480, 8.0, 4.1, 6.4, 0.0, 330),
+        )
+        rule.setContent { Frame { HomeContent(); BenchResultOverlay(r, false, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/bench-result.png")
     }
 
     @Test fun widgetPicker() {
@@ -217,7 +305,9 @@ class ScreenshotTest {
             WidgetChoice(null, "Заметки", "Одна заметка", preview(0xFFF4E7B5, 260, 260), "2×2"),
             WidgetChoice(null, "Музыка", "Плеер", preview(0xFF1F2937, 520, 130), "4×1"),
         )
-        rule.setContent { Frame { WidgetPickerOverlay(choices, {}, {}) } }
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val glass = com.aaideas.launcher.data.WidgetRepository(ctx).glassChoices()
+        rule.setContent { Frame { WidgetPickerOverlay(glass + choices, {}, {}) } }
         rule.onRoot().captureRoboImage("screenshots/widget-picker.png")
     }
 
@@ -435,6 +525,55 @@ class ScreenshotTest {
         rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, previews, emptyList(), false, {}, {}, {}, {})) } }
         rule.onNodeWithText("Чёрные").performScrollTo()
         rule.onRoot().captureRoboImage("screenshots/settings-statusbar.png")
+    }
+
+    /**
+     * The owner's real icons (the zip from «Отправить значки для проверки»), when ICON_DIR points
+     * to the unpacked folder; skipped otherwise. Writes a sheet: original next to the result.
+     */
+    @Test fun phoneIcons() {
+        val dir = System.getenv("ICON_DIR")?.let { java.io.File(it) }?.takeIf { it.isDirectory } ?: return
+        val res = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        fun png(f: java.io.File) = if (f.exists()) android.graphics.BitmapFactory.decodeFile(f.path) else null
+        // Layers were saved showing only their visible middle; put them back at full layer size.
+        fun layer(b: Bitmap?, fill: Boolean): android.graphics.drawable.Drawable? {
+            b ?: return null
+            val pad = b.width / 4
+            val big = Bitmap.createBitmap(b.width + 2 * pad, b.height + 2 * pad, Bitmap.Config.ARGB_8888)
+            val c = Canvas(big)
+            if (fill) c.drawBitmap(b, android.graphics.Rect(0, 0, b.width, b.height), android.graphics.Rect(0, 0, big.width, big.height), Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(b, pad.toFloat(), pad.toFloat(), null)
+            return android.graphics.drawable.BitmapDrawable(res, big)
+        }
+        val apps = dir.listFiles()!!.filter { it.isDirectory }.sortedBy { it.name.lowercase() }
+        val rows = apps.map { a ->
+            val full = png(java.io.File(a, "full.png"))!!
+            val bg = png(java.io.File(a, "bg.png")); val fg = png(java.io.File(a, "fg.png")); val mono = png(java.io.File(a, "mono.png"))
+            val d: android.graphics.drawable.Drawable = if (fg != null || bg != null)
+                android.graphics.drawable.AdaptiveIconDrawable(layer(bg, true), layer(fg, false), layer(mono, false))
+            else android.graphics.drawable.BitmapDrawable(res, full)
+            Triple(a.name, full, IconProcessor.process(d, 216))
+        }
+        val chunks = rows.chunked(30)
+        val page = androidx.compose.runtime.mutableIntStateOf(0)
+        rule.setContent {
+                Frame {
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (line in chunks[page.intValue].chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((_, full, icon) in line) {
+                                Image(full.asImageBitmap(), null, Modifier.size(48.dp).clip(RoundedCornerShape(30)))
+                                GlassAppIcon(icon, "", 48.dp, null, Modifier)
+                                Box(Modifier.size(4.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        for (i in chunks.indices) {
+            page.intValue = i
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("screenshots/phone-icons-$i.png")
+        }
     }
 
     @Suppress("unused") private fun block() = runBlocking { }

@@ -27,6 +27,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,8 +62,17 @@ import com.aaideas.launcher.data.Weather
 import com.aaideas.launcher.data.WeatherNow
 import com.aaideas.launcher.ui.AppMenuOverlay
 import com.aaideas.launcher.ui.Backdrop
+import com.aaideas.launcher.ui.BenchProgress
+import com.aaideas.launcher.ui.BenchResultOverlay
+import com.aaideas.launcher.ui.DynamicIsland
+import com.aaideas.launcher.ui.GlassActions
+import com.aaideas.launcher.ui.GlassWidget
+import com.aaideas.launcher.data.Bench
+import com.aaideas.launcher.data.Live
+import kotlin.math.roundToInt
 import com.aaideas.launcher.ui.GlassStyle
 import com.aaideas.launcher.data.StatusIcons
+import com.aaideas.launcher.data.InkMode
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
@@ -173,6 +184,7 @@ class MainActivity : ComponentActivity() {
 
     /** Adding a widget: pick → (system allows binding) → (widget's own setup) → placed. */
     private fun pickWidget(c: WidgetChoice) {
+        c.glass?.let { widgets.addGlass(it); return }
         val info = c.info ?: return
         val (id, bound) = widgets.allocate(info)
         pendingWidget = id
@@ -262,6 +274,12 @@ class MainActivity : ComponentActivity() {
                 Wallpaper.blurred(w.asAndroidBitmap(), prefs.blur, density.density).asImageBitmap()
             }
         }
+        // A half-size, lightly softened copy for the liquid lens edge (any photo stays smooth there).
+        var midWall by remember { mutableStateOf<ImageBitmap?>(null) }
+        LaunchedEffect(wallpaper) {
+            val w = wallpaper ?: return@LaunchedEffect
+            midWall = withContext(Dispatchers.Default) { Wallpaper.softened(w.asAndroidBitmap()).asImageBitmap() }
+        }
         LaunchedEffect(photoVersion) {
             previews = withContext(Dispatchers.Default) {
                 buildMap {
@@ -291,13 +309,37 @@ class MainActivity : ComponentActivity() {
         val locationAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
             hasLocation = ok
             askedLocation = true
-            if (ok) scope.launch { weatherNote = "Загрузка…"; refreshWeather(context) { w, note -> if (w != null) weather = w; weatherNote = note } }
+            if (ok) scope.launch { weatherNote = getString(R.string.loading); refreshWeather(context) { w, note -> if (w != null) weather = w; weatherNote = note } }
         }
         val photoPick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
             if (uri != null && window.width > 0) scope.launch {
                 val ok = withContext(Dispatchers.IO) { Wallpaper.savePhoto(context, uri, window.width, window.height) }
                 if (ok) { prefs.changeWallpaper(WallpaperKind.PHOTO); photoVersion++ }
             }
+        }
+
+        // The launcher's own widgets: their photo picker and the permissions they may ask for.
+        var widgetPhotoFor by remember { mutableIntStateOf(0) }
+        var widgetPhotoVersion by remember { mutableIntStateOf(0) }
+        val widgetPhotoPick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+            val id = widgetPhotoFor
+            if (uri != null && id != 0) scope.launch {
+                if (withContext(Dispatchers.IO) { com.aaideas.launcher.data.GlassStore.savePhoto(context, id, uri) }) widgetPhotoVersion++
+            }
+        }
+        var permVersion by remember { mutableIntStateOf(0) }
+        val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permVersion++ }
+        var notificationAccess by remember { mutableStateOf(Live.hasAccess(context)) }
+        LifecycleResumeEffect(Unit) { notificationAccess = Live.hasAccess(context); onPauseOrDispose { } }
+        val glassActions = remember(widgetPhotoVersion, permVersion) {
+            GlassActions(
+                pickPhoto = { id -> widgetPhotoFor = id; widgetPhotoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                askBluetooth = { if (Build.VERSION.SDK_INT >= 31) askPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+                askCalendar = { askPermission.launch(Manifest.permission.READ_CALENDAR) },
+                openAccess = { safeStart(Live.accessIntent()) },
+                openCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
+                photoVersion = widgetPhotoVersion,
+            )
         }
 
         val pager = rememberPagerState(initialPage = HOME_PAGE) { HOME_PAGE + 1 + (repo.apps.size + 19) / 20 }
@@ -314,9 +356,12 @@ class MainActivity : ComponentActivity() {
         val layout = remember(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden) {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
-        val ink = if (prefs.darkInk) Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)) else Ink(Color.White, Color(0x73000000))
+        // Text colour: dark on a light wallpaper, white on a dark one (or as the owner fixed it).
+        val wallIsLight = remember(wallpaper) { wallpaper?.let { isLight(it, top = false) } ?: true }
+        val darkText = when (prefs.inkMode) { InkMode.DARK -> true; InkMode.LIGHT -> false; InkMode.AUTO -> wallIsLight }
+        val ink = if (darkText) Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)) else Ink(Color.White, Color(0x73000000))
         // Status bar: shown or hidden, transparent, icons white / black / matched to the wallpaper top.
-        val wallTopIsLight = remember(wallpaper) { wallpaper?.let { topIsLight(it) } ?: prefs.darkInk }
+        val wallTopIsLight = remember(wallpaper) { wallpaper?.let { isLight(it, top = true) } ?: darkText }
         LaunchedEffect(prefs.statusIcons, prefs.statusHidden, prefs.statusShade, wallTopIsLight) {
             val w = this@MainActivity.window
             val c = WindowCompat.getInsetsController(w, w.decorView)
@@ -333,6 +378,63 @@ class MainActivity : ComponentActivity() {
             else c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
         val iconSize = (60 * prefs.iconScale / 100f).dp
+
+        // Screen refresh rate: the highest the screen offers (90/120 Hz), unless the owner turned it off.
+        val maxHz = remember { Bench.maxHz(this@MainActivity).roundToInt() }
+        fun applyHz() {
+            if (prefs.highHz) Bench.preferHz(this@MainActivity, maxHz.toFloat())
+            else this@MainActivity.window.let { w -> w.attributes = w.attributes.apply { preferredDisplayModeId = 0 } }
+        }
+        LaunchedEffect(prefs.highHz) { applyHz() }
+
+        // Smoothness check (Settings → Smoothness): the pages turn by themselves in each glass mode.
+        var bench by remember { mutableStateOf<Triple<Int, Int, Bench.Phase>?>(null) }
+        var benchResults by remember { mutableStateOf<List<Bench.Result>?>(null) }
+        var benchCharging by remember { mutableStateOf(false) }
+        fun runBench() {
+            overlay = Overlay.None
+            scope.launch {
+                val phases = buildList {
+                    if (LiquidLens.supported) add(Bench.Phase(Bench.Mode.LIQUID, maxHz))
+                    add(Bench.Phase(Bench.Mode.PLAIN, maxHz))
+                    add(Bench.Phase(Bench.Mode.OFF, maxHz))
+                    if (maxHz > 60) {
+                        if (LiquidLens.supported) add(Bench.Phase(Bench.Mode.LIQUID, 60))
+                        add(Bench.Phase(Bench.Mode.PLAIN, 60))
+                    }
+                }
+                benchCharging = Bench.charging(this@MainActivity)
+                val meter = Bench.FrameMeter(this@MainActivity.window)
+                val current = Bench.Current(this@MainActivity)
+                val out = ArrayList<Bench.Result>()
+                val route = listOf(HOME_PAGE + 1, HOME_PAGE, 0, HOME_PAGE).filter { it < pager.pageCount }
+                for ((i, p) in phases.withIndex()) {
+                    bench = Triple(i + 1, phases.size, p)
+                    Bench.preferHz(this@MainActivity, p.hz.toFloat())
+                    pager.scrollToPage(HOME_PAGE)
+                    delay(1500)
+                    current.reset()
+                    meter.start(Bench.currentHz(this@MainActivity))
+                    val sampler = launch { while (true) { current.sample(); delay(250) } }
+                    val end = System.currentTimeMillis() + 8000
+                    var k = 0
+                    while (System.currentTimeMillis() < end) {
+                        pager.animateScrollToPage(route[k % route.size], animationSpec = androidx.compose.animation.core.tween(420))
+                        k++
+                        delay(80)
+                    }
+                    sampler.cancel()
+                    val m = meter.stop()
+                    out += Bench.Result(p, m[0].toInt(), m[1], m[2], m[3], m[4], current.average())
+                }
+                meter.close()
+                applyHz()
+                pager.scrollToPage(HOME_PAGE)
+                bench = null
+                benchResults = out
+            }
+        }
+        val benchMode = bench?.third?.mode
 
         // Opening an app: our own tile in the app's colour grows from the icon to the whole
         // screen, then the app fades in on top of it. Done by the launcher itself, because phone
@@ -369,8 +471,11 @@ class MainActivity : ComponentActivity() {
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shade.copy(alpha = 0.35f), shade.copy(alpha = 0.12f)))))
             }
             CompositionLocalProvider(
-                LocalBackdrop provides Backdrop(blurred, window, wallpaper),
-                LocalGlass provides GlassStyle(prefs.whiteness / 100f, prefs.tintStrength / 100f, liquid = prefs.liquid && LiquidLens.supported),
+                LocalBackdrop provides if (benchMode == Bench.Mode.OFF) Backdrop(null, window) else Backdrop(blurred, window, wallpaper, midWall),
+                LocalGlass provides GlassStyle(
+                    prefs.whiteness / 100f, prefs.tintStrength / 100f,
+                    liquid = LiquidLens.supported && (if (benchMode != null) benchMode == Bench.Mode.LIQUID else prefs.liquid),
+                ),
                 LocalInk provides ink,
             ) {
                 val blurHome = overlay != Overlay.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -395,7 +500,7 @@ class MainActivity : ComponentActivity() {
                         onWeather = {
                             when {
                                 hasLocation -> scope.launch {
-                                    weatherNote = "Обновляю…"
+                                    weatherNote = getString(R.string.updating)
                                     refreshWeather(context) { w, note -> if (w != null) weather = w; weatherNote = note }
                                 }
                                 // Refused for good earlier: the system no longer shows its dialog, open app settings.
@@ -409,13 +514,16 @@ class MainActivity : ComponentActivity() {
                         onSwipeDown = { expandNotifications() },
                         onSwipeUp = { overlay = Overlay.Search },
                         widgetPage = {
-                            WidgetPage(widgets.placed, onAdd = { overlay = Overlay.WidgetPicker }) { w, mod ->
-                                val view = remember(w.id) { widgets.view(w.id) { overlay = Overlay.WidgetMenu(w.id) } }
-                                if (view != null) {
-                                    BoxWithConstraints(mod) {
-                                        val wDp = maxWidth.value; val hDp = maxHeight.value
-                                        LaunchedEffect(wDp, hDp) { widgets.report(w.id, wDp, hDp) }
-                                        AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxSize())
+                            WidgetPage(widgets.placed, onAdd = { overlay = Overlay.WidgetPicker }) { id, mod ->
+                                if (id < 0) GlassWidget(id, glassActions, onLongPress = { overlay = Overlay.WidgetMenu(id) }, modifier = mod)
+                                else {
+                                    val view = remember(id) { widgets.view(id) { overlay = Overlay.WidgetMenu(id) } }
+                                    if (view != null) {
+                                        BoxWithConstraints(mod) {
+                                            val wDp = maxWidth.value; val hDp = maxHeight.value
+                                            LaunchedEffect(wDp, hDp) { widgets.report(id, wDp, hDp) }
+                                            AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxSize())
+                                        }
                                     }
                                 }
                             }
@@ -423,6 +531,10 @@ class MainActivity : ComponentActivity() {
                     ),
                     pager = pager,
                     modifier = if (blurHome) Modifier.graphicsLayer { renderEffect = BlurEffect(36f, 36f, TileMode.Clamp) } else Modifier,
+                )
+                if (prefs.island && overlay == Overlay.None && bench == null) DynamicIsland(
+                    onOpen = { pi -> runCatching { pi?.send() } },
+                    onOpenApp = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
                 )
                 when (val o = overlay) {
                     Overlay.None -> Unit
@@ -447,16 +559,22 @@ class MainActivity : ComponentActivity() {
                             onMakeDefault = { requestDefaultHome() },
                             onBack = { overlay = Overlay.None },
                             extra = { UpdateSettingsRow() },
+                            notificationAccess = notificationAccess,
+                            onAccess = { safeStart(Live.accessIntent()) },
+                            onBench = { runBench() },
+                            maxHz = maxHz,
                         ),
                     )
                     Overlay.WidgetPicker -> {
                         var choices by remember { mutableStateOf<List<WidgetChoice>?>(null) }
-                        LaunchedEffect(Unit) { choices = withContext(Dispatchers.Default) { widgets.choices() } }
+                        LaunchedEffect(Unit) { choices = widgets.glassChoices() + withContext(Dispatchers.Default) { widgets.choices() } }
                         WidgetPickerOverlay(choices, onPick = { overlay = Overlay.None; pickWidget(it) }, onBack = { overlay = Overlay.None })
                     }
                     is Overlay.WidgetMenu -> {
-                        val i = widgets.placed.indexOfFirst { it.id == o.id }
+                        val i = widgets.cardOf(o.id)
                         WidgetMenuOverlay(
+                            onStack = if (i in 0 until widgets.placed.lastIndex) ({ widgets.stackWithNext(o.id); overlay = Overlay.None }) else null,
+                            onUnstack = if (i >= 0 && widgets.placed[i].members.size > 1) ({ widgets.unstack(o.id); overlay = Overlay.None }) else null,
                             canUp = i > 0, canDown = i in 0 until widgets.placed.lastIndex,
                             onUp = { widgets.move(o.id, -1); overlay = Overlay.None },
                             onDown = { widgets.move(o.id, 1); overlay = Overlay.None },
@@ -477,18 +595,33 @@ class MainActivity : ComponentActivity() {
                         onDismiss = { overlay = Overlay.None },
                     )
                 }
+                bench?.let { (step, total, phase) ->
+                    Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { })
+                    BenchProgress(step, total, phase)
+                }
+                benchResults?.let { r ->
+                    BenchResultOverlay(
+                        r, benchCharging,
+                        onShare = {
+                            val text = Bench.report(r, "${Build.MANUFACTURER} ${Build.MODEL}", benchCharging)
+                            safeStart(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+                        },
+                        onClose = { benchResults = null },
+                    )
+                }
                 UpdateBanner()
                 launching?.let { LaunchOverlay(it, grow.value) }
             }
         }
     }
 
-    /** Whether the top of the wallpaper (under the status bar) is light. */
-    private fun topIsLight(img: ImageBitmap): Boolean {
+    /** Whether the wallpaper is light: its top strip (under the status bar) or the whole of it. */
+    private fun isLight(img: ImageBitmap, top: Boolean): Boolean {
         val b = img.asAndroidBitmap()
-        val h = (b.height * 0.04f).toInt().coerceAtLeast(1)
+        val h = if (top) (b.height * 0.04f).toInt().coerceAtLeast(1) else b.height
+        val step = if (top) 2 else 16
         var sum = 0.0; var n = 0
-        for (y in 0 until h step 2) for (x in 0 until b.width step 8) {
+        for (y in 0 until h step step) for (x in 0 until b.width step 8) {
             val c = b.getPixel(x, y)
             sum += 0.2126 * ((c shr 16) and 0xFF) + 0.7152 * ((c shr 8) and 0xFF) + 0.0722 * (c and 0xFF); n++
         }

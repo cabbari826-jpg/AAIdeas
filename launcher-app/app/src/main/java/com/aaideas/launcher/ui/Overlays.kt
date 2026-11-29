@@ -1,6 +1,8 @@
 package com.aaideas.launcher.ui
 
 import android.content.pm.ShortcutInfo
+import com.aaideas.launcher.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,7 +97,7 @@ fun SearchOverlay(
         ) {
             GlyphIcon(Glyphs.Search, ink.text, 22.dp)
             Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) Text("Поиск приложений", color = ink.text.copy(alpha = 0.6f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                if (query.isEmpty()) Text(stringResource(R.string.search_apps), color = ink.text.copy(alpha = 0.6f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -118,7 +120,7 @@ fun SearchOverlay(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 GlyphIcon(Glyphs.Globe, ink.text, 20.dp)
-                Text("Искать «${query.trim()}» в интернете", color = ink.text, fontSize = 15.sp, maxLines = 1)
+                Text(stringResource(R.string.search_web, query.trim()), color = ink.text, fontSize = 15.sp, maxLines = 1)
             }
         }
         LazyVerticalGrid(
@@ -209,13 +211,13 @@ private fun MenuPanel(
                 }
             }
         }
-        MenuRow(Glyphs.Palette, "Цвет стекла", ink.text, onPickColor)
+        MenuRow(Glyphs.Palette, stringResource(R.string.glass_color), ink.text, onPickColor)
         Sep()
-        MenuRow(Glyphs.Info, "О приложении", ink.text, onDetails)
+        MenuRow(Glyphs.Info, stringResource(R.string.app_info), ink.text, onDetails)
         Sep()
-        MenuRow(Glyphs.Eye, "Скрыть", ink.text, onHide)
+        MenuRow(Glyphs.Eye, stringResource(R.string.hide), ink.text, onHide)
         Sep()
-        MenuRow(Glyphs.Trash, "Удалить приложение", Color(0xFFB42318), onUninstall)
+        MenuRow(Glyphs.Trash, stringResource(R.string.uninstall), Color(0xFFB42318), onUninstall)
     }
 }
 
@@ -223,7 +225,7 @@ private fun MenuPanel(
 private fun ColorPanel(current: Int?, onColor: (Int?) -> Unit) {
     val ink = LocalInk.current
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.25f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Цвет стекла", color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.glass_color), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         for (row in GlassColors.chunked(6)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (c in row) {
@@ -235,7 +237,7 @@ private fun ColorPanel(current: Int?, onColor: (Int?) -> Unit) {
                 }
             }
         }
-        GlassButton("Как у приложения", { onColor(null) }, Modifier.fillMaxWidth())
+        GlassButton(stringResource(R.string.like_app), { onColor(null) }, Modifier.fillMaxWidth())
     }
 }
 

@@ -32,6 +32,8 @@ class GlassIcon(
      * gradient, a one-colour icon just that colour.
      */
     val field: ImageBitmap? = null,
+    /** White normally; a dark shade of the icon's colour when the glass is light (yellow, cream). */
+    val glyphColor: Int = 0xFFFFFFFF.toInt(),
 )
 
 /**
@@ -45,7 +47,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 4
+    const val VERSION = 5
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -66,7 +68,12 @@ object IconProcessor {
         }
 
         // 2. Everything that differs from the background is the drawing.
-        var mask = clean(if (bgLayer != null) differenceFrom(full, layerOnly(bgLayer, size)) else differenceMask(full, bg))
+        // A background layer that is itself a picture (Araz puts its whole logo there too) cannot be
+        // compared pixel by pixel; then the plain colour around the edge is the background.
+        val bgBmp = bgLayer?.let { layerOnly(it, size) }
+        val bgIsPicture = bgBmp != null && edgeEnergy(bgBmp) > 0.02f
+        if (bgIsPicture) bg = ringColor(full)
+        var mask = clean(if (bgBmp != null && !bgIsPicture) differenceFrom(full, bgBmp) else differenceMask(full, bg))
 
         // 3. A picture-icon (old square icon, or the whole old icon in the foreground): the glyph
         //    is the white (or black) drawing on the coloured art, found by lightness.
@@ -76,8 +83,9 @@ object IconProcessor {
                 val third = full.width / 3
                 val a = averageOutside(full, pick, 0, third) ?: ringColor(full)
                 val b = averageOutside(full, pick, full.width - third, full.width) ?: a
-                val f = field(full, pick) { _, m -> 1f - m }
-                return GlassIcon(normalize(pick, size).asImageBitmap(), readable(a), color2 = readable(b).takeIf { distance(a, b) > 0.12f }, field = f?.first?.asImageBitmap())
+                val g = field(full, pick) { _, m -> 1f - m }?.let { glass(it.first, it.second) }
+                return if (g != null) GlassIcon(normalize(pick, size).asImageBitmap(), g.second, field = g.first.asImageBitmap(), glyphColor = g.third)
+                else GlassIcon(normalize(pick, size).asImageBitmap(), readable(a), color2 = readable(b).takeIf { distance(a, b) > 0.12f })
             }
         }
 
@@ -85,7 +93,7 @@ object IconProcessor {
         //    the plate is the real background and the drawing is what sits on it.
         val plateBg = bg
         repeat(2) {
-            if (isGlyph(mask)) return@repeat
+            if (isGlyph(mask) && solidness(mask) < 0.7f) return@repeat
             val plate = plateColor(full, mask) ?: return@repeat
             val inner = clean(insidePlate(full, mask, plate))
             if (coverage(inner) >= 0.01f) { bg = plate; mask = inner }
@@ -106,13 +114,21 @@ object IconProcessor {
             // Light background (Google apps): the logo's own colours, spread where they sit.
             // A white or grey logo has none, then the background's own tint is used.
             lightness(bg) >= 0.78f -> field(full, mask) { c, m -> if (saturation(c) > 0.25f) m else 0f }
-                ?: bgLayer?.let { field(layerOnly(it, size), null) { _, _ -> 1f } }
-            // Coloured background layer: its own colours and gradients.
-            bgLayer != null -> field(layerOnly(bgLayer, size), null) { _, _ -> 1f }
+                ?: bgLayer?.let { layerOnly(it, size).let { b -> val vivid = vividShare(b) > 0.15f; field(b, null) { c, _ -> if (!vivid || saturation(c) > 0.2f) 1f else 0f } } }
+            // Coloured background layer: its own colours and gradients (a coloured shape on
+            // white, like Telegram's circle, gives its colour to the whole glass).
+            bgLayer != null -> layerOnly(bgLayer, size).let { b -> val vivid = vividShare(b) > 0.15f; field(b, null) { c, _ -> if (!vivid || saturation(c) > 0.2f) 1f else 0f } }
             // Otherwise the art around the glyph.
             else -> field(full, mask) { _, m -> 1f - m }
         }
-        return GlassIcon(normalize(mask, size).asImageBitmap(), f?.second ?: main, field = f?.first?.asImageBitmap())
+        val g = f?.let { glass(it.first, it.second) }
+        if (g == null) {
+            // One colour (a card that became the background).
+            val raw = glassColor(full, mask, bg)
+            val light = lightness(raw) > 0.66f
+            return GlassIcon(normalize(mask, size).asImageBitmap(), if (light) raw else main, glyphColor = if (light) shade(raw, 0.2f) else 0xFFFFFFFF.toInt())
+        }
+        return GlassIcon(normalize(mask, size).asImageBitmap(), g.second, field = g.first.asImageBitmap(), glyphColor = g.third)
     }
 
     /**
@@ -121,7 +137,7 @@ object IconProcessor {
      * empty cells borrow from the nearest coloured ones, then it is softened and made readable
      * under a white glyph. Returns the picture (32×32, smooth) and its average colour.
      */
-    private fun field(src: Bitmap, mask: Bitmap?, weight: (Int, Float) -> Float): Pair<Bitmap, Int>? {
+    private fun field(src: Bitmap, mask: Bitmap?, weight: (Int, Float) -> Float): Pair<IntArray, Int>? {
         val w = src.width; val h = src.height
         val px = IntArray(w * h); src.getPixels(px, 0, w, 0, 0, w, h)
         val m = IntArray(w * h); mask?.getPixels(m, 0, w, 0, 0, w, h)
@@ -149,15 +165,66 @@ object IconProcessor {
                 val k = if (d2 == 0f) 1000f * sw[o] else sw[o] / (d2 * d2)
                 r += k * sr[o] / sw[o]; g += k * sg[o] / sw[o]; b += k * sb[o] / sw[o]; ws += k
             }
-            out[cy * n + cx] = readable(argb((r / ws).toLong().coerceIn(0, 255), (g / ws).toLong().coerceIn(0, 255), (b / ws).toLong().coerceIn(0, 255)))
+            out[cy * n + cx] = argb((r / ws).toLong().coerceIn(0, 255), (g / ws).toLong().coerceIn(0, 255), (b / ws).toLong().coerceIn(0, 255))
         }
-        val small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(out, 0, n, 0, 0, n, n) }
-        // Two smooth steps up so the cells melt into a soft gradient.
-        val mid = Bitmap.createScaledBitmap(small, 10, 10, true)
-        val big = Bitmap.createScaledBitmap(mid, 32, 32, true)
         var ar = 0L; var ag = 0L; var ab = 0L
         for (c in out) { ar += (c shr 16) and 0xFF; ag += (c shr 8) and 0xFF; ab += c and 0xFF }
-        return big to argb(ar / out.size, ag / out.size, ab / out.size)
+        return out to argb(ar / out.size, ag / out.size, ab / out.size)
+    }
+
+    /**
+     * Glass from the colour cells. Dark and middle colours keep a white glyph (too light cells
+     * are toned down a little); a light icon overall (yellow, cream, pale) keeps its colours as
+     * they are and gets a dark glyph instead, like themed icons do, rather than turning muddy.
+     * Returns the soft picture, its main colour and the glyph colour.
+     */
+    private fun glass(cells: IntArray, avg: Int): Triple<Bitmap, Int, Int> {
+        val light = lightness(avg) > 0.66f
+        val shown = if (light) cells.map { capLight(it, 0.93f) }.toIntArray() else cells.map { readable(it) }.toIntArray()
+        val n = 5
+        val small = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).apply { setPixels(shown, 0, n, 0, 0, n, n) }
+        // Two smooth steps up so the cells melt into a soft gradient.
+        val big = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(small, 10, 10, true), 32, 32, true)
+        val main = if (light) avg else readable(avg)
+        val glyph = if (light) shade(avg, 0.2f) else 0xFFFFFFFF.toInt()
+        return Triple(big, main, glyph)
+    }
+
+    private fun capLight(c: Int, max: Float): Int {
+        val l = lightness(c)
+        if (l <= max) return c
+        val k = max / l
+        return argb((((c shr 16) and 0xFF) * k).toLong(), (((c shr 8) and 0xFF) * k).toLong(), ((c and 0xFF) * k).toLong())
+    }
+
+    /** The same hue at lightness [to] (a dark glyph colour that still belongs to the icon). */
+    private fun shade(c: Int, to: Float): Int {
+        val l = lightness(c).coerceAtLeast(0.01f)
+        val k = to / l
+        return argb((((c shr 16) and 0xFF) * k).toLong().coerceIn(0, 255), (((c shr 8) and 0xFF) * k).toLong().coerceIn(0, 255), ((c and 0xFF) * k).toLong().coerceIn(0, 255))
+    }
+
+    /** Share of clearly coloured (not white / grey / black) pixels. */
+    private fun vividShare(b: Bitmap): Float {
+        val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        return px.count { (it ushr 24) > 200 && saturation(it) > 0.2f && lightness(it) > 0.08f } / px.size.toFloat()
+    }
+
+    /** How much sharp detail a layer has (0 for a flat colour or a smooth gradient). */
+    private fun edgeEnergy(b: Bitmap): Float {
+        val w = b.width; val h = b.height
+        val px = IntArray(w * h); b.getPixels(px, 0, w, 0, 0, w, h)
+        var sharp = 0
+        for (y in 0 until h - 1) for (x in 0 until w - 1) {
+            val c = px[y * w + x]; val r = px[y * w + x + 1]; val d = px[(y + 1) * w + x]
+            if (lumDiff(c, r) > 40 || lumDiff(c, d) > 40) sharp++
+        }
+        return sharp / (w * h).toFloat()
+    }
+
+    private fun lumDiff(a: Int, b: Int): Int {
+        fun l(c: Int) = (((c shr 16) and 0xFF) * 54 + ((c shr 8) and 0xFF) * 183 + (c and 0xFF) * 19) shr 8
+        return kotlin.math.abs(l(a) - l(b))
     }
 
     /** A drawing, not a block and not a speck. */

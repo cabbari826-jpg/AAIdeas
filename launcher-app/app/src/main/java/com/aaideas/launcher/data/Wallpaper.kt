@@ -110,6 +110,19 @@ object Wallpaper {
         return out
     }
 
+    /** Half size with a light blur: what the liquid lens shows where it squeezes the picture. */
+    fun softened(src: Bitmap): Bitmap {
+        val sw = max(1, src.width / 2)
+        val sh = max(1, src.height / 2)
+        val small = Bitmap.createScaledBitmap(src, sw, sh, true)
+        val px = IntArray(sw * sh)
+        small.getPixels(px, 0, sw, 0, 0, sw, sh)
+        repeat(3) { boxBlur(px, sw, sh, 2) }
+        val out = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, sw, 0, 0, sw, sh)
+        return out
+    }
+
     /** Separable box blur (horizontal then vertical); three passes look Gaussian. */
     fun boxBlur(px: IntArray, w: Int, h: Int, r: Int) {
         val tmp = IntArray(px.size)

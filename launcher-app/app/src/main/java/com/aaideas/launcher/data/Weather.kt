@@ -1,6 +1,7 @@
 package com.aaideas.launcher.data
 
 import android.annotation.SuppressLint
+import com.aaideas.launcher.R
 import android.content.Context
 import android.location.Geocoder
 import android.location.LocationManager
@@ -58,8 +59,8 @@ object Weather {
     suspend fun load(context: Context): Result {
         val lm = context.getSystemService(LocationManager::class.java)
         val enabled = runCatching { if (android.os.Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else true }.getOrDefault(true)
-        if (!enabled) return Result.Fail("Включите геолокацию")
-        val loc = location(context) ?: return Result.Fail("Нет местоположения")
+        if (!enabled) return Result.Fail(context.getString(R.string.weather_location_off))
+        val loc = location(context) ?: return Result.Fail(context.getString(R.string.weather_no_location))
         return withContext(Dispatchers.IO) {
             runCatching {
                 val lat = "%.2f".format(Locale.US, loc.latitude)
@@ -74,29 +75,29 @@ object Weather {
                 val daily = root["daily"]!!.jsonObject
                 val city = runCatching {
                     @Suppress("DEPRECATION")
-                    Geocoder(context, Locale("ru")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.locality
+                    Geocoder(context, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.locality
                 }.getOrNull() ?: ""
                 Result.Ok(WeatherNow(
                     city = city,
                     temp = cur["temperature_2m"]!!.jsonPrimitive.double.roundToInt(),
                     max = daily["temperature_2m_max"]!!.jsonArray[0].jsonPrimitive.double.roundToInt(),
                     min = daily["temperature_2m_min"]!!.jsonArray[0].jsonPrimitive.double.roundToInt(),
-                    text = describe(cur["weather_code"]!!.jsonPrimitive.int),
+                    text = describe(context, cur["weather_code"]!!.jsonPrimitive.int),
                 )) as Result
-            }.getOrElse { Result.Fail("Нет связи") }
+            }.getOrElse { Result.Fail(context.getString(R.string.no_connection)) }
         }
     }
 
-    /** WMO weather codes in Russian. */
-    fun describe(code: Int): String = when (code) {
-        0 -> "Ясно"
-        1, 2 -> "Малооблачно"
-        3 -> "Облачно"
-        45, 48 -> "Туман"
-        in 51..57 -> "Морось"
-        in 61..67, in 80..82 -> "Дождь"
-        in 71..77, 85, 86 -> "Снег"
-        in 95..99 -> "Гроза"
+    /** WMO weather codes in the phone's language. */
+    fun describe(context: Context, code: Int): String = when (code) {
+        0 -> context.getString(R.string.w_clear)
+        1, 2 -> context.getString(R.string.w_partly)
+        3 -> context.getString(R.string.w_cloudy)
+        45, 48 -> context.getString(R.string.w_fog)
+        in 51..57 -> context.getString(R.string.w_drizzle)
+        in 61..67, in 80..82 -> context.getString(R.string.w_rain)
+        in 71..77, 85, 86 -> context.getString(R.string.w_snow)
+        in 95..99 -> context.getString(R.string.w_storm)
         else -> "—"
     }
 }

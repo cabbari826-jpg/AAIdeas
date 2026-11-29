@@ -1,0 +1,111 @@
+package com.aaideas.launcher.data
+
+import android.app.Activity
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.FrameMetrics
+import android.view.Window
+import kotlin.math.abs
+
+/**
+ * The smoothness check in Settings: while the launcher turns its pages by itself, every frame's
+ * real draw time comes from Android (FrameMetrics) and the battery current is read four times a
+ * second. Each glass mode gets the same run, so they compare fairly.
+ */
+object Bench {
+    enum class Mode { LIQUID, PLAIN, OFF }
+    class Phase(val mode: Mode, val hz: Int)
+    class Result(
+        val phase: Phase, val frames: Int, val seconds: Double, val p50: Double, val p95: Double,
+        val jankPct: Double, val milliamps: Int?,
+    ) {
+        val fps: Double get() = frames / seconds
+    }
+
+    /** Collects frame times on a background thread. */
+    class FrameMeter(private val window: Window) {
+        private val thread = HandlerThread("frames").apply { start() }
+        private val times = ArrayList<Double>()
+        private var janky = 0
+        private var budgetNs = 16_666_667L
+        private val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
+            val total = m.getMetric(FrameMetrics.TOTAL_DURATION)
+            val deadline = if (Build.VERSION.SDK_INT >= 31) m.getMetric(FrameMetrics.DEADLINE) else budgetNs
+            synchronized(times) { times += total / 1e6; if (total > deadline) janky++ }
+        }
+        private var started = 0L
+
+        fun start(hz: Float) {
+            budgetNs = (1e9 / hz).toLong()
+            synchronized(times) { times.clear(); janky = 0 }
+            started = System.nanoTime()
+            window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+        }
+
+        /** Frames, seconds, median ms, 95th percentile ms, janky %. */
+        fun stop(): DoubleArray {
+            runCatching { window.removeOnFrameMetricsAvailableListener(listener) }
+            val secs = (System.nanoTime() - started) / 1e9
+            val t = synchronized(times) { times.sorted() }
+            fun pct(p: Double) = if (t.isEmpty()) 0.0 else t[((t.size - 1) * p).toInt()]
+            return doubleArrayOf(t.size.toDouble(), secs, pct(0.5), pct(0.95), if (t.isEmpty()) 0.0 else synchronized(times) { janky } * 100.0 / t.size)
+        }
+
+        fun close() = thread.quitSafely()
+    }
+
+    /** Average battery current in mA while [sampling] runs; null if the phone does not report it. */
+    class Current(activity: Activity) {
+        private val bm = activity.getSystemService(BatteryManager::class.java)
+        private val samples = ArrayList<Long>()
+        fun sample() {
+            val v = bm?.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: return
+            if (v != Long.MIN_VALUE && v != 0L) samples += abs(v)
+        }
+        fun reset() = samples.clear()
+        fun average(): Int? {
+            if (samples.isEmpty()) return null
+            val avg = samples.average()
+            // Most phones report microamps, a few report milliamps.
+            return (if (avg > 20_000) avg / 1000 else avg).toInt()
+        }
+    }
+
+    fun charging(activity: Activity): Boolean =
+        activity.getSystemService(BatteryManager::class.java)?.isCharging == true
+
+    /** The highest refresh rate the screen offers at its current resolution. */
+    fun maxHz(activity: Activity): Float {
+        val d = if (Build.VERSION.SDK_INT >= 30) activity.display else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay
+        val cur = d?.mode ?: return 60f
+        return d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.maxOfOrNull { it.refreshRate } ?: cur.refreshRate
+    }
+
+    /** Asks for a refresh rate (the system may still lower it, e.g. in battery saver). */
+    fun preferHz(activity: Activity, hz: Float) {
+        val d = if (Build.VERSION.SDK_INT >= 30) activity.display else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay
+        val cur = d?.mode ?: return
+        val mode = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .minByOrNull { abs(it.refreshRate - hz) } ?: return
+        val w = activity.window
+        w.attributes = w.attributes.apply { preferredDisplayModeId = mode.modeId }
+    }
+
+    fun currentHz(activity: Activity): Float {
+        val d = if (Build.VERSION.SDK_INT >= 30) activity.display else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay
+        return d?.refreshRate ?: 60f
+    }
+
+    fun report(results: List<Result>, device: String, charging: Boolean): String = buildString {
+        appendLine("Şüşə — $device, Android ${Build.VERSION.RELEASE}")
+        if (charging) appendLine("(charging: battery figures not reliable)")
+        for (r in results) appendLine(
+            "${r.phase.mode} @${r.phase.hz}Hz: %.0f fps, median %.1f ms, p95 %.1f ms, janky %.1f%%, %s".format(
+                java.util.Locale.US, r.fps, r.p50, r.p95, r.jankPct, r.milliamps?.let { "$it mA" } ?: "mA n/a",
+            ),
+        )
+    }
+}

@@ -1,6 +1,8 @@
 package com.aaideas.launcher.update
 
 import android.content.Context
+import com.aaideas.launcher.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -58,26 +60,28 @@ fun UpdateSettingsRow() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     val ink = LocalInk.current
-    MenuRow(Glyphs.Refresh, "Проверить обновления", ink.text, {
-        status = "Проверяю…"
+    val sChecking = stringResource(R.string.checking); val sNoNet = stringResource(R.string.no_connection)
+    val sLatest = stringResource(R.string.latest); val sAvail = stringResource(R.string.update_available)
+    MenuRow(Glyphs.Refresh, stringResource(R.string.check_updates), ink.text, {
+        status = sChecking
         scope.launch {
             val latest = PrototypeUpdates.fetchLatest(BuildConfig.UPDATE_REPO)
             status = when {
-                latest == null -> "Нет связи"
+                latest == null -> sNoNet
                 latest.build > BuildConfig.VERSION_CODE -> {
                     if (UpdateState.ui !is UpdateUi.Downloading) UpdateState.ui = UpdateUi.Offer(latest)
-                    "Есть ${latest.versionName}"
+                    sAvail.format(latest.versionName)
                 }
-                else -> "Последняя ✓"
+                else -> sLatest
             }
         }
     }, trailing = status ?: BuildConfig.VERSION_NAME)
     Sep()
     val context = androidx.compose.ui.platform.LocalContext.current
     var exporting by remember { mutableStateOf(false) }
-    MenuRow(Glyphs.Image, "Отправить значки для проверки", ink.text, {
+    MenuRow(Glyphs.Image, stringResource(R.string.send_icons), ink.text, {
         if (!exporting) { exporting = true; scope.launch { IconExport.share(context); exporting = false } }
-    }, trailing = if (exporting) "Собираю…" else null)
+    }, trailing = if (exporting) stringResource(R.string.collecting) else null)
 }
 
 /** Prototype-only updater: on every return to the launcher, offers a newer build if there is one. */
@@ -126,24 +130,24 @@ fun UpdateBanner() {
                 is UpdateUi.Offer, is UpdateUi.NeedsPermission, is UpdateUi.Failed -> {
                     val r = when (state) { is UpdateUi.Offer -> state.release; is UpdateUi.NeedsPermission -> state.release; is UpdateUi.Failed -> state.release; else -> error("") }
                     val title = when (state) {
-                        is UpdateUi.NeedsPermission -> "Нужно разрешение на установку"
-                        is UpdateUi.Failed -> "Не удалось скачать"
-                        else -> "Новая версия ${r.versionName}"
+                        is UpdateUi.NeedsPermission -> stringResource(R.string.need_install_perm)
+                        is UpdateUi.Failed -> stringResource(R.string.download_failed)
+                        else -> stringResource(R.string.new_version, r.versionName)
                     }
                     val sub = when (state) {
-                        is UpdateUi.NeedsPermission -> "В открывшемся окне разрешите установку, вернитесь и нажмите ещё раз."
-                        is UpdateUi.Failed -> "Проверьте интернет."
-                        else -> "Сейчас: ${BuildConfig.VERSION_NAME}"
+                        is UpdateUi.NeedsPermission -> stringResource(R.string.perm_hint)
+                        is UpdateUi.Failed -> stringResource(R.string.check_internet)
+                        else -> stringResource(R.string.current, BuildConfig.VERSION_NAME)
                     }
                     Text(title, color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(sub, color = ink.text, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        GlassButton("Позже", { ui = UpdateUi.Hidden }, Modifier.weight(1f))
-                        GlassButton("Обновить", { start(r) }, Modifier.weight(1f), strong = true)
+                        GlassButton(stringResource(R.string.later), { ui = UpdateUi.Hidden }, Modifier.weight(1f))
+                        GlassButton(stringResource(R.string.update), { start(r) }, Modifier.weight(1f), strong = true)
                     }
                 }
                 is UpdateUi.Downloading -> {
-                    Text("Загрузка… ${state.percent}%", color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.downloading, state.percent), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = ink.text, trackColor = ink.text.copy(alpha = 0.2f))
                 }
                 UpdateUi.Hidden -> Unit

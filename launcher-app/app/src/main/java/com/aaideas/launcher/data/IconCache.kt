@@ -28,6 +28,7 @@ class IconCache(context: Context) {
             whiteGlyph = meta[1] == "1",
             color2 = meta.getOrNull(2)?.toIntOrNull(),
             field = field?.asImageBitmap(),
+            glyphColor = meta.getOrNull(3)?.toIntOrNull() ?: 0xFFFFFFFF.toInt(),
         )
     }.getOrNull()
 
@@ -37,7 +38,7 @@ class IconCache(context: Context) {
             File(dir, "$b.g.png").outputStream().use { icon.glyph.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
             icon.field?.let { f -> File(dir, "$b.f.png").outputStream().use { f.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) } }
             // Written last: a half-written icon is never read back.
-            File(dir, "$b.txt").writeText("${icon.color}|${if (icon.whiteGlyph) 1 else 0}|${icon.color2 ?: ""}")
+            File(dir, "$b.txt").writeText("${icon.color}|${if (icon.whiteGlyph) 1 else 0}|${icon.color2 ?: ""}|${icon.glyphColor}")
         }
     }
 

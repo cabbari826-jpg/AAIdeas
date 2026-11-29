@@ -62,7 +62,7 @@ data class HomeLayout(
             }
             val dock = pick(dockPackages)
             val fav = pick(favouritePackages)
-            val collator = Collator.getInstance(Locale("ru")).apply { strength = Collator.PRIMARY }
+            val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
             val rest = visible.filter { it.key !in used }.sortedWith { a, b -> collator.compare(a.label, b.label) }
             return HomeLayout(dock, fav, rest)
         }
