@@ -520,10 +520,17 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
     // Light and depth on the inner edges: the outline's stroke, blurred, shifted, kept inside the glass.
     val bevel = remember(outline, edge) {
         fun soft(c: Int) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = edge * 0.9f; color = c
-            maskFilter = android.graphics.BlurMaskFilter(edge * 0.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = edge * 1.2f; color = c
+            maskFilter = android.graphics.BlurMaskFilter(edge * 1.1f, android.graphics.BlurMaskFilter.Blur.NORMAL)
         }
-        soft(android.graphics.Color.argb(190, 255, 255, 255)) to soft(android.graphics.Color.argb(36, 8, 30, 46))
+        soft(android.graphics.Color.argb(150, 255, 255, 255)) to soft(android.graphics.Color.argb(36, 8, 30, 46))
+    }
+    val depth = remember(edge) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = edge * 1.6f
+            color = android.graphics.Color.argb(46, 6, 34, 58)
+            maskFilter = android.graphics.BlurMaskFilter(edge * 0.9f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
     }
     val outside = remember(outline) { android.graphics.Path(outline).apply { fillType = android.graphics.Path.FillType.INVERSE_WINDING } }
     val cutter = remember {
@@ -558,8 +565,9 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
                 // Near the edges the glass curves away and bends the light more.
                 // Near the edges the glass curves away: it shows the world around it, smaller and
                 // shifted (refraction), then darkens a touch where the glass is thickest.
-                drawPath(shape, brush = lens(rimFill, 0.8f, -0.04f), style = Stroke(edge * 2.2f))
-                drawPath(shape, Color(0xFF06223A).copy(alpha = 0.22f), style = Stroke(edge * 1.3f))
+                // Soft, not stroked: hard bands showed as a second outline inside every digit
+                // (owner, 29.11: «визуальный баг у часов»).
+                drawIntoCanvas { c -> c.nativeCanvas.drawPath(outline, depth) }
                 // Frost, whiter at the top as light falls on glass.
                 drawPath(shape, brush = Brush.verticalGradient(frost))
                 // Volume: light caught on the top-left inner edges, depth on the bottom-right.

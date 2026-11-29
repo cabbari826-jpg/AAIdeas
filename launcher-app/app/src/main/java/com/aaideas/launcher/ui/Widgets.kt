@@ -1,5 +1,7 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -69,8 +71,16 @@ fun WidgetStack(members: List<Int>, modifier: Modifier, widget: @Composable (Int
         VerticalPager(state, Modifier.fillMaxSize(), key = { members[it] }, beyondViewportPageCount = 1) { i ->
             widget(members[i], Modifier.fillMaxSize().clip(WidgetShape))
         }
+        // The dots show only while flipping and a moment after, then fade (as on iPhone): left
+        // standing they sat on the widget's own content (owner, 29.11: dots over the calendar).
+        var dots by remember { mutableStateOf(true) }
+        LaunchedEffect(state.currentPage, state.isScrollInProgress) {
+            dots = true
+            if (!state.isScrollInProgress) { kotlinx.coroutines.delay(1500); dots = false }
+        }
+        val alpha by androidx.compose.animation.core.animateFloatAsState(if (dots) 1f else 0f, androidx.compose.animation.core.tween(300), label = "dots")
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 9.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).graphicsLayer { this.alpha = alpha },
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             for (i in members.indices) {
