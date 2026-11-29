@@ -5,8 +5,8 @@
     <string name="widget_add">Vidcet əlavə et</string>
     <string name="loading">Yüklənir…</string>
     <string name="widgets_none">Bu telefondakı tətbiqlər vidcet təklif etmir</string>
-    <string name="widget_up">Yuxarı köçür</string>
-    <string name="widget_down">Aşağı köçür</string>
+    <string name="widget_up">Əvvələ köçür</string>
+    <string name="widget_down">Sonraya köçür</string>
     <string name="widget_taller">Hündür et</string>
     <string name="widget_shorter">Alçaq et</string>
     <string name="widget_remove">Vidceti sil</string>
@@ -135,4 +135,9 @@
     <string name="island_everywhere">Bütün tətbiqlərin üstündə adacıq</string>
     <string name="island_everywhere_note">Premium. «Digər tətbiqlərin üstündə» icazəsi lazımdır</string>
     <string name="premium_only">Premium funksiya</string>
+    <string name="widget_prev_page">Əvvəlki səhifəyə</string>
+    <string name="widget_next_page">Növbəti səhifəyə</string>
+    <string name="gw_date">Tarix</string>
+    <string name="gw_speed_short">Sürət</string>
+    <string name="gw_sources">Haradan oxutmaq</string>
 </resources>

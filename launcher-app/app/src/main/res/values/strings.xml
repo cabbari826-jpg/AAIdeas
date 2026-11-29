@@ -6,8 +6,8 @@
     <string name="widget_add">Add widget</string>
     <string name="loading">Loading…</string>
     <string name="widgets_none">No app on this phone offers widgets</string>
-    <string name="widget_up">Move up</string>
-    <string name="widget_down">Move down</string>
+    <string name="widget_up">Move earlier</string>
+    <string name="widget_down">Move later</string>
     <string name="widget_taller">Make taller</string>
     <string name="widget_shorter">Make shorter</string>
     <string name="widget_remove">Remove widget</string>
@@ -136,4 +136,9 @@
     <string name="island_everywhere">Island over all apps</string>
     <string name="island_everywhere_note">Premium. Needs “Display over other apps”</string>
     <string name="premium_only">Premium feature</string>
+    <string name="widget_prev_page">To the previous page</string>
+    <string name="widget_next_page">To the next page</string>
+    <string name="gw_date">Date</string>
+    <string name="gw_speed_short">Speed</string>
+    <string name="gw_sources">Play from</string>
 </resources>

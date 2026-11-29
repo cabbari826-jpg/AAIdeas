@@ -8,6 +8,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,6 +88,12 @@ class GlassActions(
     val openCalendar: () -> Unit = {},
     /** Bumped when a photo is saved, so the photo widget reloads. */
     val photoVersion: Int = 0,
+    /** The app's colour (from its glass icon), for the player. */
+    val appColor: (String) -> Int? = { null },
+    /** Where the sound goes: Android's output picker. */
+    val openOutput: (String?) -> Unit = {},
+    /** The list of apps the player can switch to. */
+    val pickSource: () -> Unit = {},
     /** Screenshot tests: fixed content instead of live data. */
     val demo: Boolean = false,
 )
@@ -92,14 +102,36 @@ class GlassActions(
 @Composable
 fun GlassWidget(id: Int, actions: GlassActions, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val kind = GlassKind.of(id) ?: return
-    Box(modifier.longPress(onLongPress)) {
-        when (kind) {
-            GlassKind.BATTERY -> BatteryWidget(actions)
-            GlassKind.PLAYER -> PlayerWidget(actions)
-            GlassKind.PHOTO -> PhotoWidget(id, actions)
-            GlassKind.NOTE -> NoteWidget(id, actions)
-            GlassKind.SPEED -> SpeedWidget(actions)
-            GlassKind.CALENDAR -> CalendarWidget(actions)
+    BoxWithConstraints(modifier.longPress(onLongPress)) {
+        // 2×2 widgets get a compact layout, 4×4 a roomy one.
+        val form = when { maxWidth < 220.dp -> Form.SMALL; maxHeight > 300.dp -> Form.LARGE; else -> Form.WIDE }
+        CompositionLocalProvider(LocalForm provides form) {
+            when (kind) {
+                GlassKind.BATTERY -> BatteryWidget(actions)
+                GlassKind.PLAYER -> PlayerWidget(actions)
+                GlassKind.PHOTO -> PhotoWidget(id, actions)
+                GlassKind.NOTE -> NoteWidget(id, actions)
+                GlassKind.SPEED -> SpeedWidget(actions)
+                GlassKind.CALENDAR -> CalendarWidget(actions)
+                GlassKind.WEATHER -> DemoInfo(stringResource(R.string.weather), "12°", "☁ 14°/8°")
+                GlassKind.DATE -> DemoInfo(SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).uppercase(), SimpleDateFormat("d", Locale.getDefault()).format(Date()), "")
+            }
+        }
+    }
+}
+
+enum class Form { SMALL, WIDE, LARGE }
+val LocalForm = staticCompositionLocalOf { Form.WIDE }
+
+/** Picker preview of the weather and date widgets (the real ones are drawn by the home screen). */
+@Composable
+private fun DemoInfo(top: String, big: String, bottom: String) {
+    val ink = LocalInk.current
+    Card {
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            Text(top, color = ink.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(big, color = ink.text, fontSize = 50.sp, fontWeight = FontWeight.Light)
+            Text(bottom, color = ink.text, fontSize = 13.sp)
         }
     }
 }
@@ -136,11 +168,12 @@ fun Modifier.longPress(onLongPress: () -> Unit): Modifier = pointerInput(onLongP
 }
 
 @Composable
-private fun Card(onClick: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit) {
+private fun Card(onClick: (() -> Unit)? = null, tint: Color? = null, tintScale: Float = 1f, content: @Composable BoxScope.() -> Unit) {
+    val pad = if (LocalForm.current == Form.SMALL) 14.dp else 20.dp
     Box(
-        Modifier.fillMaxSize().glass(WidgetShape)
+        Modifier.fillMaxSize().glass(WidgetShape, tint = tint, tintScale = tintScale)
             .then(if (onClick != null) Modifier.clickable(MutableInteractionSource(), null, onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 18.dp),
+            .padding(horizontal = pad, vertical = pad - 2.dp),
         content = content,
     )
 }
@@ -183,7 +216,9 @@ private fun BatteryWidget(actions: GlassActions) {
             Spacer(Modifier.weight(1f))
             // Equal columns, centred: one per device (and one to ask for headphones and watches).
             Row(Modifier.fillMaxWidth()) {
-                for (it in items) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                val max = if (LocalForm.current == Form.SMALL) 2 else 4
+                val shown = items.take(if (!allowed) max - 1 else max)
+                for (it in shown) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Ring(it.level / 100f, glyphFor(it.kind), "${it.level}%", it.name, it.charging)
                 }
                 if (!allowed) Box(
@@ -226,49 +261,92 @@ private fun Ring(level: Float?, glyph: androidx.compose.ui.graphics.vector.Image
 
 // --- Player -----------------------------------------------------------------------------
 
+/**
+ * The player: what plays now, or what played last. It follows whichever app is playing and
+ * takes that app's colour (Spotify green, YouTube red); without one it is plain glass with a
+ * light grey tint. Two small buttons in the top right corner: where the sound goes, and which app.
+ */
 @Composable
 private fun PlayerWidget(actions: GlassActions) {
     val ink = LocalInk.current
-    val m = if (actions.demo) null else Live.media
     val demo = actions.demo
+    val m = if (demo) null else Live.media
+    val form = LocalForm.current
     if (!demo && !Live.connected) {
         Card(onClick = actions.openAccess) {
             Column(Modifier.fillMaxSize()) {
                 Title(stringResource(R.string.gw_player), Glyphs.Music)
                 Spacer(Modifier.weight(1f))
-                Text(stringResource(R.string.gw_player_access), color = ink.text, fontSize = 15.sp)
+                Text(stringResource(R.string.gw_player_access), color = ink.text, fontSize = if (form == Form.SMALL) 13.sp else 15.sp)
                 Spacer(Modifier.weight(1f))
             }
         }
         return
     }
-    Card {
-        Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(ink.text.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+    val pkg = if (demo) "com.spotify.music" else m?.pkg
+    val appColor = pkg?.let { if (demo) 0xFF1DB954.toInt() else actions.appColor(it) }
+    val tinted = appColor != null
+    // On the app's colour the text is white, like on the icons; plain glass keeps the usual text colour.
+    val text = if (tinted) Color.White else ink.text
+    val title = if (demo) "Bayati Shiraz" else m?.title ?: stringResource(R.string.gw_nothing_playing)
+    val sub = if (demo) "Alim Qasımov" else m?.artist.orEmpty()
+    val playing = demo || m?.playing == true
+    val c = m?.controller?.transportControls
+    val play = {
+        when {
+            c != null -> if (m.playing) c.pause() else c.play()
+            m != null && m.pkg.isNotEmpty() -> actions.pickSource()
+        }
+    }
+    CompositionLocalProvider(LocalInk provides ink.copy(text = text)) {
+        Card(tint = appColor?.let { Color(it) } ?: Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f) {
+            Column(Modifier.fillMaxSize()) {
+                Row(verticalAlignment = Alignment.Top) {
                     val art = remember(m?.art) { m?.art?.asImageBitmap() }
-                    if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    else GlyphIcon(Glyphs.Music, ink.text, 28.dp)
+                    val artSize = if (form == Form.SMALL) 48.dp else 64.dp
+                    Box(Modifier.size(artSize).clip(RoundedCornerShape(14.dp)).background(text.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                        if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        else GlyphIcon(Glyphs.Music, text, artSize * 0.45f)
+                    }
+                    if (form != Form.SMALL) {
+                        Spacer(Modifier.size(14.dp))
+                        Column(Modifier.weight(1f).padding(top = 6.dp)) { TrackText(title, sub, text, 17) }
+                    } else Spacer(Modifier.weight(1f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SmallCircle(Glyphs.Speaker) { actions.openOutput(pkg) }
+                        SmallCircle(Glyphs.Swap, actions.pickSource)
+                    }
                 }
-                Spacer(Modifier.size(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (demo) "Bayati Shiraz" else m?.title ?: stringResource(R.string.gw_nothing_playing),
-                        color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    val sub = if (demo) "Alim Qasımov" else m?.artist.orEmpty()
-                    if (sub.isNotEmpty()) Text(sub, color = ink.text.copy(alpha = 0.75f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (form == Form.SMALL) {
+                    Spacer(Modifier.height(8.dp))
+                    TrackText(title, sub, text, 14)
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            val c = m?.controller?.transportControls
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(Glyphs.Prev, 46) { c?.skipToPrevious() }
-                RoundButton(if (demo || m?.playing == true) Glyphs.Pause else Glyphs.Play, 56) { if (m?.playing == true) c?.pause() else c?.play() }
-                RoundButton(Glyphs.Next, 46) { c?.skipToNext() }
+                Spacer(Modifier.weight(1f))
+                val big = if (form == Form.SMALL) 44 else 56
+                val side = if (form == Form.SMALL) 36 else 46
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(Glyphs.Prev, side) { c?.skipToPrevious() }
+                    RoundButton(if (playing) Glyphs.Pause else Glyphs.Play, big) { play() }
+                    RoundButton(Glyphs.Next, side) { c?.skipToNext() }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun TrackText(title: String, sub: String, color: Color, size: Int) {
+    Text(title, color = color, fontSize = size.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    if (sub.isNotEmpty()) Text(sub, color = color.copy(alpha = 0.78f), fontSize = (size - 3).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** The two small round buttons in the player's corner. */
+@Composable
+private fun SmallCircle(glyph: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier.size(30.dp).glass(CircleShape, extraWhite = 0.14f).clickable(MutableInteractionSource(), null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, LocalInk.current.text, 15.dp) }
 }
 
 @Composable
@@ -354,11 +432,27 @@ private fun SpeedWidget(actions: GlassActions) {
     Card {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Title(stringResource(R.string.gw_speed), Glyphs.Gauge)
+                Title(stringResource(if (LocalForm.current == Form.SMALL) R.string.gw_speed_short else R.string.gw_speed), Glyphs.Gauge)
                 Spacer(Modifier.weight(1f))
-                Text(net ?: stringResource(R.string.gw_offline), color = ink.text.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                if (LocalForm.current != Form.SMALL) Text(net ?: stringResource(R.string.gw_offline), color = ink.text.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
+            if (LocalForm.current == Form.SMALL) {
+                val shown = if (running) now else result?.mbps
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(shown?.let { "%.0f".format(Locale.US, it) } ?: "—", color = ink.text, fontSize = 40.sp, fontWeight = FontWeight.Light)
+                    Spacer(Modifier.size(4.dp))
+                    Text(stringResource(R.string.gw_mbps), color = ink.text.copy(alpha = 0.8f), fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                Text("↓ " + rate(live.downBps), color = ink.text.copy(alpha = 0.8f), fontSize = 12.sp)
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.fillMaxWidth().height(36.dp).glass(RoundedCornerShape(18.dp), extraWhite = 0.12f)
+                        .clickable(MutableInteractionSource(), null) { if (!running) startTest = System.currentTimeMillis() },
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(if (running) R.string.gw_testing else R.string.gw_speed_test), color = ink.text, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                return@Column
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 val shown = if (running) now else result?.mbps
                 Text(shown?.let { "%.0f".format(Locale.US, it) } ?: "—", color = ink.text, fontSize = 44.sp, fontWeight = FontWeight.Light)
@@ -410,6 +504,26 @@ private fun CalendarWidget(actions: GlassActions) {
             delay(5 * 60_000)
         }
     }
+    val form = LocalForm.current
+    if (form != Form.LARGE) {
+        // 2×2: today and the next event. 4×2: today on the left, the next events on the right.
+        Card(onClick = actions.openCalendar) {
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.then(if (form == Form.WIDE) Modifier.width(110.dp) else Modifier.weight(1f))) {
+                    Text(SimpleDateFormat("EEEE", locale).format(today.time).uppercase(locale), color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(SimpleDateFormat("d", locale).format(today.time), color = ink.text, fontSize = 48.sp, fontWeight = FontWeight.Light)
+                    if (form == Form.SMALL) {
+                        Spacer(Modifier.weight(1f))
+                        EventLines(events.take(1), allowed, actions, locale)
+                    }
+                }
+                if (form == Form.WIDE) Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                    EventLines(events, allowed, actions, locale)
+                }
+            }
+        }
+        return
+    }
     Card(onClick = actions.openCalendar) {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -436,6 +550,25 @@ private fun CalendarWidget(actions: GlassActions) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EventLines(events: List<Events.Event>, allowed: Boolean, actions: GlassActions, locale: Locale) {
+    val ink = LocalInk.current
+    if (!allowed) {
+        Text(stringResource(R.string.gw_events_allow), color = ink.text.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.clickable(MutableInteractionSource(), null, onClick = actions.askCalendar))
+        return
+    }
+    if (events.isEmpty()) Text(stringResource(R.string.gw_no_events), color = ink.text.copy(alpha = 0.75f), fontSize = 13.sp)
+    for (e in events) Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 3.dp)) {
+        Box(Modifier.padding(top = 3.dp).size(width = 3.dp, height = 30.dp).clip(CircleShape).background(Color(e.color or 0xFF000000.toInt())))
+        Spacer(Modifier.size(8.dp))
+        Column {
+            Text(e.title, color = ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!e.allDay) Text(SimpleDateFormat("EEE H:mm", locale).format(Date(e.begin)), color = ink.text.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1)
         }
     }
 }

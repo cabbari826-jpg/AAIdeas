@@ -70,6 +70,10 @@ object Glyphs {
     val Bolt = line("M13 3L5 14h6l-1 7 8-11h-6z")
     val Stack = line("M6 8h12a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z", "M7 5h10", "M9 2.5h6")
     val Unstack = line("M6 10h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M12 2v5", "M9.5 4.5L12 2l2.5 2.5")
+    val Left = line("M19 12H5", "M11 6l-6 6 6 6")
+    val Right = line("M5 12h14", "M13 6l6 6-6 6")
+    val Speaker = line("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7", "M19 6a8.5 8.5 0 0 1 0 12")
+    val Swap = line("M4 8h13", "M14 4l4 4-4 4", "M20 16H7", "M10 12l-4 4 4 4")
     val Refresh = line("M20 12a8 8 0 1 1-2.3-5.6", "M20 4v5h-5")
 }
 

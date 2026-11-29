@@ -172,3 +172,34 @@ object Events {
         out
     }.getOrDefault(emptyList())
 }
+
+/** Where the sound goes (speaker, headphones, a speaker over Bluetooth or Cast): Android's own picker. */
+object MediaOutput {
+    fun open(context: Context, pkg: String?) {
+        val p = pkg ?: context.packageName
+        if (Build.VERSION.SDK_INT >= 34 && runCatching { android.media.MediaRouter2.getInstance(context).showSystemOutputSwitcher() }.getOrDefault(false)) return
+        // Android 11–13: the system media output dialog, then the Settings panel, then Bluetooth settings.
+        val dialog = Intent("com.android.systemui.action.LAUNCH_MEDIA_OUTPUT_DIALOG").setPackage("com.android.systemui").putExtra("package_name", p)
+        if (Build.VERSION.SDK_INT >= 30 && context.packageManager.queryBroadcastReceivers(dialog, 0).isNotEmpty()) { context.sendBroadcast(dialog); return }
+        val panel = Intent("android.settings.panel.action.MEDIA_OUTPUT").putExtra("com.android.settings.panel.extra.PACKAGE_NAME", p)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(panel) }.isSuccess) return
+        runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+/** Apps the player can switch to: those that played before, music apps, YouTube and the browser. */
+object MediaSources {
+    fun list(context: Context, recent: List<String>): List<String> {
+        val pm = context.packageManager
+        val browse = runCatching {
+            pm.queryIntentServices(Intent("android.media.browse.MediaBrowserService"), 0).map { it.serviceInfo.packageName }
+        }.getOrDefault(emptyList())
+        val known = listOf("com.spotify.music", "com.google.android.youtube", "com.google.android.apps.youtube.music", "app.revanced.android.youtube")
+        val browser = pm.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName?.takeIf { it != "android" }
+        return (recent + known + browse + listOfNotNull(browser)).distinct()
+            .filter { it != context.packageName && pm.getLaunchIntentForPackage(it) != null }
+            .take(10)
+    }
+}

@@ -24,7 +24,7 @@ import com.aaideas.launcher.data.PlacedWidget
 import com.aaideas.launcher.data.WidgetChoice
 import com.aaideas.launcher.ui.GlassAppIcon
 import com.aaideas.launcher.ui.HOME_PAGE
-import com.aaideas.launcher.ui.WidgetPage
+import androidx.compose.runtime.remember
 import com.aaideas.launcher.ui.WidgetPickerOverlay
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.Image
@@ -155,15 +155,22 @@ class ScreenshotTest {
         }
     }
 
+    private val homeDefaults = listOf(
+        PlacedWidget(listOf(-(16 + 7)), 0, com.aaideas.launcher.data.WidgetSize.SMALL),
+        PlacedWidget(listOf(-(32 + 8)), 0, com.aaideas.launcher.data.WidgetSize.SMALL),
+    )
+
     @Composable
-    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgetPage: @Composable () -> Unit = {}) {
-        val pager = rememberPagerState(initialPage = page) { HOME_PAGE + 1 + (layout.rest.size + 19) / 20 }
+    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults) {
+        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets) }
+        val pager = rememberPagerState(initialPage = page) { pages.size }
         HomeScreen(
             HomeUi(
                 layout, icons, emptyMap(), 60.dp, true, 1795711200000L,
                 WeatherNow("Баку", 12, 14, 8, "Облачно"), false, null, showDefault,
                 { _, _ -> }, { _, _ -> }, {}, {}, {}, {}, {}, {}, {},
-                widgetPage = widgetPage,
+                pages = pages,
+                widget = { id, mod -> GlassWidget(id, GlassActions(demo = true), {}, mod) },
             ),
             pager,
         )
@@ -197,39 +204,56 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/settings.png")
     }
 
-    /** The launcher's own widgets, two of them in a stack (dots on the right), and a fake app widget. */
+    /** Widgets on the home pages among the icons: 2×2 and 4×2, one a stack (dots on the right). */
     @Test fun widgets() {
+        val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(
-            PlacedWidget(listOf(-(16 + 1), -(32 + 2)), 150),
-            PlacedWidget(listOf(-(48 + 4)), 150),
-            PlacedWidget(listOf(-(64 + 5)), 150),
-            PlacedWidget(listOf(-(80 + 6)), 300),
+            PlacedWidget(listOf(-(16 + 7)), 0, S), PlacedWidget(listOf(-(32 + 8)), 0, S),
+            PlacedWidget(listOf(-(48 + 2), -(64 + 1)), 1, W),
+            PlacedWidget(listOf(-(80 + 4)), 1, S), PlacedWidget(listOf(-(96 + 6)), 1, S),
         )
-        rule.setContent {
-            Frame {
-                HomeContent(page = 0) {
-                    WidgetPage(placed, {}) { id, mod -> GlassWidget(id, GlassActions(demo = true), {}, mod) }
-                }
-            }
-        }
+        rule.setContent { Frame { HomeContent(page = 1, widgets = placed) } }
         rule.onRoot().captureRoboImage("screenshots/widgets.png")
     }
 
-    /** Second widget of the stack (player) and the photo widget before a photo is chosen. */
+    /** Main page with a player instead of weather and date; another page with small widgets. */
     @Test fun widgets2() {
+        val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
+        val placed = listOf(PlacedWidget(listOf(-(16 + 2)), 0, W))
+        rule.setContent { Frame { HomeContent(widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/widgets2.png")
+    }
+
+    @Test fun widgets3() {
+        val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(
-            PlacedWidget(listOf(-(32 + 2)), 170),
-            PlacedWidget(listOf(-(96 + 3)), 200),
-            PlacedWidget(listOf(-(80 + 6)), 320),
+            PlacedWidget(listOf(-(16 + 2)), 1, S), PlacedWidget(listOf(-(32 + 5)), 1, S),
+            PlacedWidget(listOf(-(48 + 1)), 1, W), PlacedWidget(listOf(-(64 + 6)), 1, W),
         )
+        rule.setContent { Frame { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/widgets3.png")
+    }
+
+    @Test fun widgetMenu() {
         rule.setContent {
             Frame {
-                HomeContent(page = 0) {
-                    WidgetPage(placed, {}) { id, mod -> GlassWidget(id, GlassActions(demo = true), {}, mod) }
-                }
+                HomeContent()
+                com.aaideas.launcher.ui.WidgetMenuOverlay(
+                    com.aaideas.launcher.data.WidgetSize.SMALL, {}, true, true, false, {}, {}, {}, {}, {}, {}, onStack = {},
+                )
             }
         }
-        rule.onRoot().captureRoboImage("screenshots/widgets2.png")
+        rule.onRoot().captureRoboImage("screenshots/widget-menu.png")
+    }
+
+    @Test fun mediaSources() {
+        rule.setContent {
+            Frame {
+                HomeContent()
+                com.aaideas.launcher.ui.MediaSourcesOverlay(listOf(apps[7], apps[9], apps[2]), icons, emptyMap(), apps[7].packageName, {}, {})
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/media-sources.png")
     }
 
     private fun art(): androidx.compose.ui.graphics.ImageBitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply {

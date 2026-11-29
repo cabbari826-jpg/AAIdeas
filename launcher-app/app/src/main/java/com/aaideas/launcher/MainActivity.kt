@@ -62,6 +62,11 @@ import com.aaideas.launcher.data.Weather
 import com.aaideas.launcher.data.WeatherNow
 import com.aaideas.launcher.ui.AppMenuOverlay
 import com.aaideas.launcher.ui.Backdrop
+import com.aaideas.launcher.ui.HomeMenuOverlay
+import com.aaideas.launcher.ui.MediaSourcesOverlay
+import com.aaideas.launcher.ui.WidgetLongPress
+import com.aaideas.launcher.data.HomeGrid
+import androidx.compose.runtime.SideEffect
 import com.aaideas.launcher.ui.BenchProgress
 import com.aaideas.launcher.ui.BenchResultOverlay
 import com.aaideas.launcher.ui.DynamicIsland
@@ -81,7 +86,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import com.aaideas.launcher.ui.HOME_PAGE
 import com.aaideas.launcher.ui.WidgetMenuOverlay
-import com.aaideas.launcher.ui.WidgetPage
 import com.aaideas.launcher.ui.WidgetPickerOverlay
 import com.aaideas.launcher.data.WidgetChoice
 import com.aaideas.launcher.data.WidgetRepository
@@ -115,6 +119,8 @@ private sealed interface Overlay {
     data class Menu(val app: AppEntry, val anchor: Rect, val shortcuts: List<ShortcutInfo>) : Overlay
     data object WidgetPicker : Overlay
     data class WidgetMenu(val id: Int) : Overlay
+    data class HomeMenu(val page: Int) : Overlay
+    data object MediaSources : Overlay
 }
 
 /** The tile that grows out of a tapped icon while its app starts. */
@@ -346,7 +352,7 @@ class MainActivity : ComponentActivity() {
         val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { permVersion++ }
         var notificationAccess by remember { mutableStateOf(Live.hasAccess(context)) }
         LifecycleResumeEffect(Unit) { notificationAccess = Live.hasAccess(context); onPauseOrDispose { } }
-        val glassActions = remember(widgetPhotoVersion, permVersion) {
+        val glassActions = remember(widgetPhotoVersion, permVersion, repo.icons, prefs.colors) {
             GlassActions(
                 pickPhoto = { id -> widgetPhotoFor = id; widgetPhotoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 askBluetooth = { if (Build.VERSION.SDK_INT >= 31) askPermission.launch(Manifest.permission.BLUETOOTH_CONNECT) },
@@ -354,10 +360,20 @@ class MainActivity : ComponentActivity() {
                 openAccess = { safeStart(Live.accessIntent()) },
                 openCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
                 photoVersion = widgetPhotoVersion,
+                appColor = { pkg -> repo.apps.firstOrNull { it.packageName == pkg }?.let { a -> prefs.colors[a.key] ?: repo.icons[a.key]?.color } },
+                openOutput = { pkg -> com.aaideas.launcher.data.MediaOutput.open(context, pkg) },
+                pickSource = { overlay = Overlay.MediaSources },
             )
         }
 
-        val pager = rememberPagerState(initialPage = HOME_PAGE) { HOME_PAGE + 1 + (repo.apps.size + 19) / 20 }
+        // Home pages: widgets among the icons. Recomputed when apps or widgets change.
+        val layoutForPages = remember(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden) {
+            HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
+        }
+        val placedNow = widgets.placed.toList()
+        val homePages = remember(layoutForPages, placedNow) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow) }
+        SideEffect { WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) } }
+        val pager = rememberPagerState(initialPage = HOME_PAGE) { homePages.size }
         LaunchedEffect(Unit) {
             homePressed.collect {
                 if (overlay != Overlay.None) overlay = Overlay.None else pager.animateScrollToPage(HOME_PAGE)
@@ -422,7 +438,7 @@ class MainActivity : ComponentActivity() {
                 val meter = Bench.FrameMeter(this@MainActivity.window)
                 val current = Bench.Current(this@MainActivity)
                 val out = ArrayList<Bench.Result>()
-                val route = listOf(HOME_PAGE + 1, HOME_PAGE, 0, HOME_PAGE).filter { it < pager.pageCount }
+                val route = listOf(1, 0, 2, 0).filter { it < pager.pageCount }
                 for ((i, p) in phases.withIndex()) {
                     bench = Triple(i + 1, phases.size, p)
                     Bench.preferHz(this@MainActivity, p.hz.toFloat())
@@ -528,17 +544,17 @@ class MainActivity : ComponentActivity() {
                         onDismissMakeDefault = { prefs.changeHomePrompted() },
                         onSwipeDown = { expandNotifications() },
                         onSwipeUp = { overlay = Overlay.Search },
-                        widgetPage = {
-                            WidgetPage(widgets.placed, onAdd = { overlay = Overlay.WidgetPicker }) { id, mod ->
-                                if (id < 0) GlassWidget(id, glassActions, onLongPress = { overlay = Overlay.WidgetMenu(id) }, modifier = mod)
-                                else {
-                                    val view = remember(id) { widgets.view(id) { overlay = Overlay.WidgetMenu(id) } }
-                                    if (view != null) {
-                                        BoxWithConstraints(mod) {
-                                            val wDp = maxWidth.value; val hDp = maxHeight.value
-                                            LaunchedEffect(wDp, hDp) { widgets.report(id, wDp, hDp) }
-                                            AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxSize())
-                                        }
+                        pages = homePages,
+                        onEmptyLongPress = { p -> overlay = Overlay.HomeMenu(p) },
+                        widget = { id, mod ->
+                            if (id < 0) GlassWidget(id, glassActions, onLongPress = { overlay = Overlay.WidgetMenu(id) }, modifier = mod)
+                            else {
+                                val view = remember(id) { widgets.view(id) { overlay = Overlay.WidgetMenu(id) } }
+                                if (view != null) {
+                                    BoxWithConstraints(mod) {
+                                        val wDp = maxWidth.value; val hDp = maxHeight.value
+                                        LaunchedEffect(wDp, hDp) { widgets.report(id, wDp, hDp) }
+                                        AndroidView(factory = { (view.parent as? android.view.ViewGroup)?.removeView(view); view }, modifier = Modifier.fillMaxSize())
                                     }
                                 }
                             }
@@ -595,18 +611,40 @@ class MainActivity : ComponentActivity() {
                     }
                     is Overlay.WidgetMenu -> {
                         val i = widgets.cardOf(o.id)
-                        WidgetMenuOverlay(
-                            onStack = if (i in 0 until widgets.placed.lastIndex) ({ widgets.stackWithNext(o.id); overlay = Overlay.None }) else null,
-                            onUnstack = if (i >= 0 && widgets.placed[i].members.size > 1) ({ widgets.unstack(o.id); overlay = Overlay.None }) else null,
-                            canUp = i > 0, canDown = i in 0 until widgets.placed.lastIndex,
-                            onUp = { widgets.move(o.id, -1); overlay = Overlay.None },
-                            onDown = { widgets.move(o.id, 1); overlay = Overlay.None },
-                            onGrow = { widgets.resize(o.id, 40) },
-                            onShrink = { widgets.resize(o.id, -40) },
-                            onRemove = { widgets.remove(o.id); overlay = Overlay.None },
+                        if (i < 0) { overlay = Overlay.None } else {
+                            val shown = HomeGrid.pageOf(homePages, o.id).coerceAtLeast(0)
+                            WidgetMenuOverlay(
+                                size = widgets.placed[i].size,
+                                onSize = { widgets.resize(o.id, it) },
+                                canEarlier = i > 0, canLater = i < widgets.placed.lastIndex, canPrevPage = shown > 0,
+                                onEarlier = { widgets.move(o.id, -1); overlay = Overlay.None },
+                                onLater = { widgets.move(o.id, 1); overlay = Overlay.None },
+                                onPrevPage = { widgets.toPage(o.id, shown - 1); overlay = Overlay.None; scope.launch { pager.animateScrollToPage(shown - 1) } },
+                                onNextPage = { widgets.toPage(o.id, shown + 1); overlay = Overlay.None; scope.launch { pager.animateScrollToPage(shown + 1) } },
+                                onRemove = { widgets.remove(o.id); overlay = Overlay.None },
+                                onDismiss = { overlay = Overlay.None },
+                                onStack = if (i in 0 until widgets.placed.lastIndex) ({ widgets.stackWithNext(o.id); overlay = Overlay.None }) else null,
+                                onUnstack = if (widgets.placed[i].members.size > 1) ({ widgets.unstack(o.id); overlay = Overlay.None }) else null,
+                            )
+                        }
+                    }
+                    Overlay.MediaSources -> {
+                        val pkgs = remember { com.aaideas.launcher.data.MediaSources.list(context, Live.recentSources(context)) }
+                        val apps = pkgs.mapNotNull { p -> repo.apps.firstOrNull { it.packageName == p } }
+                        MediaSourcesOverlay(
+                            apps, repo.icons, prefs.colors, Live.media?.pkg,
+                            onPick = { app ->
+                                overlay = Overlay.None
+                                if (!Live.switchTo(context, app.packageName)) repo.launch(app, android.graphics.Rect(), null)
+                            },
                             onDismiss = { overlay = Overlay.None },
                         )
                     }
+                    is Overlay.HomeMenu -> HomeMenuOverlay(
+                        onAddWidget = { widgets.targetPage = o.page; overlay = Overlay.WidgetPicker },
+                        onSettings = { overlay = Overlay.Settings },
+                        onDismiss = { overlay = Overlay.None },
+                    )
                     is Overlay.Menu -> AppMenuOverlay(
                         app = o.app, anchor = o.anchor, icon = repo.icons[o.app.key], customColor = prefs.colors[o.app.key],
                         iconSize = iconSize, shortcuts = o.shortcuts,

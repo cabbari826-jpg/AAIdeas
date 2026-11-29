@@ -20,18 +20,25 @@ import java.text.Collator
 import java.util.Locale
 import kotlin.math.abs
 
+/** Widget sizes in home-screen cells (4 columns × 5 rows a page). */
+enum class WidgetSize(val w: Int, val h: Int, val tag: Char) {
+    SMALL(2, 2, 'S'), WIDE(4, 2, 'W'), LARGE(4, 4, 'L');
+    val label: String get() = "$w×$h"
+    companion object { fun of(c: Char?) = entries.firstOrNull { it.tag == c } ?: WIDE }
+}
+
 /**
- * A card on the widgets page and the height the owner gave it. A card holds one widget or a
- * stack of several that the owner flips through with a swipe up or down. Each member is a
- * system widget id (> 0) or one of the launcher's own glass widgets (< 0, see [GlassKind]).
+ * A widget on a home page, among the app icons. It holds one widget or a stack of several that
+ * the owner flips through with a swipe up or down. Each member is a system widget id (> 0) or one
+ * of the launcher's own glass widgets (< 0, see [GlassKind]). [page] 0 is the main home page.
  */
-data class PlacedWidget(val members: List<Int>, val heightDp: Int) {
+data class PlacedWidget(val members: List<Int>, val page: Int, val size: WidgetSize) {
     val id: Int get() = members.first()
 }
 
 /** The launcher's own glass widgets. A member id is -(serial * 16 + code). */
 enum class GlassKind(val code: Int) {
-    BATTERY(1), PLAYER(2), PHOTO(3), NOTE(4), SPEED(5), CALENDAR(6);
+    BATTERY(1), PLAYER(2), PHOTO(3), NOTE(4), SPEED(5), CALENDAR(6), WEATHER(7), DATE(8);
     companion object {
         fun of(member: Int): GlassKind? = if (member >= 0) null else entries.firstOrNull { it.code == (-member) % 16 }
     }
@@ -59,13 +66,12 @@ val GlassKind.title: Int get() = when (this) {
     GlassKind.NOTE -> com.aaideas.launcher.R.string.gw_note
     GlassKind.SPEED -> com.aaideas.launcher.R.string.gw_speed
     GlassKind.CALENDAR -> com.aaideas.launcher.R.string.gw_calendar
+    GlassKind.WEATHER -> com.aaideas.launcher.R.string.weather
+    GlassKind.DATE -> com.aaideas.launcher.R.string.gw_date
 }
-val GlassKind.startHeight: Int get() = when (this) {
-    GlassKind.BATTERY -> 150; GlassKind.PLAYER -> 170; GlassKind.PHOTO -> 220
-    GlassKind.NOTE -> 170; GlassKind.SPEED -> 150; GlassKind.CALENDAR -> 320
-}
-val GlassKind.cells: String get() = when (this) {
-    GlassKind.PHOTO -> "4×3"; GlassKind.CALENDAR -> "4×3"; else -> "4×2"
+val GlassKind.startSize: WidgetSize get() = when (this) {
+    GlassKind.BATTERY, GlassKind.PLAYER -> WidgetSize.WIDE
+    else -> WidgetSize.SMALL
 }
 
 class WidgetRepository(private val context: Context) {
@@ -76,21 +82,38 @@ class WidgetRepository(private val context: Context) {
     private val density = context.resources.displayMetrics.density
 
     val placed = mutableStateListOf<PlacedWidget>().apply {
-        addAll(
-            sp.getString("list", "").orEmpty().split(',').mapNotNull { s ->
-                // "id|id|id:height"; the old "id:height" is a stack of one.
-                val (ids, h) = s.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
-                val members = ids.split('|').mapNotNull { it.toIntOrNull() }
+        val saved = sp.getString("list", null)
+        if (saved == null) {
+            // First start: weather and date on the main page, as before.
+            add(PlacedWidget(listOf(-(1 * 16 + GlassKind.WEATHER.code)), 0, WidgetSize.SMALL))
+            add(PlacedWidget(listOf(-(2 * 16 + GlassKind.DATE.code)), 0, WidgetSize.SMALL))
+            sp.edit().putInt("serial", 2).apply()
+        } else addAll(
+            saved.split(',').mapNotNull { s ->
+                // "id|id:page:S"; older "id:height" (the old widgets page) goes to the first app page.
+                val parts = s.split(':')
+                if (parts.size < 2) return@mapNotNull null
+                val members = parts[0].split('|').mapNotNull { it.toIntOrNull() }
                     .filter { it < 0 || runCatching { manager.getAppWidgetInfo(it) }.getOrNull() != null }
-                if (members.isEmpty()) null else PlacedWidget(members, h.toIntOrNull() ?: 160)
+                if (members.isEmpty()) return@mapNotNull null
+                if (parts.size == 2) PlacedWidget(members, 1, WidgetSize.WIDE)
+                else PlacedWidget(members, parts[1].toIntOrNull() ?: 1, WidgetSize.of(parts[2].firstOrNull()))
             },
         )
-    }
+        if (saved != null && !sp.getBoolean("homeDefaults", false)) {
+            // Upgrading from the widgets page: weather and date become widgets on the main page.
+            add(0, PlacedWidget(listOf(-(9001 * 16 + GlassKind.WEATHER.code)), 0, WidgetSize.SMALL))
+            add(1, PlacedWidget(listOf(-(9002 * 16 + GlassKind.DATE.code)), 0, WidgetSize.SMALL))
+        }
+    }.also { sp.edit().putBoolean("homeDefaults", true).apply() }
+
+    /** The page new widgets go to (where the owner long-pressed). */
+    var targetPage = 0
 
     fun startListening() = runCatching { host.startListening() }
     fun stopListening() = runCatching { host.stopListening() }
 
-    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.members.joinToString("|")}:${it.heightDp}" }).apply()
+    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.members.joinToString("|")}:${it.page}:${it.size.tag}" }).apply()
 
     /** The card a member is in. */
     fun cardOf(member: Int): Int = placed.indexOfFirst { member in it.members }
@@ -99,7 +122,7 @@ class WidgetRepository(private val context: Context) {
     fun addGlass(kind: GlassKind) {
         val serial = sp.getInt("serial", 0) + 1
         sp.edit().putInt("serial", serial).apply()
-        placed += PlacedWidget(listOf(-(serial * 16 + kind.code)), kind.startHeight); save()
+        placed += PlacedWidget(listOf(-(serial * 16 + kind.code)), targetPage, kind.startSize); save()
     }
 
     /** Puts the next card's widgets into this card's stack. */
@@ -107,7 +130,7 @@ class WidgetRepository(private val context: Context) {
         val i = cardOf(member)
         if (i < 0 || i >= placed.lastIndex) return
         val a = placed[i]; val b = placed.removeAt(i + 1)
-        placed[i] = PlacedWidget(a.members + b.members, maxOf(a.heightDp, b.heightDp)); save()
+        placed[i] = a.copy(members = a.members + b.members); save()
     }
 
     /** Takes a widget out of its stack: it becomes its own card just below. */
@@ -116,7 +139,7 @@ class WidgetRepository(private val context: Context) {
         if (i < 0 || placed[i].members.size < 2) return
         val c = placed[i]
         placed[i] = c.copy(members = c.members - member)
-        placed.add(i + 1, PlacedWidget(listOf(member), c.heightDp)); save()
+        placed.add(i + 1, c.copy(members = listOf(member))); save()
     }
 
     /** Every widget offered by installed apps (all profiles), grouped by app name. */
@@ -144,7 +167,7 @@ class WidgetRepository(private val context: Context) {
 
     /** The launcher's own widgets, shown first in the picker. */
     fun glassChoices(): List<WidgetChoice> = GlassKind.entries.map {
-        WidgetChoice(null, context.getString(com.aaideas.launcher.R.string.app_name), context.getString(it.title), null, it.cells, it)
+        WidgetChoice(null, context.getString(com.aaideas.launcher.R.string.app_name), context.getString(it.title), null, it.startSize.label, it)
     }
 
     private fun cells(info: AppWidgetProviderInfo): String {
@@ -153,10 +176,12 @@ class WidgetRepository(private val context: Context) {
         return "${n(info.minWidth)}×${n(info.minHeight)}"
     }
 
-    /** Starting height for a new widget: what it asks for, within reason. */
-    private fun startHeight(info: AppWidgetProviderInfo): Int {
-        val asked = if (Build.VERSION.SDK_INT >= 31 && info.targetCellHeight > 0) info.targetCellHeight * 90 else (info.minHeight / density).toInt()
-        return ((asked + 9) / 10 * 10).coerceIn(MIN_H, MAX_H)
+    /** Starting size for a new widget: the nearest of 2×2, 4×2, 4×4 to what it asks for. */
+    private fun startSize(info: AppWidgetProviderInfo): WidgetSize {
+        fun n(px: Int) = ((px / density + 30) / 70).toInt().coerceIn(1, 4)
+        val w = if (Build.VERSION.SDK_INT >= 31 && info.targetCellWidth > 0) info.targetCellWidth else n(info.minWidth)
+        val h = if (Build.VERSION.SDK_INT >= 31 && info.targetCellHeight > 0) info.targetCellHeight else n(info.minHeight)
+        return when { h > 2 -> WidgetSize.LARGE; w > 2 -> WidgetSize.WIDE; else -> WidgetSize.SMALL }
     }
 
     /** Step 1: a new id. Returns the id and whether the system already allows binding it. */
@@ -183,7 +208,7 @@ class WidgetRepository(private val context: Context) {
     /** Last step: the widget goes to the end of the widgets page. */
     fun add(id: Int) {
         val info = info(id) ?: return discard(id)
-        if (cardOf(id) < 0) { placed += PlacedWidget(listOf(id), startHeight(info)); save() }
+        if (cardOf(id) < 0) { placed += PlacedWidget(listOf(id), targetPage, startSize(info)); save() }
     }
 
     fun discard(id: Int) { runCatching { host.deleteAppWidgetId(id) } }
@@ -206,10 +231,20 @@ class WidgetRepository(private val context: Context) {
         val w = placed.removeAt(i); placed.add(j, w); save()
     }
 
-    fun resize(id: Int, byDp: Int) {
+    fun resize(id: Int, size: WidgetSize) {
         val i = cardOf(id)
         if (i < 0) return
-        placed[i] = placed[i].copy(heightDp = (placed[i].heightDp + byDp).coerceIn(MIN_H, MAX_H)); save()
+        placed[i] = placed[i].copy(size = size); save()
+    }
+
+    /** To another home page (from the page it is shown on now). */
+    fun toPage(id: Int, page: Int) {
+        val i = cardOf(id)
+        if (i < 0) return
+        val w = placed.removeAt(i)
+        // First on its new page, so it lands at the top.
+        val at = placed.indexOfFirst { it.page >= page }.let { if (it < 0) placed.size else it }
+        placed.add(at, w.copy(page = page.coerceAtLeast(0))); save()
     }
 
     /** The widget's view, made once and kept so it is not rebuilt on every page swipe. */
@@ -237,8 +272,6 @@ class WidgetRepository(private val context: Context) {
 
     companion object {
         const val HOST_ID = 0x5355
-        const val MIN_H = 80
-        const val MAX_H = 520
     }
 }
 

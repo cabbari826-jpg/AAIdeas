@@ -7,7 +7,9 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
+import android.content.Intent
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
@@ -53,16 +55,19 @@ object Live {
     private var sessions: MediaSessionManager? = null
     private var current: MediaController? = null
     private val main = Handler(Looper.getMainLooper())
-    private val callback = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(state: PlaybackState?) = refreshMedia()
-        override fun onMetadataChanged(metadata: MediaMetadata?) = refreshMedia()
-        override fun onSessionDestroyed() { pick(sessions?.let { runCatching { it.getActiveSessions(component) }.getOrNull() }) }
-    }
     private var component: ComponentName? = null
+    private var all: List<MediaController> = emptyList()
+    private val watched = HashMap<MediaSession.Token, MediaController.Callback>()
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { pick(it) }
+    private var store: android.content.SharedPreferences? = null
+    private var cacheDir: java.io.File? = null
+    /** The source the owner chose in the player; wins while it has a session. */
+    private var preferred: String? = null
 
     internal fun startMedia(context: Context) {
         component = ComponentName(context, LiveListener::class.java)
+        store = context.getSharedPreferences("media", Context.MODE_PRIVATE)
+        cacheDir = context.cacheDir
         sessions = context.getSystemService(MediaSessionManager::class.java)
         runCatching {
             sessions?.addOnActiveSessionsChangedListener(sessionsChanged, component, main)
@@ -72,33 +77,97 @@ object Live {
 
     internal fun stopMedia() {
         runCatching { sessions?.removeOnActiveSessionsChangedListener(sessionsChanged) }
-        current?.unregisterCallback(callback); current = null; media = null
+        watch(emptyList()); current = null; media = null
     }
 
-    /** The playing session wins; otherwise the most recent one. */
-    private fun pick(list: List<MediaController>?) {
-        val next = list?.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list?.firstOrNull()
-        if (next?.sessionToken != current?.sessionToken) {
-            current?.unregisterCallback(callback)
-            current = next
-            next?.registerCallback(callback, main)
+    /** Every session is watched, so the player follows whichever app starts playing. */
+    private fun watch(list: List<MediaController>) {
+        val keep = list.map { it.sessionToken }.toSet()
+        for (c in all) if (c.sessionToken !in keep) watched.remove(c.sessionToken)?.let { c.unregisterCallback(it) }
+        for (c in list) if (c.sessionToken !in watched) {
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) = choose()
+                override fun onMetadataChanged(metadata: MediaMetadata?) = choose()
+                override fun onSessionDestroyed() { pick(sessions?.let { runCatching { it.getActiveSessions(component) }.getOrNull() }) }
+            }
+            c.registerCallback(cb, main); watched[c.sessionToken] = cb
         }
+        all = list
+    }
+
+    private fun pick(list: List<MediaController>?) { watch(list.orEmpty()); choose() }
+
+    /** Playing wins; then the owner's chosen source; then the most recent session. */
+    private fun choose() {
+        current = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: all.firstOrNull { it.packageName == preferred } ?: all.firstOrNull()
         refreshMedia()
     }
 
+    /** Apps that played here before, newest first (for the source list). */
+    fun recentSources(context: Context): List<String> =
+        context.getSharedPreferences("media", Context.MODE_PRIVATE).getString("sources", "").orEmpty().split(',').filter { it.isNotEmpty() }
+
+    /**
+     * Switch the player to [pkg]: its session plays if it has one; otherwise the app gets a
+     * "play" media key (most players resume). Returns false when the app has to be opened instead.
+     */
+    fun switchTo(context: Context, pkg: String): Boolean {
+        preferred = pkg
+        all.firstOrNull { it.packageName == pkg }?.let { c ->
+            all.filter { it.packageName != pkg && it.playbackState?.state == PlaybackState.STATE_PLAYING }.forEach { it.transportControls.pause() }
+            c.transportControls.play(); choose(); return true
+        }
+        val key = { action: Int -> Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg)
+            .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)) }
+        val receivers = context.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_MEDIA_BUTTON).setPackage(pkg), 0)
+        if (receivers.isEmpty()) return false
+        runCatching { context.sendBroadcast(key(android.view.KeyEvent.ACTION_DOWN)); context.sendBroadcast(key(android.view.KeyEvent.ACTION_UP)) }
+        return true
+    }
+
     private fun refreshMedia() {
-        val c = current ?: run { media = null; return }
+        val c = current ?: run { media = last; return }
         val m = c.metadata
         val title = m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
-        if (title.isEmpty()) { media = null; return }
-        media = Media(
+        if (title.isEmpty()) { media = last; return }
+        val art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        val now = Media(
             title = title,
             artist = m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty(),
-            art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART),
+            art = art,
             playing = c.playbackState?.state == PlaybackState.STATE_PLAYING,
             pkg = c.packageName,
             controller = c,
         )
+        media = now
+        remember(now)
+    }
+
+    /** What played last, kept for when no app has a session (after a restart too). */
+    private var lastCache: Media? = null
+    private val last: Media?
+        get() = lastCache ?: store?.let { sp ->
+            val t = sp.getString("title", null) ?: return@let null
+            val art = cacheDir?.let { java.io.File(it, "last-art.png") }?.takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+            Media(t, sp.getString("artist", "").orEmpty(), art, false, sp.getString("pkg", "").orEmpty(), null).also { lastCache = it }
+        }
+
+    private fun remember(m: Media) {
+        val sp = store ?: return
+        val changed = sp.getString("title", null) != m.title || sp.getString("pkg", null) != m.pkg
+        lastCache = Media(m.title, m.artist, m.art, false, m.pkg, null)
+        if (!changed) return
+        val sources = (listOf(m.pkg) + sp.getString("sources", "").orEmpty().split(',')).filter { it.isNotEmpty() }.distinct().take(8)
+        sp.edit().putString("title", m.title).putString("artist", m.artist).putString("pkg", m.pkg).putString("sources", sources.joinToString(",")).apply()
+        val art = m.art
+        val dir = cacheDir
+        if (art != null && dir != null) Thread {
+            runCatching {
+                val scaled = android.graphics.Bitmap.createScaledBitmap(art, 192, 192 * art.height / maxOf(1, art.width), true)
+                java.io.File(dir, "last-art.png").outputStream().use { scaled.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }.start()
     }
 
     // --- notifications -----------------------------------------------------------------

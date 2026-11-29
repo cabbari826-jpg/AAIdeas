@@ -5,8 +5,8 @@
     <string name="widget_add">Добавить виджет</string>
     <string name="loading">Загрузка…</string>
     <string name="widgets_none">Приложения на телефоне не предлагают виджетов</string>
-    <string name="widget_up">Переместить выше</string>
-    <string name="widget_down">Переместить ниже</string>
+    <string name="widget_up">Переместить раньше</string>
+    <string name="widget_down">Переместить дальше</string>
     <string name="widget_taller">Сделать выше</string>
     <string name="widget_shorter">Сделать ниже</string>
     <string name="widget_remove">Убрать виджет</string>
@@ -135,4 +135,9 @@
     <string name="island_everywhere">Островок поверх всех приложений</string>
     <string name="island_everywhere_note">Премиум. Нужно разрешение «Поверх других приложений»</string>
     <string name="premium_only">Премиум-функция</string>
+    <string name="widget_prev_page">На предыдущую страницу</string>
+    <string name="widget_next_page">На следующую страницу</string>
+    <string name="gw_date">Дата</string>
+    <string name="gw_speed_short">Скорость</string>
+    <string name="gw_sources">Откуда играть</string>
 </resources>
