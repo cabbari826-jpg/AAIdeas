@@ -142,15 +142,10 @@
     <string name="gw_sources">Haradan oxutmaq</string>
     <string name="sec_clock">SAAT</string>
     <string name="clock_edit">Saatı tənzimlə</string>
-    <string name="clock_font">Şrift</string>
-    <string name="clock_weight">Qalınlıq</string>
     <string name="clock_look">Görünüş</string>
-    <string name="clock_plain">Adi</string>
     <string name="clock_glass">Maye şüşə</string>
-    <string name="clock_font_system">Sistem</string>
-    <string name="clock_font_serif">Serifli</string>
     <string name="sec_about">TƏTBİQ HAQQINDA</string>
-    <string name="about_fonts">Saat şriftləri: Onest (The Onest Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Sora (The Sora Project Authors), Anybody (The Anybody Project Authors), Newsreader (The Newsreader Project Authors), Red Hat Display (The Red Hat Project Authors), Urbanist (The Urbanist Project Authors), Climate Crisis (The Climate Crisis Project Authors), Manrope (The Manrope Project Authors), Geologica (The Geologisk Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Saat şriftləri: Manrope (The Manrope Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Syne (The Syne Project Authors), Onest (The Onest Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
     <string name="sec_depth">HƏCMLİ DİVAR KAĞIZI</string>
     <string name="depth_on">Obyekt saatın önündə</string>
     <string name="depth_note">Şəkildəki dağ, ev heyvanı və ya insanlar saatın önünə keçir. Hər şey telefonda edilir.</string>
@@ -161,12 +156,7 @@
     <string name="sec_test">TEST YIĞIMI</string>
     <string name="premium_test">Premium (test)</string>
     <string name="premium_test_note">Alışlar işləyənə qədər ödənişli funksiyaları açır</string>
-    <string name="clock_size">Ölçü</string>
-    <string name="clock_overlap">Rəqəmlərin üst-üstə düşməsi</string>
     <string name="clock_color">Rəng</string>
-    <string name="clock_own">Öz</string>
-    <string name="clock_hue">Çalar</string>
-    <string name="clock_intensity">İntensivlik</string>
     <string name="style">Mövzu</string>
     <string name="style_row">Mövzu: divar kağızı, saat, ikonlar</string>
     <string name="sec_icons">İKONLAR</string>
@@ -176,4 +166,8 @@
     <string name="icon_pack_own">Şüşə</string>
     <string name="icon_pack_none">İkon dəsti quraşdırılmayıb. Play Marketdən Nova və ya ADW üçün istənilən dəst uyğundur.</string>
     <string name="sec_preview">ÖNİZLƏMƏ</string>
+    <string name="design_line">Xətt</string>
+    <string name="design_stack">Qat</string>
+    <string name="design_cards">Kartlar</string>
+    <string name="tone_wall">Fondan</string>
 </resources>

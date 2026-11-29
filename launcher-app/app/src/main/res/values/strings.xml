@@ -143,15 +143,10 @@
     <string name="gw_sources">Play from</string>
     <string name="sec_clock">CLOCK</string>
     <string name="clock_edit">Customise the clock</string>
-    <string name="clock_font">Font</string>
-    <string name="clock_weight">Weight</string>
     <string name="clock_look">Look</string>
-    <string name="clock_plain">Plain</string>
     <string name="clock_glass">Liquid glass</string>
-    <string name="clock_font_system">System</string>
-    <string name="clock_font_serif">Serif</string>
     <string name="sec_about">ABOUT</string>
-    <string name="about_fonts">Clock fonts: Onest (The Onest Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Sora (The Sora Project Authors), Anybody (The Anybody Project Authors), Newsreader (The Newsreader Project Authors), Red Hat Display (The Red Hat Project Authors), Urbanist (The Urbanist Project Authors), Climate Crisis (The Climate Crisis Project Authors), Manrope (The Manrope Project Authors), Geologica (The Geologisk Project Authors). SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Clock fonts: Manrope (The Manrope Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Syne (The Syne Project Authors), Onest (The Onest Project Authors). SIL Open Font License 1.1.</string>
     <string name="sec_depth">VOLUMETRIC WALLPAPER</string>
     <string name="depth_on">Subject in front of the clock</string>
     <string name="depth_note">A mountain, a pet or people in the photo stand in front of the time. Done on the phone.</string>
@@ -162,12 +157,7 @@
     <string name="sec_test">TEST BUILD</string>
     <string name="premium_test">Premium (test)</string>
     <string name="premium_test_note">Unlocks the paid features until purchases work</string>
-    <string name="clock_size">Size</string>
-    <string name="clock_overlap">Digits overlap</string>
     <string name="clock_color">Colour</string>
-    <string name="clock_own">Own</string>
-    <string name="clock_hue">Colour</string>
-    <string name="clock_intensity">Intensity</string>
     <string name="style">Style</string>
     <string name="style_row">Style: wallpaper, clock, icons</string>
     <string name="sec_icons">ICONS</string>
@@ -177,4 +167,8 @@
     <string name="icon_pack_own">Şüşə glass</string>
     <string name="icon_pack_none">No icon packs installed. Any pack for Nova or ADW from Play works.</string>
     <string name="sec_preview">PREVIEW</string>
+    <string name="design_line">Line</string>
+    <string name="design_stack">Stack</string>
+    <string name="design_cards">Cards</string>
+    <string name="tone_wall">From wallpaper</string>
 </resources>

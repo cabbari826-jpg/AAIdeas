@@ -165,8 +165,8 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockSize: Int = 84) {
-        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, com.aaideas.launcher.ui.clockRows(clockSize)) }
+    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockRows: Int = com.aaideas.launcher.ui.ClockDesign.LINE.rows) {
+        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows) }
         val pager = rememberPagerState(initialPage = page) { pages.size }
         HomeScreen(
             HomeUi(
@@ -261,56 +261,49 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}-$tag.png")
     }
 
-    /** «Оформление»: the clock preview and editor on top, then wallpaper, icons, glass. */
+    /** «Оформление»: the clock preview and the four designs on top, then wallpaper, icons, glass. */
     @Test fun styleTop() = style(false)
     @Test fun styleScrolled() = style(true)
 
     private fun style(scrolled: Boolean) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.BRICOLAGE); changeClockWeight(500); changeClockSize(120); changeClockOverlap(18) }
+        val prefs = Prefs(ctx).apply { changeClockDesign(com.aaideas.launcher.ui.ClockDesign.STACK); changeClockTone(com.aaideas.launcher.ui.ClockTone.WALL) }
         val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides with(com.aaideas.launcher.ui.LocalClockStyle) { prefs.let { p -> com.aaideas.launcher.ui.ClockStyle(p.clockFont, p.clockWeight, p.clockGlass, p.clockSize, p.clockOverlap, p.clockColor, p.clockHue, p.clockIntensity) } }) {
-            com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, listOf("pack.a" to "Delta Icons", "pack.b" to "Lines Free")))
-        } } }
+        rule.setContent { Frame {
+            com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, listOf("pack.a" to "Delta Icons", "pack.b" to "Lines Free"), now = clockNow))
+        } }
         if (scrolled) rule.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput { swipeUp(durationMillis = 400) }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("screenshots/style-${if (scrolled) "scrolled" else "top"}.png")
     }
 
-    /** Big clocks on the home screen: size, digits laid over each other like cards, colours. */
-    @Test fun clockHugeWhite() = bigClock("huge-white", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false, size = 190, overlap = 26, color = com.aaideas.launcher.ui.ClockColor.WHITE))
-    @Test fun clockBigOwn() = bigClock("big-own", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.BRICOLAGE, 800, false, size = 140, overlap = 18, color = com.aaideas.launcher.ui.ClockColor.COLOR, hue = 20, intensity = 75))
-    @Test fun clockBigBlack() = bigClock("big-black", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.ONEST, 600, false, size = 140, overlap = 10, color = com.aaideas.launcher.ui.ClockColor.BLACK))
-    @Test fun clockBigGlass() = bigClock("big-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 800, true, size = 170, overlap = 22))
+    private val clockNow = 1795970400000L // 29.11.2026, 20:40 in Baku
 
-    private fun bigClock(tag: String, st: com.aaideas.launcher.ui.ClockStyle) {
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides st) { HomeContent(clockSize = st.size) } } }
-        rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
-    }
+    /** Each clock design on the home screen, in each colour. */
+    @Test fun clockLineAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.LINE, com.aaideas.launcher.ui.ClockTone.AUTO)
+    @Test fun clockLineWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.LINE, com.aaideas.launcher.ui.ClockTone.WALL)
+    @Test fun clockStackWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.WALL)
+    @Test fun clockStackWhite() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.WHITE)
+    @Test fun clockGlassAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.GLASS, com.aaideas.launcher.ui.ClockTone.AUTO)
+    @Test fun clockGlassWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.GLASS, com.aaideas.launcher.ui.ClockTone.WALL)
+    @Test fun clockCardsAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.CARDS, com.aaideas.launcher.ui.ClockTone.AUTO)
+    @Test fun clockCardsWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.CARDS, com.aaideas.launcher.ui.ClockTone.WALL)
+    @Test fun clockStackBlackSand() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.BLACK)
 
-    @Test fun clockPlain() = clockGallery(false, 300)
-    @Test fun clockPlainBold() = clockGallery(false, 700)
-    @Test fun clockGlass() = clockGallery(true, 600)
-
-    /** Every clock font, one under another, over the sea wallpaper. */
-    private fun clockGallery(glass: Boolean, weight: Int) {
-        rule.setContent { Frame {
-            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 30.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                for (f in com.aaideas.launcher.ui.ClockFont.entries) com.aaideas.launcher.ui.ClockText("20:40", 58.sp, com.aaideas.launcher.ui.ClockStyle(f, weight, glass))
-            }
-        } }
-        rule.onRoot().captureRoboImage("screenshots/clock-${if (glass) "glass" else "plain"}-$weight.png")
+    private fun homeClock(d: com.aaideas.launcher.ui.ClockDesign, t: com.aaideas.launcher.ui.ClockTone) {
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides com.aaideas.launcher.ui.ClockLook(d, t)) { HomeContent(clockRows = d.rows) } } }
+        rule.onRoot().captureRoboImage("screenshots/clock-${d.name.lowercase()}-${t.name.lowercase()}.png")
     }
 
     /**
      * Volumetric wallpaper on the owner's own photo: DEPTH_WALL is the photo and DEPTH_FG its
      * cut-out (made off the phone for the test; on the phone ML Kit makes it). Neither is in the repo.
      */
-    @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false), true)
-    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.BRICOLAGE, 600, true), true)
-    @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false), false)
+    @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.STACK), true)
+    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.GLASS), true)
+    @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.STACK), false)
 
-    private fun depth(name: String, style: com.aaideas.launcher.ui.ClockStyle, on: Boolean) {
+    private fun depth(name: String, style: com.aaideas.launcher.ui.ClockLook, on: Boolean) {
         val wallPath = System.getenv("DEPTH_WALL") ?: return
         val fgPath = System.getenv("DEPTH_FG") ?: return
         val w = 1236; val h = 2676
@@ -330,9 +323,9 @@ class ScreenshotTest {
                     LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap()),
                     LocalGlass provides GlassStyle(0.11f, 0.9f),
                     LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
-                    com.aaideas.launcher.ui.LocalClockStyle provides style,
+                    com.aaideas.launcher.ui.LocalClockLook provides style,
                     com.aaideas.launcher.ui.LocalDepth provides if (on) fg else null,
-                ) { HomeContent() }
+                ) { HomeContent(clockRows = style.design.rows) }
             }
         }
         rule.onRoot().captureRoboImage("screenshots/$name.png")

@@ -243,15 +243,11 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectVe
 
 @Composable
 private fun Clock(ui: HomeUi) {
-    val ink = LocalInk.current
-    val date = Date(ui.now)
-    Column(
-        Modifier.pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        DepthClock { ClockText(SimpleDateFormat("H:mm", ru).format(date)) }
-        Text(capital(SimpleDateFormat("EEEE, d MMMM", ru).format(date)), style = TextStyle(color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 4f)))
-    }
+    Box(
+        Modifier.fillMaxSize().padding(horizontal = SIDE)
+            .pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
+        contentAlignment = Alignment.TopCenter,
+    ) { DepthClock { HomeClock(ui.now, Modifier.fillMaxSize()) } }
 }
 
 @Composable

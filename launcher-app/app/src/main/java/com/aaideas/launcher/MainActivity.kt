@@ -61,7 +61,7 @@ import com.aaideas.launcher.data.Wallpaper
 import com.aaideas.launcher.data.WallpaperKind
 import com.aaideas.launcher.data.Weather
 import com.aaideas.launcher.data.WeatherNow
-import com.aaideas.launcher.ui.clockStyle
+import com.aaideas.launcher.ui.clockLook
 import com.aaideas.launcher.ui.AppMenuOverlay
 import com.aaideas.launcher.ui.Backdrop
 import com.aaideas.launcher.ui.HomeMenuOverlay
@@ -382,7 +382,7 @@ class MainActivity : ComponentActivity() {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
         val placedNow = widgets.placed.toList()
-        val homePages = remember(layoutForPages, placedNow, prefs.clockSize) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, com.aaideas.launcher.ui.clockRows(prefs.clockSize)) }
+        val homePages = remember(layoutForPages, placedNow, prefs.clockDesign) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockDesign.rows) }
         SideEffect { WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) } }
         val pager = rememberPagerState(initialPage = HOME_PAGE) { homePages.size }
         LaunchedEffect(Unit) {
@@ -533,7 +533,7 @@ class MainActivity : ComponentActivity() {
                 com.aaideas.launcher.ui.LocalAppPalette provides { pkg: String ->
                     repo.apps.firstOrNull { it.packageName == pkg }?.let { a -> com.aaideas.launcher.ui.Palette.of(repo.icons[a.key], prefs.colors[a.key]) }
                 },
-                com.aaideas.launcher.ui.LocalClockStyle provides prefs.clockStyle(),
+                com.aaideas.launcher.ui.LocalClockLook provides prefs.clockLook(),
             ) {
                 LaunchedEffect(prefs.iconPack) { repo.iconPack = prefs.iconPack }
                 LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }

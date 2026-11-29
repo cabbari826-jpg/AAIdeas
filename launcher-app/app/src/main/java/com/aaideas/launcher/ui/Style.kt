@@ -1,5 +1,6 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import com.aaideas.launcher.R
 import androidx.compose.ui.res.stringResource
@@ -80,7 +81,11 @@ fun StyleOverlay(ui: StyleUi) {
 
         ClockPreview(ui)
 
-        Card(stringResource(R.string.sec_clock)) { ClockEditor(p) }
+        Card(stringResource(R.string.sec_clock)) {
+            DesignGrid(ui)
+            Sep()
+            ToneRow(p)
+        }
 
         Card(stringResource(R.string.sec_wallpaper)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -142,28 +147,66 @@ fun StyleOverlay(ui: StyleUi) {
     }
 }
 
-/** The wallpaper's top with the clock as it will look (the screen behind is veiled while this is open). */
+/** The wallpaper's top with the clock exactly as it will be on the home screen (same width, same rows). */
 @Composable
 private fun ClockPreview(ui: StyleUi) {
     val p = ui.prefs
     val backdrop = LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
-    val style = p.clockStyle()
     val shape = RoundedCornerShape(30.dp)
     Box(
-        Modifier.fillMaxWidth().height((style.size * 1.3f + 70f).dp).clip(shape)
+        Modifier.fillMaxWidth().height((p.clockDesign.rows * 80 + 24).dp).clip(shape)
             .border(1.dp, Color.White.copy(alpha = 0.5f), shape),
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-        androidx.compose.runtime.CompositionLocalProvider(LocalClockStyle provides style) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val d = java.util.Date(ui.now)
-                ClockText(java.text.SimpleDateFormat("H:mm", java.util.Locale.getDefault()).format(d))
-                Text(
-                    java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.getDefault()).format(d).replaceFirstChar { it.uppercase() },
-                    color = LocalInk.current.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                )
+        HomeClock(ui.now, Modifier.fillMaxSize().padding(vertical = 12.dp), p.clockLook())
+    }
+}
+
+/** The clock's colour, two by two (four words do not fit one row on a small phone). */
+@Composable
+private fun ToneRow(p: com.aaideas.launcher.data.Prefs) {
+    val ink = LocalInk.current
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.clock_color), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        val options = listOf(ClockTone.AUTO to stringResource(R.string.auto), ClockTone.WALL to stringResource(R.string.tone_wall), ClockTone.WHITE to stringResource(R.string.white_pl), ClockTone.BLACK to stringResource(R.string.black_pl))
+        for (row in options.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((t, name) in row) GlassButton(name, { p.changeClockTone(t) }, Modifier.weight(1f), strong = p.clockTone == t)
+        }
+    }
+}
+
+/** Width of the clock on a typical phone's home screen (360 dp less the side margins). */
+private val SIDE_W = 316.dp
+
+/** The four clock designs as small live previews, two by two; the chosen one is outlined. */
+@Composable
+private fun DesignGrid(ui: StyleUi) {
+    val ink = LocalInk.current
+    val p = ui.prefs
+    val backdrop = LocalBackdrop.current
+    val img = backdrop.sharp ?: backdrop.blurred
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.clock_look), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        for (row in ClockDesign.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (d in row) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val chosen = d == p.clockDesign
+                val shape = RoundedCornerShape(20.dp)
+                Box(
+                    Modifier.fillMaxWidth().height(118.dp).clip(shape)
+                        .border(if (chosen) 3.dp else 1.dp, if (chosen) ink.text else Color.White.copy(alpha = 0.5f), shape)
+                        .clickable { p.changeClockDesign(d) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                    // The home rows of this design, scaled to the tile and centred in it (same proportions as on the home screen).
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        val k = maxWidth / (SIDE_W)
+                        HomeClock(ui.now, Modifier.fillMaxWidth().height((d.rows * 80).dp * k).heightIn(max = maxHeight), ClockLook(d, p.clockTone))
+                    }
+                }
+                Text(d.title(), color = ink.text, fontSize = 13.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }
