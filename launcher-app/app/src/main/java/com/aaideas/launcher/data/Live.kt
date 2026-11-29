@@ -29,7 +29,15 @@ object Live {
     class Media(
         val title: String, val artist: String, val art: Bitmap?, val playing: Boolean,
         val pkg: String, val controller: MediaController?,
-    )
+        /** Length in ms (0 when the app doesn't say), and the position at [updatedAt] (elapsedRealtime). */
+        val duration: Long = 0, val position: Long = 0, val updatedAt: Long = 0, val speed: Float = 1f,
+    ) {
+        /** Where playback is now, moving on while it plays. */
+        fun positionAt(now: Long): Long {
+            val p = if (playing && updatedAt > 0) position + ((now - updatedAt) * speed).toLong() else position
+            return if (duration > 0) p.coerceIn(0, duration) else p.coerceAtLeast(0)
+        }
+    }
     /** A call or timer: [base] is when the chronometer started (counts up) or ends (counts down). */
     class Running(val title: String, val text: String, val base: Long, val down: Boolean, val pkg: String, val open: android.app.PendingIntent?)
     class Note(val key: String, val pkg: String, val title: String, val text: String, val icon: Icon?, val at: Long, val open: android.app.PendingIntent?)
@@ -139,6 +147,10 @@ object Live {
             playing = c.playbackState?.state == PlaybackState.STATE_PLAYING,
             pkg = c.packageName,
             controller = c,
+            duration = m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0) ?: 0,
+            position = c.playbackState?.position?.coerceAtLeast(0) ?: 0,
+            updatedAt = c.playbackState?.lastPositionUpdateTime ?: 0,
+            speed = c.playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
         )
         media = now
         remember(now)

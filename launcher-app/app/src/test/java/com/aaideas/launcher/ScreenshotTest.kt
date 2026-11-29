@@ -224,6 +224,17 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/widgets2.png")
     }
 
+    /** Two ways to show how far the track has played: the glass fills with the app's colour, or a line runs round the edge. */
+    @Test fun playerFill() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL)
+    @Test fun playerEdge() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE)
+
+    private fun playerProgress(st: com.aaideas.launcher.ui.PlayerProgress) {
+        val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
+        val placed = listOf(PlacedWidget(listOf(-(16 + 2)), 1, W), PlacedWidget(listOf(-(32 + 2)), 1, S), PlacedWidget(listOf(-(48 + 4)), 1, S))
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalPlayerProgress provides st) { HomeContent(page = 1, widgets = placed) } } }
+        rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}.png")
+    }
+
     @Test fun widgets3() {
         val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(

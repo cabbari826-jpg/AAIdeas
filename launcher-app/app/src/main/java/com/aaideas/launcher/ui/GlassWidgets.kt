@@ -34,6 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.drawscope.clipRect
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -168,10 +175,24 @@ fun Modifier.longPress(onLongPress: () -> Unit): Modifier = pointerInput(onLongP
 }
 
 @Composable
-private fun Card(onClick: (() -> Unit)? = null, tint: Color? = null, tintScale: Float = 1f, content: @Composable BoxScope.() -> Unit) {
+private fun Card(
+    onClick: (() -> Unit)? = null, tint: Color? = null, tintScale: Float = 1f,
+    /** Part of the card (from the left) lit a little more: how far the track has played. */
+    fill: Float? = null, fillColor: Color = Color.White,
+    /** Progress drawn along the card's rounded edge, clockwise from the top middle. */
+    edge: Float? = null, edgeColor: Color = Color.White,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val pad = if (LocalForm.current == Form.SMALL) 14.dp else 20.dp
     Box(
         Modifier.fillMaxSize().glass(WidgetShape, tint = tint, tintScale = tintScale)
+            .then(if (fill != null && fill > 0f) Modifier.drawBehind {
+                val r = 34.dp.toPx()
+                clipRect(right = size.width * fill.coerceIn(0f, 1f)) {
+                    drawRoundRect(fillColor, cornerRadius = CornerRadius(r, r))
+                }
+            } else Modifier)
+            .then(if (edge != null) Modifier.drawBehind { edgeProgress(edge, edgeColor, 34.dp.toPx()) } else Modifier)
             .then(if (onClick != null) Modifier.clickable(MutableInteractionSource(), null, onClick = onClick) else Modifier)
             .padding(horizontal = pad, vertical = pad - 2.dp),
         content = content,
@@ -298,8 +319,22 @@ private fun PlayerWidget(actions: GlassActions) {
             m != null && m.pkg.isNotEmpty() -> actions.pickSource()
         }
     }
+    // Time: ticks once a second while playing; the ticker stops when the music stops.
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(playing, m) { while (playing && !demo) { now = SystemClock.elapsedRealtime(); delay(1000) } }
+    val duration = if (demo) 195_000L else m?.duration ?: 0L
+    val position = if (demo) 84_000L else m?.positionAt(now) ?: 0L
+    val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else null
+    val style = LocalPlayerProgress.current
+    val time = if (duration > 0) "${clock(position)} / ${clock(duration)}" else null
     CompositionLocalProvider(LocalInk provides ink.copy(text = text)) {
-        Card(tint = appColor?.let { Color(it) } ?: Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f) {
+        Card(
+            tint = appColor?.let { Color(it) } ?: Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f,
+            // Fill: the played part takes the app's colour more strongly (plain glass: a little lighter).
+            fill = progress.takeIf { style == PlayerProgress.FILL },
+            fillColor = appColor?.let { Color(it).copy(alpha = 0.55f) } ?: Color.White.copy(alpha = 0.16f),
+            edge = progress.takeIf { style == PlayerProgress.EDGE }, edgeColor = text,
+        ) {
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.Top) {
                     val art = remember(m?.art) { m?.art?.asImageBitmap() }
@@ -310,7 +345,10 @@ private fun PlayerWidget(actions: GlassActions) {
                     }
                     if (form != Form.SMALL) {
                         Spacer(Modifier.size(14.dp))
-                        Column(Modifier.weight(1f).padding(top = 6.dp)) { TrackText(title, sub, text, 17) }
+                        Column(Modifier.weight(1f).padding(top = 4.dp)) {
+                            TrackText(title, sub, text, 17)
+                            time?.let { TimeText(it, text, 13) }
+                        }
                     } else Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SmallCircle(Glyphs.Speaker) { actions.openOutput(pkg) }
@@ -318,12 +356,13 @@ private fun PlayerWidget(actions: GlassActions) {
                     }
                 }
                 if (form == Form.SMALL) {
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     TrackText(title, sub, text, 14)
+                    time?.let { TimeText(it, text, 11) }
                 }
                 Spacer(Modifier.weight(1f))
-                val big = if (form == Form.SMALL) 44 else 56
-                val side = if (form == Form.SMALL) 36 else 46
+                val big = if (form == Form.SMALL) 40 else 50
+                val side = if (form == Form.SMALL) 34 else 44
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(Glyphs.Prev, side) { c?.skipToPrevious() }
                     RoundButton(if (playing) Glyphs.Pause else Glyphs.Play, big) { play() }
@@ -334,10 +373,45 @@ private fun PlayerWidget(actions: GlassActions) {
     }
 }
 
+/** How the player shows how far the track has gone (the owner picks one). */
+enum class PlayerProgress { FILL, EDGE }
+val LocalPlayerProgress = staticCompositionLocalOf { PlayerProgress.FILL }
+
 @Composable
 private fun TrackText(title: String, sub: String, color: Color, size: Int) {
     Text(title, color = color, fontSize = size.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (sub.isNotEmpty()) Text(sub, color = color.copy(alpha = 0.78f), fontSize = (size - 3).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** 0:42, 3:15, 1:02:30. */
+private fun clock(ms: Long): String {
+    val s = ms / 1000; val h = s / 3600; val m = s % 3600 / 60; val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+@Composable
+private fun TimeText(t: String, color: Color, size: Int) {
+    Text(t, color = color.copy(alpha = 0.78f), fontSize = size.sp, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 2.dp))
+}
+
+/** Progress along a rounded rectangle's edge, clockwise from the top middle, over a faint full track. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeProgress(p: Float, color: Color, corner: Float) {
+    val sw = 3.dp.toPx(); val h = sw / 2
+    val l = h; val t = h; val r = size.width - h; val b = size.height - h
+    val cr = (corner - h).coerceAtMost((r - l) / 2).coerceAtMost((b - t) / 2)
+    val path = Path().apply {
+        moveTo((l + r) / 2, t)
+        lineTo(r - cr, t); arcTo(Rect(r - 2 * cr, t, r, t + 2 * cr), -90f, 90f, false)
+        lineTo(r, b - cr); arcTo(Rect(r - 2 * cr, b - 2 * cr, r, b), 0f, 90f, false)
+        lineTo(l + cr, b); arcTo(Rect(l, b - 2 * cr, l + 2 * cr, b), 90f, 90f, false)
+        lineTo(l, t + cr); arcTo(Rect(l, t, l + 2 * cr, t + 2 * cr), 180f, 90f, false)
+        close()
+    }
+    drawPath(path, color.copy(alpha = 0.18f), style = Stroke(sw))
+    val pm = PathMeasure().apply { setPath(path, false) }
+    val seg = Path()
+    pm.getSegment(0f, pm.length * p.coerceIn(0f, 1f), seg, true)
+    drawPath(seg, color, style = Stroke(sw, cap = StrokeCap.Round))
 }
 
 /** The two small round buttons in the player's corner. */
