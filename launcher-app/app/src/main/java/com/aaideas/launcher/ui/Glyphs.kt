@@ -111,6 +111,7 @@ fun GlyphIcon(v: ImageVector, color: Color, size: Dp, modifier: Modifier = Modif
 /** Pill button in the same glass as everything else; [strong] = whiter, for the main action. */
 @Composable
 fun GlassButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, strong: Boolean = false) {
+    if (LocalSolidPage.current) { PlainButton(text, onClick, modifier, primary = strong); return }
     val ink = LocalInk.current
     Box(
         modifier.height(46.dp)

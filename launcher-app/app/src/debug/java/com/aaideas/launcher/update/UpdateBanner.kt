@@ -121,10 +121,9 @@ fun UpdateBanner() {
     val state = ui
     if (state == UpdateUi.Hidden) return
     Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp)
-                .glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        com.aaideas.launcher.ui.PlainPanel(Modifier.padding(horizontal = 22.dp, vertical = 10.dp)) { Column(
+            Modifier.padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (state) {
                 is UpdateUi.Offer, is UpdateUi.NeedsPermission, is UpdateUi.Failed -> {
@@ -139,7 +138,7 @@ fun UpdateBanner() {
                         is UpdateUi.Failed -> stringResource(R.string.check_internet)
                         else -> stringResource(R.string.current, BuildConfig.VERSION_NAME)
                     }
-                    Text(title, color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text(title, color = ink.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text(sub, color = ink.text, fontSize = 14.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         GlassButton(stringResource(R.string.later), { ui = UpdateUi.Hidden }, Modifier.weight(1f))
@@ -148,11 +147,11 @@ fun UpdateBanner() {
                 }
                 is UpdateUi.Downloading -> {
                     Text(stringResource(R.string.downloading, state.percent), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = ink.text, trackColor = ink.text.copy(alpha = 0.2f))
+                    LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth(), color = com.aaideas.launcher.ui.Accent, trackColor = ink.text.copy(alpha = 0.12f))
                 }
                 UpdateUi.Hidden -> Unit
             }
-        }
+        } }
     }
 }
 

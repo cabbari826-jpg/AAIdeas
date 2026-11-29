@@ -46,17 +46,7 @@ private fun DoublesPage(apps: List<DoubleApp>, access: Boolean, onOpen: (String)
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(48.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.align(Alignment.CenterStart).size(46.dp).glass(CircleShape, extraWhite = 0.12f)
-                    .clickable(MutableInteractionSource(), null, onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
-            Text(
-                stringResource(R.string.doubles_header), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 56.dp),
-            )
-        }
+        PageHeader(stringResource(R.string.doubles_header), onBack)
 
         Card(stringResource(R.string.doubles_how)) {
             Text(stringResource(R.string.doubles_hint), color = ink.text, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))

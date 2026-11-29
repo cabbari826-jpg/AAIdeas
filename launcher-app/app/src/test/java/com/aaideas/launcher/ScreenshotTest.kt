@@ -1176,5 +1176,137 @@ class ScreenshotTest {
         }
     }
 
+    // ------------------------------------------------ One design for every settings window (29.11)
+
+    private fun styleShot(name: String, kind: WallpaperKind, clockOnly: Boolean = false, scrolled: Boolean = false) {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame(kind) {
+            com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, listOf("pack.a" to "Delta Icons"), now = clockNow, clockOnly = clockOnly))
+        } }
+        if (scrolled) rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performTouchInput { swipeUp(startY = bottom * 0.9f, endY = top + bottom * 0.1f, durationMillis = 600) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/design/$name.png")
+    }
+
+    @Test fun designSettingsLight() {
+        val prefs = Prefs(ApplicationProvider.getApplicationContext())
+        rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, emptyMap(), listOf(apps[3]), true, {}, {}, {}, {})) } }
+        rule.onRoot().captureRoboImage("screenshots/design/01-settings-light.png")
+    }
+    @Test fun designSettingsDark() {
+        val prefs = Prefs(ApplicationProvider.getApplicationContext())
+        rule.setContent { Frame(WallpaperKind.NIGHT) { SettingsOverlay(SettingsUi(prefs, emptyMap(), listOf(apps[3]), true, {}, {}, {}, {})) } }
+        rule.onRoot().captureRoboImage("screenshots/design/02-settings-dark.png")
+    }
+    @Test fun designStyleLight() = styleShot("03-style-light", WallpaperKind.SEA)
+    @Test fun designStyleLightScrolled() = styleShot("04-style-light-2", WallpaperKind.SEA, scrolled = true)
+    @Test fun designStyleDark() = styleShot("05-style-dark", WallpaperKind.NIGHT)
+    @Test fun designStyleDarkScrolled() = styleShot("06-style-dark-2", WallpaperKind.NIGHT, scrolled = true)
+    @Test fun designClockEdit() = styleShot("07-clock-editor", WallpaperKind.SEA, clockOnly = true)
+    @Test fun designClockEditDark() = styleShot("08-clock-editor-dark", WallpaperKind.NIGHT, clockOnly = true)
+
+    private fun dbl(kind: WallpaperKind, name: String) {
+        val list = listOf(
+            com.aaideas.launcher.ui.DoubleApp("p.msg", "Сообщения", icons[apps[1].key], null, true),
+            com.aaideas.launcher.ui.DoubleApp("p.mail", "Почта", icons[apps[5].key], null, false),
+        )
+        rule.setContent { Frame(kind) { com.aaideas.launcher.ui.DoublesOverlay(list, true, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/$name.png")
+    }
+    @Test fun designDoubles() = dbl(WallpaperKind.SEA, "09-doubles-light")
+    @Test fun designDoublesDark() = dbl(WallpaperKind.NIGHT, "10-doubles-dark")
+
+    private fun menus(kind: WallpaperKind, tag: String) {
+        rule.setContent { Frame(kind) {
+            HomeContent()
+            com.aaideas.launcher.ui.WidgetMenuOverlay(com.aaideas.launcher.data.WidgetSize.SMALL, {}, true, true, false, {}, {}, {}, {}, {}, {}, onStack = {})
+        } }
+        rule.onRoot().captureRoboImage("screenshots/design/11-widget-menu-$tag.png")
+    }
+    @Test fun designWidgetMenu() = menus(WallpaperKind.SEA, "light")
+    @Test fun designWidgetMenuDark() = menus(WallpaperKind.NIGHT, "dark")
+    @Test fun designClockMenu() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.ClockMenuOverlay(100, {}, false, true, {}, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/12-clock-menu.png")
+    }
+    @Test fun designHomeMenu() {
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(); com.aaideas.launcher.ui.HomeMenuOverlay({}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/13-home-menu.png")
+    }
+    @Test fun designAppMenu() {
+        rule.setContent { Frame { HomeContent(); AppMenuOverlay(apps[7], Rect(939f, 1086f, 1119f, 1266f), icons[apps[7].key], null, 60.dp, emptyList(), {}, {}, {}, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/14-app-menu.png")
+    }
+    @Test fun designSources() {
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(); com.aaideas.launcher.ui.MediaSourcesOverlay(listOf(apps[7], apps[9], apps[2]), icons, emptyMap(), apps[7].packageName, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/15-player-sources.png")
+    }
+    @Test fun designPermission() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.PermissionNote("Bluetooth", "Şüşə покажет заряд подключённых наушников и часов. Устройства вокруг не ищет.", {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/16-dialog.png")
+    }
+    @Test fun designBench() {
+        val r = listOf(
+            Bench.Result(Bench.Phase(Bench.Mode.LIQUID, 60), 480, 8.0, 5.0, 7.7, 0.0, 341),
+            Bench.Result(Bench.Phase(Bench.Mode.PLAIN, 60), 480, 8.0, 4.1, 6.4, 0.0, 330),
+        )
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(); BenchResultOverlay(r, false, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/17-bench-dialog.png")
+    }
+    private fun picker(kind: WallpaperKind, name: String) {
+        val glass = com.aaideas.launcher.data.WidgetRepository(ApplicationProvider.getApplicationContext()).glassChoices()
+        val apps = listOf(WidgetChoice(null, "Заметки", "Список", null, "4×2"), WidgetChoice(null, "Музыка", "Плеер", null, "4×1"))
+        rule.setContent { Frame(kind) { HomeContent(); WidgetPickerOverlay(glass + apps, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/design/$name.png")
+    }
+    @Test fun designPicker() = picker(WallpaperKind.SEA, "18-widgets-light")
+    @Test fun designPickerDark() = picker(WallpaperKind.NIGHT, "19-widgets-dark")
+
+    /**
+     * The system Camera and Clock icons. The Camera is drawn here like Google's (white tile, graphite
+     * camera, blue lens, a themed silhouette with a ring), as adaptive layers through the engine.
+     */
+    @Test fun designIcons() {
+        val res = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val L = 324
+        fun layer(draw: (Canvas, Paint) -> Unit): android.graphics.drawable.Drawable {
+            val b = Bitmap.createBitmap(L, L, Bitmap.Config.ARGB_8888)
+            draw(Canvas(b), Paint(Paint.ANTI_ALIAS_FLAG))
+            return android.graphics.drawable.BitmapDrawable(res, b)
+        }
+        val body = RectF(L * 0.30f, L * 0.38f, L * 0.70f, L * 0.66f)
+        val bump = RectF(L * 0.42f, L * 0.33f, L * 0.58f, L * 0.40f)
+        val bg = layer { c, p ->
+            c.drawColor(android.graphics.Color.WHITE)
+            p.color = 0xFF373A3F.toInt(); c.drawRoundRect(body, L * 0.03f, L * 0.03f, p); c.drawRoundRect(bump, L * 0.02f, L * 0.02f, p)
+            p.color = 0xFF4A4D52.toInt(); c.drawRect(body.left, body.top + L * 0.02f, body.right, body.top + L * 0.08f, p)
+        }
+        val fg = layer { c, p ->
+            p.color = android.graphics.Color.WHITE; c.drawCircle(L * 0.5f, L * 0.53f, L * 0.095f, p)
+            p.color = 0xFF5490F4.toInt(); c.drawCircle(L * 0.5f, L * 0.53f, L * 0.075f, p)
+        }
+        val mono = layer { c, p ->
+            p.color = android.graphics.Color.BLACK; c.drawRoundRect(body, L * 0.03f, L * 0.03f, p); c.drawRoundRect(bump, L * 0.02f, L * 0.02f, p)
+            p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+            p.style = Paint.Style.STROKE; p.strokeWidth = L * 0.02f; c.drawCircle(L * 0.5f, L * 0.53f, L * 0.085f, p)
+        }
+        val cam = IconProcessor.process(android.graphics.drawable.AdaptiveIconDrawable(bg, fg, mono), 216)
+        val before = IconProcessor.process(android.graphics.drawable.AdaptiveIconDrawable(bg, fg, null), 216)
+        rule.setContent {
+            Frame {
+                Column(Modifier.fillMaxSize().padding(40.dp), verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        GlassAppIcon(before, "Камера", 72.dp, null)
+                        GlassAppIcon(cam, "Камера", 72.dp, null)
+                        GlassAppIcon(icons[apps[16].key], "Часы", 72.dp, null, pkg = "com.google.android.deskclock")
+                    }
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/design/20-icons.png")
+    }
+
     @Suppress("unused") private fun block() = runBlocking { }
 }

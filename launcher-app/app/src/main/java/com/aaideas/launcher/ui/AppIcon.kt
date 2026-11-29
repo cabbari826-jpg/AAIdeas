@@ -61,7 +61,7 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
     ) {
         if (pkg != null && pkg in CLOCK_APPS) {
             // The clock app shows the real time, like on Pixel and iPhone.
-            LiveClockGlyph(Color(icon?.glyphColor ?: 0xFFFFFFFF.toInt()))
+            LiveClockGlyph()
         } else if (icon != null && icon.keyed) {
             // The app's own logo, in its colours, on the same glass as every icon.
             Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize().clip(IconShape))
@@ -89,9 +89,14 @@ val CLOCK_APPS = setOf(
     "com.miui.clock", "com.transsion.deskclock", "com.motorola.timeweatherwidget",
 )
 
-/** An analog clock face in the glyph colour; the hands move every minute (the second hand would waste battery). */
+/**
+ * The clock app's icon: a classic wall clock on the app's glass (owner, 29.11: the thin line
+ * clock looked poor): a light dial, twelve hour marks (longer at 12, 3, 6, 9), dark hour and
+ * minute hands at the real time and an orange centre. The hands move every minute (a second
+ * hand would wake the screen every second and cost battery).
+ */
 @Composable
-fun LiveClockGlyph(color: Color) {
+fun LiveClockGlyph() {
     var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(60_000 - now % 60_000 + 50) }
@@ -99,21 +104,30 @@ fun LiveClockGlyph(color: Color) {
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
         val m = cal.get(java.util.Calendar.MINUTE); val h = cal.get(java.util.Calendar.HOUR) + m / 60f
-        val c = center; val r = size.minDimension * 0.30f
-        val w = size.minDimension * 0.045f
-        drawCircle(color, r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-        for (i in 0 until 12 step 3) {
-            val a = Math.toRadians(i * 30.0 - 90)
-            val p1 = androidx.compose.ui.geometry.Offset(c.x + (r * 0.78f) * kotlin.math.cos(a).toFloat(), c.y + (r * 0.78f) * kotlin.math.sin(a).toFloat())
-            drawCircle(color.copy(alpha = 0.7f), w * 0.45f, p1)
+        val c = center
+        val r = size.minDimension * 0.37f
+        val ink = Color(0xFF1F2226)
+        fun at(deg: Double, len: Float) = androidx.compose.ui.geometry.Offset(
+            c.x + len * kotlin.math.cos(Math.toRadians(deg - 90)).toFloat(),
+            c.y + len * kotlin.math.sin(Math.toRadians(deg - 90)).toFloat(),
+        )
+        // The dial: soft shadow under it, white face lighter at the top, a fine rim.
+        drawCircle(Color.Black.copy(alpha = 0.18f), r * 1.03f, c.copy(y = c.y + r * 0.05f))
+        drawCircle(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White, Color(0xFFE9ECF1)), c.y - r, c.y + r), r, c)
+        drawCircle(Color.White.copy(alpha = 0.9f), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.04f))
+        // Hour marks.
+        for (i in 0 until 12) {
+            val main = i % 3 == 0
+            drawLine(
+                ink.copy(alpha = if (main) 0.9f else 0.45f), at(i * 30.0, r * (if (main) 0.70f else 0.76f)), at(i * 30.0, r * 0.86f),
+                r * (if (main) 0.075f else 0.045f), androidx.compose.ui.graphics.StrokeCap.Round,
+            )
         }
-        fun hand(turns: Float, len: Float, width: Float) {
-            val a = Math.toRadians(turns * 360.0 - 90)
-            drawLine(color, c, androidx.compose.ui.geometry.Offset(c.x + len * kotlin.math.cos(a).toFloat(), c.y + len * kotlin.math.sin(a).toFloat()), width, androidx.compose.ui.graphics.StrokeCap.Round)
-        }
-        hand(h / 12f, r * 0.5f, w * 1.3f)
-        hand(m / 60f, r * 0.75f, w)
-        drawCircle(color, w * 0.9f, c)
+        // Hands, then the centre.
+        drawLine(ink, at(h * 30.0, -r * 0.1f), at(h * 30.0, r * 0.48f), r * 0.11f, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(ink, at(m * 6.0, -r * 0.12f), at(m * 6.0, r * 0.72f), r * 0.075f, androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(Color(0xFFFF9F0A), r * 0.09f, c)
+        drawCircle(ink, r * 0.035f, c)
     }
 }
 

@@ -77,15 +77,7 @@ private fun SettingsPage(ui: SettingsUi) {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(48.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.align(Alignment.CenterStart).size(46.dp)
-                    .then(if (LocalSolidPage.current) Modifier.background(PageColors(ink.text.luminance() > 0.5f).card, CircleShape) else Modifier.glass(CircleShape, extraWhite = 0.12f))
-                    .clickable(MutableInteractionSource(), null, onClick = ui.onBack),
-                contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
-            Text(stringResource(R.string.settings), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
+        PageHeader(stringResource(R.string.settings), ui.onBack)
 
         Card(stringResource(R.string.style)) {
             MenuRow(Glyphs.Palette, stringResource(R.string.style_row), ink.text, ui.onClock)
@@ -160,7 +152,7 @@ internal fun Card(title: String, content: @Composable () -> Unit) {
     val solid = LocalSolidPage.current
     val c = PageColors(ink.text.luminance() > 0.5f)
     Column(Modifier.fillMaxWidth().then(if (solid) Modifier.background(c.card, RoundedCornerShape(30.dp)) else Modifier.glass(RoundedCornerShape(30.dp), extraWhite = 0.23f)).padding(vertical = 8.dp)) {
-        Text(title, color = ink.text.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 4.dp))
+        Text(title.uppercase(), color = ink.text.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 4.dp))
         content()
     }
 }
@@ -178,7 +170,8 @@ internal fun LabeledSlider(title: String, value: Int, range: IntRange, shown: St
             onValueChange = { onChange(it.roundToInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
             steps = steps,
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ink.text, inactiveTrackColor = ink.text.copy(alpha = 0.18f)),
+            colors = if (LocalSolidPage.current) SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = ink.text.copy(alpha = 0.12f), activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+            else SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ink.text, inactiveTrackColor = ink.text.copy(alpha = 0.18f)),
         )
     }
 }
@@ -191,17 +184,8 @@ internal fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value:
         Text(title, color = ink.text.copy(alpha = if (enabled) 1f else 0.45f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((v, name) in options) {
-                if (LocalSolidPage.current) {
-                    // On a plain page the chosen one is filled with the accent, the others plain:
-                    // which one is on reads at a glance.
-                    val on = value == v
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
-                            .background(if (on) Color(0xFF0A84FF) else ink.text.copy(alpha = 0.07f))
-                            .clickable(enabled = enabled) { onChange(v) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(name, color = (if (on) Color.White else ink.text).copy(alpha = if (enabled) 1f else 0.45f), fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium) }
-                } else GlassButton(name, { if (enabled) onChange(v) }, Modifier.weight(1f), strong = value == v)
+                if (LocalSolidPage.current) ChoiceButton(name, value == v, { onChange(v) }, Modifier.weight(1f), enabled)
+else GlassButton(name, { if (enabled) onChange(v) }, Modifier.weight(1f), strong = value == v)
             }
         }
     }

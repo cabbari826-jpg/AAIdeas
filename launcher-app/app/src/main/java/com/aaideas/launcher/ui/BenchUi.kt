@@ -47,10 +47,9 @@ fun BenchProgress(step: Int, total: Int, phase: Bench.Phase) {
 @Composable
 fun BenchResultOverlay(results: List<Bench.Result>, charging: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
     val ink = LocalInk.current
-    Veil(onClose)
-    Box(Modifier.fillMaxSize().padding(horizontal = SIDE), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(20.dp)) {
-            Text(stringResource(R.string.bench_title), color = ink.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+    PlainDialog(onClose) {
+        Column {
+            Text(stringResource(R.string.bench_title), color = ink.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(14.dp))
             val head = ink.text.copy(alpha = 0.7f)
             Row(Modifier.fillMaxWidth()) {
@@ -78,8 +77,8 @@ fun BenchResultOverlay(results: List<Bench.Result>, charging: Boolean, onShare: 
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(stringResource(R.string.bench_share), onShare, Modifier.weight(1f))
-                GlassButton(stringResource(R.string.bench_done), onClose, Modifier.weight(1f))
+                PlainButton(stringResource(R.string.bench_share), onShare, Modifier.weight(1f))
+                PlainButton(stringResource(R.string.bench_done), onClose, Modifier.weight(1f), primary = true)
             }
         }
     }

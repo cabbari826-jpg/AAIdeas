@@ -67,7 +67,7 @@ class StyleUi(
  * Settings keep the rest (status bar, island, smoothness, launcher).
  */
 @Composable
-fun StyleOverlay(ui: StyleUi) = FrostedPage { StylePage(ui) }
+fun StyleOverlay(ui: StyleUi) = FrostedPage(solid = true) { StylePage(ui) }
 
 @Composable
 private fun StylePage(ui: StyleUi) {
@@ -77,14 +77,7 @@ private fun StylePage(ui: StyleUi) {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(48.dp), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.align(Alignment.CenterStart).size(46.dp).glass(CircleShape, extraWhite = 0.12f)
-                    .clickable(MutableInteractionSource(), null, onClick = ui.onBack),
-                contentAlignment = Alignment.Center,
-            ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
-            Text(stringResource(if (ui.clockOnly) R.string.clock_title else R.string.style), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
+        PageHeader(stringResource(if (ui.clockOnly) R.string.clock_title else R.string.style), ui.onBack)
 
         ClockPager(ui)
 
@@ -96,7 +89,7 @@ private fun StylePage(ui: StyleUi) {
                         val shape = RoundedCornerShape(14.dp)
                         Box(
                             Modifier.size(width = 62.dp, height = 110.dp).clip(shape)
-                                .border(if (selected) 3.dp else 1.dp, if (selected) ink.text else Color.White.copy(alpha = 0.6f), shape)
+                                .border(if (selected) 3.dp else 1.dp, if (selected) Accent else ink.text.copy(alpha = 0.12f), shape)
                                 .clickable { if (kind == WallpaperKind.PHOTO) ui.onPickPhoto() else p.changeWallpaper(kind) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -148,6 +141,7 @@ private fun StylePage(ui: StyleUi) {
             IconPackRow(ui)
             Sep()
             SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
+            Sep()
             SwitchRow(stringResource(R.string.search_bar), p.searchBar, p::changeSearchBar)
             Sep()
             ChoiceRow(stringResource(R.string.text_color), listOf(InkMode.AUTO to stringResource(R.string.auto), InkMode.DARK to stringResource(R.string.dark), InkMode.LIGHT to stringResource(R.string.white)), p.inkMode, p::changeInkMode)
@@ -158,6 +152,7 @@ private fun StylePage(ui: StyleUi) {
             LabeledSlider(stringResource(R.string.whiteness), p.whiteness, 0..45, "${p.whiteness}%", p::changeWhiteness)
             LabeledSlider(stringResource(R.string.tint), p.tintStrength, 0..90, "${p.tintStrength}%", p::changeTintStrength)
             LabeledSlider(stringResource(R.string.icon_size), p.iconScale, 80..120, "${p.iconScale}%", p::changeIconScale)
+            Sep()
             SwitchRow(
                 stringResource(R.string.liquid),
                 p.liquid && LiquidLens.supported,
@@ -177,7 +172,8 @@ private fun StylePage(ui: StyleUi) {
 private fun ClockPager(ui: StyleUi) {
     val p = ui.prefs
     val ink = LocalInk.current
-    val backdrop = LocalBackdrop.current
+    // The page itself is plain; the preview shows the real home screen (wallpaper and glass).
+    val backdrop = LocalHomeBackdrop.current ?: LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
     // Every style in one row to swipe through: the four digital designs, then the sixteen analog faces.
     val styles: List<(ClockLook) -> ClockLook> = ClockDesign.entries.filter { it != ClockDesign.ANALOG }.map { d -> { l: ClockLook -> l.copy(design = d, font = if (d == l.design) l.font else null, weight = if (d == l.design) l.weight else null) } } +
@@ -196,11 +192,13 @@ private fun ClockPager(ui: StyleUi) {
             val shown = styles[i](look)
             val shape = RoundedCornerShape(30.dp)
             Box(
-                Modifier.fillMaxWidth().height(boxH).clip(shape).border(1.dp, Color.White.copy(alpha = 0.5f), shape),
+                Modifier.fillMaxWidth().height(boxH).clip(shape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                HomeClock(ui.now, Modifier.fillMaxWidth().height((shown.rows * 80).dp), shown)
+                androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                    HomeClock(ui.now, Modifier.fillMaxWidth().height((shown.rows * 80).dp), shown)
+                }
             }
         }
         Text(if (showing.design == ClockDesign.ANALOG) stringResource(showing.analog.title) else showing.design.title(), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -229,8 +227,8 @@ private fun FontRow(p: Prefs) {
                 val chosen = f == look.face
                 val shape = RoundedCornerShape(20.dp)
                 Column(
-                    Modifier.size(width = 96.dp, height = 84.dp).glass(shape, extraWhite = if (chosen) 0.4f else 0.08f)
-                        .border(if (chosen) 2.dp else 0.dp, if (chosen) ink.text else Color.Transparent, shape)
+                    Modifier.size(width = 96.dp, height = 84.dp).clip(shape).background(if (chosen) Accent.copy(alpha = 0.12f) else ink.text.copy(alpha = 0.05f))
+                        .border(if (chosen) 2.dp else 0.dp, if (chosen) Accent else Color.Transparent, shape)
                         .clickable(MutableInteractionSource(), null) { p.changeClockFont(f) },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
@@ -251,7 +249,7 @@ private fun FontRow(p: Prefs) {
 @Composable
 private fun ToneRow(p: Prefs) {
     val ink = LocalInk.current
-    val backdrop = LocalBackdrop.current
+    val backdrop = LocalHomeBackdrop.current ?: LocalBackdrop.current
     val lightInk = ink.text.luminance() > 0.5f
     val wall = androidx.compose.runtime.remember(backdrop.blurred, lightInk) { wallColors(backdrop.blurred, lightInk) }
     data class Sw(val tone: ClockTone, val hue: Int, val a: Color, val b: Color)
@@ -284,7 +282,7 @@ private fun ToneRow(p: Prefs) {
                 Box(
                     Modifier.size(44.dp).clip(CircleShape)
                         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sw.a, sw.b)))
-                        .border(if (chosen) 3.dp else 1.dp, if (chosen) ink.text else Color.White.copy(alpha = 0.6f), CircleShape)
+                        .border(if (chosen) 3.dp else 1.dp, if (chosen) Accent else ink.text.copy(alpha = 0.15f), CircleShape)
                         .clickable { p.changeClockTone(sw.tone); if (sw.tone == ClockTone.OWN) p.changeClockHue(sw.hue) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -305,7 +303,7 @@ private fun IconPackRow(ui: StyleUi) {
         Text(stringResource(R.string.icon_pack), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         val options = listOf<Pair<String?, String>>(null to stringResource(R.string.icon_pack_own)) + ui.iconPacks
         for (row in options.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((pkg, name) in row) GlassButton(name, { p.changeIconPack(pkg) }, Modifier.weight(1f), strong = p.iconPack == pkg)
+            for ((pkg, name) in row) ChoiceButton(name, p.iconPack == pkg, { p.changeIconPack(pkg) }, Modifier.weight(1f))
             if (row.size == 1) Box(Modifier.weight(1f))
         }
         if (ui.iconPacks.isEmpty()) Text(stringResource(R.string.icon_pack_none), color = ink.text.copy(alpha = 0.65f), fontSize = 13.sp)

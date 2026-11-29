@@ -91,7 +91,7 @@ fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> 
     val density = LocalDensity.current
     Box(Modifier.fillMaxSize()) {
         // The home screen stays in sight above the sheet, dimmed; a tap there closes.
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(MutableInteractionSource(), null, onClick = onBack))
+        Scrim(onBack)
         Column(
             Modifier.fillMaxSize().statusBarsPadding().padding(top = 18.dp)
                 .offset { IntOffset(0, pull.roundToInt()) }
@@ -119,15 +119,16 @@ fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> 
 
 /** The sheet's own solid colours: dark or light, following the home screen's text. */
 private class SheetColors(dark: Boolean) {
-    val sheet = if (dark) Color(0xFF16191E) else Color(0xFFF2F3F6)
-    val card = if (dark) Color(0xFF23272E) else Color.White
+    // The same page and card colours as Settings and «Оформление».
+    val sheet = PageColors(dark).page
+    val card = PageColors(dark).card
     val text = if (dark) Color.White else Color(0xFF15181D)
     val sub = text.copy(alpha = 0.55f)
     val field = if (dark) Color(0xFF2A2F37) else Color(0xFFE3E6EB)
-    val accent = Color(0xFF0A84FF)
+    val accent = Accent
 }
 
-private val Side = 20.dp
+private val Side = SIDE
 
 @Composable
 private fun Gallery(
@@ -138,12 +139,8 @@ private fun Gallery(
     val match = { w: WidgetChoice -> q.isEmpty() || w.appLabel.contains(q, true) || w.label.contains(q, true) }
     val own = all.filter { it.glass != null && match(it) }
     val apps = all.filter { it.glass == null && match(it) }.groupBy { it.appLabel }.toList()
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.widgets_title), color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-        Text(stringResource(R.string.cancel), color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.clickable(MutableInteractionSource(), null, onClick = onClose).padding(vertical = 8.dp))
-    }
-    SearchField(query, onQuery, c, Modifier.padding(horizontal = Side).padding(top = 12.dp, bottom = 8.dp))
+    Box(Modifier.padding(horizontal = Side)) { PageHeader(stringResource(R.string.widgets_title), onClose) }
+    SearchField(query, onQuery, c, Modifier.padding(horizontal = Side).padding(top = 14.dp, bottom = 8.dp))
     when {
         loading -> Hint(stringResource(R.string.loading), c)
         own.isEmpty() && apps.isEmpty() -> Hint(stringResource(R.string.widgets_none), c)
@@ -176,10 +173,10 @@ private fun Gallery(
                 }
             }
             if (apps.isNotEmpty()) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.card)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(c.card).padding(vertical = 8.dp)) {
                     apps.forEachIndexed { i, (label, list) ->
                         AppRow(label, list, c) { onOpen(label) }
-                        if (i < apps.lastIndex) Box(Modifier.padding(start = 72.dp).fillMaxWidth().height(0.6.dp).background(c.text.copy(alpha = 0.1f)))
+                        if (i < apps.lastIndex) Sep()
                     }
                 }
             }
@@ -190,7 +187,7 @@ private fun Gallery(
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, c: SheetColors, modifier: Modifier) {
     Row(
-        modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp)).background(c.field).padding(horizontal = 14.dp),
+        modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(c.field).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -214,13 +211,13 @@ private fun AppRow(label: String, list: List<WidgetChoice>, c: SheetColors, onCl
     val pkg = list.firstNotNullOfOrNull { it.info?.provider?.packageName }
     val icon = remember(pkg) { pkg?.let { runCatching { context.packageManager.getApplicationIcon(it).toBitmap(96, 96).asImageBitmap() }.getOrNull() } }
     Row(
-        Modifier.fillMaxWidth().clickable(MutableInteractionSource(), null, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(MutableInteractionSource(), null, onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(c.field), contentAlignment = Alignment.Center) {
             if (icon != null) Image(icon, null, Modifier.fillMaxSize()) else GlyphIcon(Glyphs.Widgets, c.sub, 20.dp)
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(androidx.compose.ui.res.pluralStringResource(R.plurals.widgets_count, list.size, list.size), color = c.sub, fontSize = 13.sp)
@@ -240,14 +237,7 @@ private fun AppPage(key: String, list0: List<WidgetChoice>, ownAll: List<WidgetC
     val title = if (own) key.substringBefore('\u0000') else key
     val list = if (own) ownAll else list0
     val start = if (own) list.indexOfFirst { it.label == key.substringAfter('\u0000') }.coerceAtLeast(0) else 0
-    Row(Modifier.fillMaxWidth().padding(horizontal = Side - 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(MutableInteractionSource(), null, onClick = onBack), contentAlignment = Alignment.Center) {
-            GlyphIcon(Glyphs.Back, c.accent, 24.dp)
-        }
-        Text(title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.size(44.dp))
-    }
+    Box(Modifier.padding(horizontal = Side)) { PageHeader(title, onBack) }
     if (list.isEmpty()) { Hint(stringResource(R.string.widgets_none), c); return }
     val pager = rememberPagerState(initialPage = start) { list.size }
     Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -270,7 +260,7 @@ private fun AppPage(key: String, list0: List<WidgetChoice>, ownAll: List<WidgetC
         Text(w?.cells.orEmpty(), color = c.sub, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
         Box(
             Modifier.padding(horizontal = Side).padding(top = 20.dp, bottom = 20.dp).fillMaxWidth().height(54.dp)
-                .clip(RoundedCornerShape(27.dp)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF0A84FF), Color(0xFF5E5CE6))))
+                .clip(RoundedCornerShape(27.dp)).background(AccentBrush)
                 .clickable(MutableInteractionSource(), null) { w?.let(onPick) },
             contentAlignment = Alignment.Center,
         ) {

@@ -116,17 +116,12 @@ fun WidgetMenuOverlay(
     val ink = LocalInk.current
     Veil(onDismiss)
     Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
+        PlainPanel { Column(Modifier.padding(vertical = 6.dp)) {
             // Size: three equal buttons.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (z in sizes) {
                     val on = z == size
-                    Box(
-                        Modifier.weight(1f).height(44.dp)
-                            .glass(RoundedCornerShape(22.dp), extraWhite = if (on) 0.45f else 0.1f)
-                            .clickable(MutableInteractionSource(), null) { onSize(z) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(z.label, color = ink.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
+                    ChoiceButton(z.label, on, { onSize(z) }, Modifier.weight(1f))
                 }
             }
             Sep()
@@ -138,8 +133,8 @@ fun WidgetMenuOverlay(
             Sep()
             if (onStack != null) { MenuRow(Glyphs.Stack, stringResource(R.string.stack_merge), ink.text, onStack); Sep() }
             if (onUnstack != null) { MenuRow(Glyphs.Unstack, stringResource(R.string.stack_split), ink.text, onUnstack); Sep() }
-            MenuRow(Glyphs.Trash, stringResource(R.string.widget_remove), Color(0xFFB42318), onRemove)
-        }
+            MenuRow(Glyphs.Trash, stringResource(R.string.widget_remove), Danger, onRemove)
+        } }
     }
 }
 
@@ -161,23 +156,18 @@ fun ClockMenuOverlay(
     val ink = LocalInk.current
     Veil(onDismiss)
     Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PlainPanel { Column(Modifier.padding(vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for ((v, label) in listOf(85 to stringResource(R.string.clock_small), 100 to stringResource(R.string.clock_normal), 125 to stringResource(R.string.clock_big))) {
                     val on = when (v) { 85 -> scale < 93; 100 -> scale in 93..112; else -> scale > 112 }
-                    Box(
-                        Modifier.weight(1f).height(44.dp)
-                            .glass(RoundedCornerShape(22.dp), extraWhite = if (on) 0.45f else 0.1f)
-                            .clickable(MutableInteractionSource(), null) { onScale(v) },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(label, color = ink.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
+                    ChoiceButton(label, on, { onScale(v) }, Modifier.weight(1f))
                 }
             }
             Sep()
             MenuRow(Glyphs.Palette, stringResource(R.string.clock_style), ink.text, onStyle)
             if (canEarlier) { Sep(); MenuRow(Glyphs.Up, stringResource(R.string.widget_up), ink.text, onEarlier) }
             if (canLater) { Sep(); MenuRow(Glyphs.Down, stringResource(R.string.widget_down), ink.text, onLater) }
-        }
+        } }
     }
 }
 
@@ -187,13 +177,13 @@ fun HomeMenuOverlay(onAddWidget: () -> Unit, onSettings: () -> Unit, onDismiss: 
     val ink = LocalInk.current
     Veil(onDismiss)
     Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
+        PlainPanel { Column(Modifier.padding(vertical = 6.dp)) {
             MenuRow(Glyphs.Widgets, stringResource(R.string.widget_add), ink.text, onAddWidget)
             Sep()
             MenuRow(Glyphs.Palette, stringResource(R.string.style), ink.text, onStyle)
             Sep()
             MenuRow(Glyphs.Settings, stringResource(R.string.settings), ink.text, onSettings)
-        }
+        } }
     }
 }
 
@@ -210,10 +200,10 @@ fun MediaSourcesOverlay(
     val ink = LocalInk.current
     Veil(onDismiss)
     Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 10.dp)) {
+        PlainPanel { Column(Modifier.padding(vertical = 10.dp)) {
             Text(
                 stringResource(R.string.gw_sources).uppercase(), color = ink.text.copy(alpha = 0.7f), fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 6.dp),
+                fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 18.dp, top = 4.dp, bottom = 6.dp),
             )
             for ((i, app) in apps.withIndex()) {
                 if (i > 0) Sep()
@@ -224,9 +214,9 @@ fun MediaSourcesOverlay(
                 ) {
                     GlassAppIcon(icons[app.key], app.label, 36.dp, colors[app.key], pkg = app.packageName)
                     Text(app.label, color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    if (app.packageName == current) GlyphIcon(Glyphs.Check, ink.text, 20.dp)
+                    if (app.packageName == current) GlyphIcon(Glyphs.Check, Accent, 20.dp)
                 }
             }
-        }
+        } }
     }
 }

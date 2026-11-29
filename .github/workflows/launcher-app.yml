@@ -53,13 +53,19 @@ jobs:
           fi
       - run: |
           for i in 1 2 3; do
-            ./gradlew testDebugUnitTest assembleDebug && exit 0
+            ./gradlew testDebugUnitTest assembleDebug -Proborazzi.test.record=true && exit 0
             echo "::warning::Gradle attempt $i failed; retrying in $((i * 30))s"
             sleep $((i * 30))
           done
           exit 1
         env:
           PROTOTYPE_KEYSTORE_PASSWORD: ${{ secrets.PROTOTYPE_KEYSTORE_PASSWORD }}
+      # Screenshots of the screens for review (no emulator in the cloud session).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-screenshots
+          path: launcher-app/app/screenshots/design/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-debug

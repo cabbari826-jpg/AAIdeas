@@ -63,13 +63,7 @@ import kotlin.math.roundToInt
 
 /** Light veil over the (blurred) home screen behind an overlay. Tap closes. */
 @Composable
-fun Veil(onDismiss: () -> Unit) {
-    Box(
-        Modifier.fillMaxSize()
-            .background(Color(0x33D2E4EA))
-            .clickable(MutableInteractionSource(), null, onClick = onDismiss),
-    )
-}
+fun Veil(onDismiss: () -> Unit) = Scrim(onDismiss)
 
 /**
  * Our own short word before Android's permission question (owner, 29.11: «Устройства поблизости»
@@ -78,18 +72,12 @@ fun Veil(onDismiss: () -> Unit) {
 @Composable
 fun PermissionNote(title: String, text: String, onAllow: () -> Unit, onDismiss: () -> Unit) {
     val ink = LocalInk.current
-    Veil(onDismiss)
-    Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.35f).padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text(title, color = ink.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            Text(text, color = ink.text.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassButton(androidx.compose.ui.res.stringResource(com.aaideas.launcher.R.string.not_now), onDismiss, Modifier.weight(1f))
-                GlassButton(androidx.compose.ui.res.stringResource(com.aaideas.launcher.R.string.gw_devices_allow), onAllow, Modifier.weight(1f), strong = true)
-            }
+    PlainDialog(onDismiss) {
+        Text(title, color = ink.text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = ink.text.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PlainButton(stringResource(R.string.not_now), onDismiss, Modifier.weight(1f))
+            PlainButton(stringResource(R.string.gw_devices_allow), onAllow, Modifier.weight(1f), primary = true)
         }
     }
 }
@@ -116,6 +104,9 @@ fun FrostedPage(solid: Boolean = false, content: @Composable () -> Unit) {
 /** Settings-like pages people read: a plain background, nothing of the wallpaper behind (owner, 29.11). */
 val LocalSolidPage = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/** The home screen's own wallpaper while a plain page hides it: for previews of the home screen on that page. */
+val LocalHomeBackdrop = androidx.compose.runtime.staticCompositionLocalOf<Backdrop?> { null }
+
 /** The page colours for a plain page: dark under white text, light under dark text. */
 class PageColors(val dark: Boolean) {
     val page = if (dark) Color(0xFF111418) else Color(0xFFF2F3F6)
@@ -133,6 +124,7 @@ private fun SolidPage(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(c.page).clickable(MutableInteractionSource(), null) { }) {
         androidx.compose.runtime.CompositionLocalProvider(
             LocalBackdrop provides Backdrop(plain, b.window, plain, plain, plain),
+            LocalHomeBackdrop provides b,
             LocalSolidPage provides true,
         ) { content() }
     }
@@ -304,13 +296,13 @@ private fun MenuPanel(
     onUninstall: () -> Unit,
 ) {
     val ink = LocalInk.current
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.25f).padding(vertical = 6.dp)) {
-        Text(app.label, color = ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 6.dp))
+    PlainPanel(Modifier.padding(vertical = 0.dp)) { Column(Modifier.padding(vertical = 6.dp)) {
+        Text(app.label, color = ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 18.dp, top = 10.dp, bottom = 6.dp))
         if (shortcuts.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (s in shortcuts) {
                     Box(
-                        Modifier.weight(1f).height(60.dp).glass(RoundedCornerShape(20.dp), extraWhite = 0.15f)
+                        Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(20.dp)).background(ink.text.copy(alpha = 0.07f))
                             .clickable(MutableInteractionSource(), null) { onShortcut(s) }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -325,34 +317,34 @@ private fun MenuPanel(
         Sep()
         MenuRow(Glyphs.Eye, stringResource(R.string.hide), ink.text, onHide)
         Sep()
-        MenuRow(Glyphs.Trash, stringResource(R.string.uninstall), Color(0xFFB42318), onUninstall)
-    }
+        MenuRow(Glyphs.Trash, stringResource(R.string.uninstall), Danger, onUninstall)
+    } }
 }
 
 @Composable
 private fun ColorPanel(current: Int?, onColor: (Int?) -> Unit) {
     val ink = LocalInk.current
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.25f).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    PlainPanel { Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.glass_color), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         for (row in GlassColors.chunked(6)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 for (c in row) {
                     Box(
                         Modifier.size(40.dp).clip(CircleShape).background(Color(c))
-                            .then(if (c == current) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)
+                            .then(if (c == current) Modifier.border(3.dp, Accent, CircleShape) else Modifier)
                             .clickable { onColor(c) },
                     )
                 }
             }
         }
-        GlassButton(stringResource(R.string.like_app), { onColor(null) }, Modifier.fillMaxWidth())
-    }
+        PlainButton(stringResource(R.string.like_app), { onColor(null) }, Modifier.fillMaxWidth())
+    } }
 }
 
 @Composable
 fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color, onClick: () -> Unit, trailing: String? = null) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

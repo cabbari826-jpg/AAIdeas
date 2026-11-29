@@ -53,7 +53,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 10
+    const val VERSION = 11
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -70,7 +70,15 @@ object IconProcessor {
         val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && d is AdaptiveIconDrawable) d.monochrome else null
         if (mono != null) {
             val m = clean(layerAlpha(mono, size))
-            if (isGlyph(m) && !isColourPicture(mono, size)) return if (busy(full, m, colours = false)) picture(full) else finish(m, full, bg, size, bgLayer)
+            if (isGlyph(m) && !isColourPicture(mono, size)) {
+                // A dark grey logo on a light tile (the system Camera: a graphite camera with a
+                // blue lens) kept as art sat dark on pale glass (owner, 29.11: «не очень»). Its
+                // own one-colour version is drawn for exactly this: white on glass in the logo's
+                // accent colour, or graphite when it has none.
+                if (darkLogoOnLight(full, m, bg)) return if (accentShare(full, m) > 0.03f) finish(m, full, bg, size, bgLayer)
+                    else GlassIcon(normalize(m, size).asImageBitmap(), GRAPHITE, glyphColor = 0xFFFFFFFF.toInt())
+                return if (busy(full, m, colours = false)) picture(full) else finish(m, full, bg, size, bgLayer)
+            }
         }
 
         // 2. Everything that differs from the background is the drawing.
@@ -327,6 +335,28 @@ object IconProcessor {
             if (kotlin.math.abs(lum(f[i]) - lum(f[i + 1])) > 64 || kotlin.math.abs(lum(f[i]) - lum(f[i + w])) > 64) inner++
         }
         return inner / (outline + 20f)
+    }
+
+    /** Most of the drawing is dark grey or black (no colour of its own) and the tile behind it is light. */
+    private fun darkLogoOnLight(full: Bitmap, mask: Bitmap, bg: Int): Boolean {
+        if (lightness(bg) < 0.78f) return false
+        val px = inMask(full, mask)
+        if (px.size < 50) return false
+        return px.count { chroma(it) < 0.12f && lightness(it) < 0.4f } > px.size * 0.55f
+    }
+
+    /** The share of the drawing in a clear colour (the Camera's blue lens). */
+    private fun accentShare(full: Bitmap, mask: Bitmap): Float {
+        val px = inMask(full, mask)
+        return if (px.isEmpty()) 0f else px.count { saturation(it) > 0.35f && lightness(it) > 0.15f } / px.size.toFloat()
+    }
+
+    /** The full icon's opaque pixels where the mask is solid. */
+    private fun inMask(full: Bitmap, mask: Bitmap): List<Int> {
+        val w = mask.width; val h = mask.height
+        val m = IntArray(w * h); mask.getPixels(m, 0, w, 0, 0, w, h)
+        val f = IntArray(w * h); Bitmap.createScaledBitmap(full, w, h, true).getPixels(f, 0, w, 0, 0, w, h)
+        return m.indices.filter { (m[it] ushr 24) > 200 && (f[it] ushr 24) > 200 }.map { f[it] }
     }
 
     /** Pieces plus holes at which a glyph counts as lettering or a detailed logo. */
