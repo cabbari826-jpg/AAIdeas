@@ -87,6 +87,18 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
     private var iconJob: Job? = null
     var iconSizePx = 168
 
+    /** The chosen third-party icon pack (package), or null for Şüşə's own glass icons. */
+    var iconPack: String? = null
+        set(v) {
+            if (v == field) return
+            field = v
+            pack = null
+            icons.clear()
+            synchronized(stamps) { stamps.clear() }
+            if (apps.isNotEmpty()) reload(null)
+        }
+    private var pack: IconPacks.Pack? = null
+
     private val callback = object : LauncherApps.Callback() {
         override fun onPackageRemoved(packageName: String, user: UserHandle) = reload(packageName)
         override fun onPackageAdded(packageName: String, user: UserHandle) = reload(packageName)
@@ -163,7 +175,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         stamps.getOrPut(a.key) {
             val t = runCatching { pm.getPackageInfo(a.packageName, 0).lastUpdateTime }.getOrNull()
                 ?: synchronized(infos) { infos[a.key]?.firstInstallTime } ?: 0L
-            "${IconProcessor.VERSION}-$iconSizePx-$t"
+            "${IconProcessor.VERSION}-$iconSizePx-$t" + (iconPack?.let { "-" + it.replace('.', '_') } ?: "")
         }
     }
 
@@ -180,7 +192,16 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         val size = iconSizePx
         iconJob = scope.launch(Dispatchers.Default) {
             val todo = synchronized(infos) { infos.toMap() }.filterKeys { it !in icons }
+            val chosen = iconPack
+            val p = chosen?.let { name -> pack?.takeIf { it.pkg == name } ?: IconPacks.load(context, name).also { pack = it } }
             for ((key, info) in todo) {
+                // The pack's own picture when it has one for this app; otherwise our glass icon.
+                val packIcon = p?.let { runCatching { it.icon(info.componentName, size) }.getOrNull() }
+                if (packIcon != null) {
+                    apps.firstOrNull { it.key == key }?.let { cache.save(key, stampFor(it), packIcon) }
+                    withContext(Dispatchers.Main) { icons[key] = packIcon }
+                    continue
+                }
                 val drawable = runCatching { info.getIcon(context.resources.displayMetrics.densityDpi) }.getOrNull() ?: continue
                 val icon = runCatching { IconProcessor.process(drawable, size) }.getOrNull() ?: continue
                 apps.firstOrNull { it.key == key }?.let { cache.save(key, stampFor(it), icon) }

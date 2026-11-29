@@ -67,6 +67,22 @@ class Prefs(context: Context) {
     fun changeClockFont(v: com.aaideas.launcher.ui.ClockFont) { clockFont = v; sp.edit().putString("clockFont", v.name).apply() }
     fun changeClockWeight(v: Int) { clockWeight = v; sp.edit().putInt("clockWeight", v).apply() }
     fun changeClockGlass(v: Boolean) { clockGlass = v; sp.edit().putBoolean("clockGlass", v).apply() }
+    var clockSize by mutableStateOf(sp.getInt("clockSize", 84)); private set
+    var clockOverlap by mutableStateOf(sp.getInt("clockOverlap", 0)); private set
+    var clockColor by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockColor.valueOf(sp.getString("clockColor", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockColor.AUTO)); private set
+    var clockHue by mutableStateOf(sp.getInt("clockHue", 210)); private set
+    var clockIntensity by mutableStateOf(sp.getInt("clockIntensity", 70)); private set
+    fun changeClockSize(v: Int) { clockSize = v; sp.edit().putInt("clockSize", v).apply() }
+    fun changeClockOverlap(v: Int) { clockOverlap = v; sp.edit().putInt("clockOverlap", v).apply() }
+    fun changeClockColor(v: com.aaideas.launcher.ui.ClockColor) { clockColor = v; sp.edit().putString("clockColor", v.name).apply() }
+    fun changeClockHue(v: Int) { clockHue = v; sp.edit().putInt("clockHue", v).apply() }
+    fun changeClockIntensity(v: Int) { clockIntensity = v; sp.edit().putInt("clockIntensity", v).apply() }
+    /** Menus and windows open with a short fade and zoom; off = instant, as before. */
+    var animations by mutableStateOf(sp.getBoolean("animations", true)); private set
+    fun changeAnimations(v: Boolean) { animations = v; sp.edit().putBoolean("animations", v).apply() }
+    /** Package of the chosen third-party icon pack; null = Şüşə's own glass icons. */
+    var iconPack by mutableStateOf(sp.getString("iconPack", null)); private set
+    fun changeIconPack(v: String?) { iconPack = v; sp.edit().putString("iconPack", v).apply() }
     fun changeHighHz(v: Boolean) { highHz = v; sp.edit().putBoolean("highHz", v).apply() }
     fun changeInkMode(v: InkMode) { inkMode = v; sp.edit().putString("inkMode", v.name).apply() }
     fun changeStatusIcons(v: StatusIcons) { statusIcons = v; sp.edit().putString("statusIcons", v.name).apply() }

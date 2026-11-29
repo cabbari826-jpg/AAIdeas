@@ -134,7 +134,7 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
         val gap = 14.dp
         val cellW = maxWidth / HomeGrid.COLS
         val widgetRow = (WIDGET_H + gap) / 2
-        val clockRow = CLOCK_H / HomeGrid.CLOCK_ROWS
+        val clockRow = CLOCK_H / 2
         val kind = IntArray(HomeGrid.ROWS) // 0 icons, 1 widget, 2 clock
         for (it in items) for (r in it.row until it.row + it.h) {
             if (it is HomeGrid.Clock) kind[r] = 2 else if (it is HomeGrid.Widget) kind[r] = maxOf(kind[r], 1)
@@ -249,7 +249,7 @@ private fun Clock(ui: HomeUi) {
         Modifier.pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        DepthClock { ClockText(SimpleDateFormat("H:mm", ru).format(date), 84.sp) }
+        DepthClock { ClockText(SimpleDateFormat("H:mm", ru).format(date)) }
         Text(capital(SimpleDateFormat("EEEE, d MMMM", ru).format(date)), style = TextStyle(color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 4f)))
     }
 }

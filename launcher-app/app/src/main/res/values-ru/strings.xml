@@ -161,4 +161,19 @@
     <string name="sec_test">ТЕСТОВАЯ СБОРКА</string>
     <string name="premium_test">Премиум (тест)</string>
     <string name="premium_test_note">Открывает платные функции, пока нет покупок</string>
+    <string name="clock_size">Размер</string>
+    <string name="clock_overlap">Наложение цифр</string>
+    <string name="clock_color">Цвет</string>
+    <string name="clock_own">Свой</string>
+    <string name="clock_hue">Оттенок</string>
+    <string name="clock_intensity">Интенсивность</string>
+    <string name="style">Оформление</string>
+    <string name="style_row">Оформление: обои, часы, иконки</string>
+    <string name="sec_icons">ИКОНКИ</string>
+    <string name="animations">Анимации</string>
+    <string name="animations_note">Меню и окна открываются плавно</string>
+    <string name="icon_pack">Набор иконок</string>
+    <string name="icon_pack_own">Стекло Şüşə</string>
+    <string name="icon_pack_none">Наборов иконок не установлено. Подойдёт любой набор для Nova или ADW из Play Маркета.</string>
+    <string name="sec_preview">ПРЕДПРОСМОТР</string>
 </resources>

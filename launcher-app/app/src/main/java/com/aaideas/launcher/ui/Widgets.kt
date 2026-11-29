@@ -189,14 +189,16 @@ fun WidgetMenuOverlay(
 
 /** Long press on an empty spot of a home page. */
 @Composable
-fun HomeMenuOverlay(onAddWidget: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit) {
+fun HomeMenuOverlay(onAddWidget: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit, onStyle: () -> Unit = {}) {
     val ink = LocalInk.current
     Veil(onDismiss)
     Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
             MenuRow(Glyphs.Widgets, stringResource(R.string.widget_add), ink.text, onAddWidget)
             Sep()
-            MenuRow(Glyphs.Palette, stringResource(R.string.settings), ink.text, onSettings)
+            MenuRow(Glyphs.Palette, stringResource(R.string.style), ink.text, onStyle)
+            Sep()
+            MenuRow(Glyphs.Settings, stringResource(R.string.settings), ink.text, onSettings)
         }
     }
 }

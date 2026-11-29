@@ -162,4 +162,19 @@
     <string name="sec_test">TEST BUILD</string>
     <string name="premium_test">Premium (test)</string>
     <string name="premium_test_note">Unlocks the paid features until purchases work</string>
+    <string name="clock_size">Size</string>
+    <string name="clock_overlap">Digits overlap</string>
+    <string name="clock_color">Colour</string>
+    <string name="clock_own">Own</string>
+    <string name="clock_hue">Colour</string>
+    <string name="clock_intensity">Intensity</string>
+    <string name="style">Style</string>
+    <string name="style_row">Style: wallpaper, clock, icons</string>
+    <string name="sec_icons">ICONS</string>
+    <string name="animations">Animations</string>
+    <string name="animations_note">Menus and windows open smoothly</string>
+    <string name="icon_pack">Icon pack</string>
+    <string name="icon_pack_own">Şüşə glass</string>
+    <string name="icon_pack_none">No icon packs installed. Any pack for Nova or ADW from Play works.</string>
+    <string name="sec_preview">PREVIEW</string>
 </resources>

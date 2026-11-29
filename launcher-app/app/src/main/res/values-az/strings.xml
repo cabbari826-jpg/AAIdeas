@@ -161,4 +161,19 @@
     <string name="sec_test">TEST YIĞIMI</string>
     <string name="premium_test">Premium (test)</string>
     <string name="premium_test_note">Alışlar işləyənə qədər ödənişli funksiyaları açır</string>
+    <string name="clock_size">Ölçü</string>
+    <string name="clock_overlap">Rəqəmlərin üst-üstə düşməsi</string>
+    <string name="clock_color">Rəng</string>
+    <string name="clock_own">Öz</string>
+    <string name="clock_hue">Çalar</string>
+    <string name="clock_intensity">İntensivlik</string>
+    <string name="style">Mövzu</string>
+    <string name="style_row">Mövzu: divar kağızı, saat, ikonlar</string>
+    <string name="sec_icons">İKONLAR</string>
+    <string name="animations">Animasiyalar</string>
+    <string name="animations_note">Menyular və pəncərələr rəvan açılır</string>
+    <string name="icon_pack">İkon dəsti</string>
+    <string name="icon_pack_own">Şüşə</string>
+    <string name="icon_pack_none">İkon dəsti quraşdırılmayıb. Play Marketdən Nova və ya ADW üçün istənilən dəst uyğundur.</string>
+    <string name="sec_preview">ÖNİZLƏMƏ</string>
 </resources>

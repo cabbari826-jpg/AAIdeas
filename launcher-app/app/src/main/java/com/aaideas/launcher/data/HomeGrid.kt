@@ -16,7 +16,8 @@ object HomeGrid {
     data class App(val app: AppEntry, override val col: Int, override val row: Int) : Item { override val w = 1; override val h = 1 }
     data class Widget(val widget: PlacedWidget, override val col: Int, override val row: Int, override val w: Int, override val h: Int) : Item
 
-    fun pack(apps: List<AppEntry>, widgets: List<PlacedWidget>): List<List<Item>> {
+    /** [clockRows]: rows the clock takes on page 0 (2 normally, up to 4 for a huge clock). */
+    fun pack(apps: List<AppEntry>, widgets: List<PlacedWidget>, clockRows: Int = CLOCK_ROWS): List<List<Item>> {
         val pages = ArrayList<List<Item>>()
         val byPage = widgets.groupBy { it.page.coerceAtLeast(0) }
         val lastWidgetPage = byPage.keys.maxOrNull() ?: 0
@@ -27,8 +28,8 @@ object HomeGrid {
             val used = Array(ROWS) { BooleanArray(COLS) }
             val items = ArrayList<Item>()
             if (p == 0) {
-                items += Clock(0, 0, COLS, CLOCK_ROWS)
-                for (r in 0 until CLOCK_ROWS) used[r].fill(true)
+                items += Clock(0, 0, COLS, clockRows)
+                for (r in 0 until clockRows) used[r].fill(true)
             }
             val left = ArrayList<PlacedWidget>()
             for (w in carry + byPage[p].orEmpty()) {

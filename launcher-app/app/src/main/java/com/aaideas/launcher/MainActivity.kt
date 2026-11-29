@@ -1,5 +1,6 @@
 package com.aaideas.launcher
 
+import androidx.compose.animation.togetherWith
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Intent
@@ -60,6 +61,7 @@ import com.aaideas.launcher.data.Wallpaper
 import com.aaideas.launcher.data.WallpaperKind
 import com.aaideas.launcher.data.Weather
 import com.aaideas.launcher.data.WeatherNow
+import com.aaideas.launcher.ui.clockStyle
 import com.aaideas.launcher.ui.AppMenuOverlay
 import com.aaideas.launcher.ui.Backdrop
 import com.aaideas.launcher.ui.HomeMenuOverlay
@@ -174,6 +176,7 @@ class MainActivity : ComponentActivity() {
         prefs = Prefs(this)
         repo = AppRepository(applicationContext, lifecycleScope)
         repo.iconSizePx = (60 * 1.2f * resources.displayMetrics.density).toInt()
+        repo.iconPack = prefs.iconPack
         repo.start()
         widgets = WidgetRepository(this)
         setContent { LauncherRoot() }
@@ -379,7 +382,7 @@ class MainActivity : ComponentActivity() {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
         val placedNow = widgets.placed.toList()
-        val homePages = remember(layoutForPages, placedNow) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow) }
+        val homePages = remember(layoutForPages, placedNow, prefs.clockSize) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, com.aaideas.launcher.ui.clockRows(prefs.clockSize)) }
         SideEffect { WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) } }
         val pager = rememberPagerState(initialPage = HOME_PAGE) { homePages.size }
         LaunchedEffect(Unit) {
@@ -530,8 +533,9 @@ class MainActivity : ComponentActivity() {
                 com.aaideas.launcher.ui.LocalAppPalette provides { pkg: String ->
                     repo.apps.firstOrNull { it.packageName == pkg }?.let { a -> com.aaideas.launcher.ui.Palette.of(repo.icons[a.key], prefs.colors[a.key]) }
                 },
-                com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass),
+                com.aaideas.launcher.ui.LocalClockStyle provides prefs.clockStyle(),
             ) {
+                LaunchedEffect(prefs.iconPack) { repo.iconPack = prefs.iconPack }
                 LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }
                 val blurHome = overlay != Overlay.None && overlay != Overlay.Clock && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 HomeScreen(
@@ -592,7 +596,21 @@ class MainActivity : ComponentActivity() {
                     onOpen = { pi -> runCatching { pi?.send() } },
                     onOpenApp = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
                 )
-                when (val o = overlay) {
+                // Menus and windows open with a soft fade and a slight grow, and close the same way
+                // (owner, 29.11); Settings → Плавность can turn it off.
+                androidx.compose.animation.AnimatedContent(
+                    targetState = overlay,
+                    transitionSpec = {
+                        if (!prefs.animations) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                        else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+                            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
+                            (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f))
+                    },
+                    contentKey = { it::class },
+                    label = "overlay",
+                ) { o ->
+                    when (o) {
                     Overlay.None -> Unit
                     Overlay.Search -> SearchOverlay(
                         apps = layout.dock + layout.favourites + layout.rest,
@@ -666,10 +684,20 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { overlay = Overlay.None },
                         )
                     }
-                    Overlay.Clock -> com.aaideas.launcher.ui.ClockOverlay(prefs) { overlay = Overlay.None }
+                    Overlay.Clock -> com.aaideas.launcher.ui.StyleOverlay(
+                        com.aaideas.launcher.ui.StyleUi(
+                            prefs = prefs,
+                            previews = previews,
+                            premium = (prefs.premiumTest.let { com.aaideas.launcher.data.Premium.unlocked(context) }),
+                            onPickPhoto = { photoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onBack = { overlay = Overlay.None },
+                            iconPacks = remember { com.aaideas.launcher.data.IconPacks.installed(context) },
+                        ),
+                    )
                     is Overlay.HomeMenu -> HomeMenuOverlay(
                         onAddWidget = { widgets.targetPage = o.page; overlay = Overlay.WidgetPicker },
                         onSettings = { overlay = Overlay.Settings },
+                        onStyle = { overlay = Overlay.Clock },
                         onDismiss = { overlay = Overlay.None },
                     )
                     is Overlay.Menu -> AppMenuOverlay(
@@ -682,6 +710,7 @@ class MainActivity : ComponentActivity() {
                         onUninstall = { overlay = Overlay.None; repo.uninstall(o.app) },
                         onDismiss = { overlay = Overlay.None },
                     )
+                }
                 }
                 bench?.let { (step, total, phase) ->
                     Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { })

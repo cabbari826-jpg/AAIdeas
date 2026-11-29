@@ -80,60 +80,8 @@ fun SettingsOverlay(ui: SettingsUi) {
             Text(stringResource(R.string.settings), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        Card(stringResource(R.string.sec_glass)) {
-            LabeledSlider(stringResource(R.string.blur), p.blur, 0..24, "${p.blur}", p::changeBlur)
-            LabeledSlider(stringResource(R.string.whiteness), p.whiteness, 0..45, "${p.whiteness}%", p::changeWhiteness)
-            LabeledSlider(stringResource(R.string.tint), p.tintStrength, 0..90, "${p.tintStrength}%", p::changeTintStrength)
-            LabeledSlider(stringResource(R.string.icon_size), p.iconScale, 80..120, "${p.iconScale}%", p::changeIconScale)
-            SwitchRow(
-                stringResource(R.string.liquid),
-                p.liquid && LiquidLens.supported,
-                p::changeLiquid,
-                note = if (LiquidLens.supported) stringResource(R.string.liquid_note) else stringResource(R.string.liquid_needs),
-                enabled = LiquidLens.supported,
-            )
-        }
-
-        Card(stringResource(R.string.sec_wallpaper)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                for ((kind, name) in listOf(WallpaperKind.SEA to stringResource(R.string.wp_sea), WallpaperKind.SAND to stringResource(R.string.wp_sand), WallpaperKind.NIGHT to stringResource(R.string.wp_night), WallpaperKind.PHOTO to stringResource(R.string.wp_photo))) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val selected = p.wallpaper == kind
-                        val shape = RoundedCornerShape(14.dp)
-                        Box(
-                            Modifier.size(width = 62.dp, height = 110.dp).clip(shape)
-                                .border(if (selected) 3.dp else 1.dp, if (selected) ink.text else Color.White.copy(alpha = 0.6f), shape)
-                                .clickable { if (kind == WallpaperKind.PHOTO) ui.onPickPhoto() else p.changeWallpaper(kind) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val prev = ui.previews[kind]
-                            if (prev != null) Image(prev, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            else GlyphIcon(Glyphs.Image, ink.text, 26.dp)
-                        }
-                        Text(name, color = ink.text, fontSize = 13.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                }
-            }
-        }
-
-        Card(stringResource(R.string.sec_depth)) {
-            val st = com.aaideas.launcher.data.DepthWall.status
-            val note = when {
-                !ui.premium -> stringResource(R.string.premium_only)
-                !p.depthWall -> stringResource(R.string.depth_note)
-                st == com.aaideas.launcher.data.DepthWall.Status.DOWNLOADING -> stringResource(R.string.depth_downloading)
-                st == com.aaideas.launcher.data.DepthWall.Status.WORKING -> stringResource(R.string.depth_working)
-                st == com.aaideas.launcher.data.DepthWall.Status.NO_SUBJECT -> stringResource(R.string.depth_none)
-                st == com.aaideas.launcher.data.DepthWall.Status.FAILED -> stringResource(R.string.depth_failed)
-                else -> stringResource(R.string.depth_note)
-            }
-            SwitchRow(stringResource(R.string.depth_on), p.depthWall && ui.premium, p::changeDepthWall, note = note, enabled = ui.premium)
-        }
-
-        Card(stringResource(R.string.sec_look)) {
-            SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
-            Sep()
-            ChoiceRow(stringResource(R.string.text_color), listOf(InkMode.AUTO to stringResource(R.string.auto), InkMode.DARK to stringResource(R.string.dark), InkMode.LIGHT to stringResource(R.string.white)), p.inkMode, p::changeInkMode)
+        Card(stringResource(R.string.style)) {
+            MenuRow(Glyphs.Palette, stringResource(R.string.style_row), ink.text, ui.onClock)
         }
 
         Card(stringResource(R.string.sec_status)) {
@@ -156,10 +104,6 @@ fun SettingsOverlay(ui: SettingsUi) {
             }
         }
 
-        Card(stringResource(R.string.sec_clock)) {
-            MenuRow(Glyphs.Timer, stringResource(R.string.clock_edit), ink.text, ui.onClock)
-        }
-
         Card(stringResource(R.string.sec_island)) {
             SwitchRow(stringResource(R.string.island_on), p.island, p::changeIsland, note = stringResource(R.string.island_note))
             Sep()
@@ -177,6 +121,8 @@ fun SettingsOverlay(ui: SettingsUi) {
                 stringResource(R.string.high_hz, ui.maxHz), p.highHz && ui.maxHz > 60, p::changeHighHz,
                 note = stringResource(R.string.high_hz_note), enabled = ui.maxHz > 60,
             )
+            Sep()
+            SwitchRow(stringResource(R.string.animations), p.animations, p::changeAnimations, note = stringResource(R.string.animations_note))
             Sep()
             MenuRow(Glyphs.Gauge, stringResource(R.string.bench_run), ink.text, ui.onBench)
         }
@@ -200,7 +146,7 @@ fun SettingsOverlay(ui: SettingsUi) {
 }
 
 @Composable
-private fun Card(title: String, content: @Composable () -> Unit) {
+internal fun Card(title: String, content: @Composable () -> Unit) {
     val ink = LocalInk.current
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.23f).padding(vertical = 8.dp)) {
         Text(title, color = ink.text.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 4.dp))
@@ -239,7 +185,7 @@ internal fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value:
 }
 
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, note: String? = null, enabled: Boolean = true) {
+internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, note: String? = null, enabled: Boolean = true) {
     val ink = LocalInk.current
     val a = if (enabled) 1f else 0.45f
     Row(

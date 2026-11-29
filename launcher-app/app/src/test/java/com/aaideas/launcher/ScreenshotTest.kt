@@ -1,5 +1,7 @@
 package com.aaideas.launcher
 
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTouchInput
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -163,8 +165,8 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults) {
-        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets) }
+    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockSize: Int = 84) {
+        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, com.aaideas.launcher.ui.clockRows(clockSize)) }
         val pager = rememberPagerState(initialPage = page) { pages.size }
         HomeScreen(
             HomeUi(
@@ -259,14 +261,31 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}-$tag.png")
     }
 
-    /** Long press on the clock: the editor at the bottom, the clock above as the live preview. */
-    @Test fun clockEditor() {
+    /** «Оформление»: the clock preview and editor on top, then wallpaper, icons, glass. */
+    @Test fun styleTop() = style(false)
+    @Test fun styleScrolled() = style(true)
+
+    private fun style(scrolled: Boolean) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.BRICOLAGE); changeClockWeight(500); changeClockGlass(true) }
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass)) {
-            HomeContent(); com.aaideas.launcher.ui.ClockOverlay(prefs) {}
+        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.BRICOLAGE); changeClockWeight(500); changeClockSize(120); changeClockOverlap(18) }
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides with(com.aaideas.launcher.ui.LocalClockStyle) { prefs.let { p -> com.aaideas.launcher.ui.ClockStyle(p.clockFont, p.clockWeight, p.clockGlass, p.clockSize, p.clockOverlap, p.clockColor, p.clockHue, p.clockIntensity) } }) {
+            com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, listOf("pack.a" to "Delta Icons", "pack.b" to "Lines Free")))
         } } }
-        rule.onRoot().captureRoboImage("screenshots/clock-editor.png")
+        if (scrolled) rule.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput { swipeUp(durationMillis = 400) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/style-${if (scrolled) "scrolled" else "top"}.png")
+    }
+
+    /** Big clocks on the home screen: size, digits laid over each other like cards, colours. */
+    @Test fun clockHugeWhite() = bigClock("huge-white", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 700, false, size = 190, overlap = 26, color = com.aaideas.launcher.ui.ClockColor.WHITE))
+    @Test fun clockBigOwn() = bigClock("big-own", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.BRICOLAGE, 800, false, size = 140, overlap = 18, color = com.aaideas.launcher.ui.ClockColor.COLOR, hue = 20, intensity = 75))
+    @Test fun clockBigBlack() = bigClock("big-black", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.ONEST, 600, false, size = 140, overlap = 10, color = com.aaideas.launcher.ui.ClockColor.BLACK))
+    @Test fun clockBigGlass() = bigClock("big-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SYNE, 800, true, size = 170, overlap = 22))
+
+    private fun bigClock(tag: String, st: com.aaideas.launcher.ui.ClockStyle) {
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides st) { HomeContent(clockSize = st.size) } } }
+        rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
     }
 
     @Test fun clockPlain() = clockGallery(false, 300)

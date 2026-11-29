@@ -47,7 +47,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 5
+    const val VERSION = 6
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -561,8 +561,53 @@ object IconProcessor {
         val dw = bw * scale; val dh = bh * scale
         val dst = RectF((size - dw) / 2f, (size - dh) / 2f, (size + dw) / 2f, (size + dh) / 2f)
         Canvas(out).drawBitmap(mask, Rect(l, t, r + 1, b + 1), dst, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-        return out
+        return smoothEdges(out, (size / 108).coerceAtLeast(1), scale)
     }
+
+    /**
+     * Clean edges for every glyph: low-resolution icons, and glyphs cut from a picture pixel by
+     * pixel, come out with stair-steps once enlarged. The edge is softened a little and then made
+     * crisp again (blur, then an S-curve on the opacity): the steps melt into one smooth outline,
+     * like a vector shape, while thin lines keep their weight. Stronger the more the glyph was enlarged.
+     */
+    private fun smoothEdges(bmp: Bitmap, base: Int, enlarged: Float): Bitmap {
+        val w = bmp.width; val h = bmp.height
+        val px = IntArray(w * h); bmp.getPixels(px, 0, w, 0, 0, w, h)
+        val a = FloatArray(w * h) { (px[it] ushr 24) / 255f }
+        val radius = if (enlarged > 1.6f) base * 2 else base
+        val tmp = FloatArray(w * h)
+        repeat(2) {
+            for (y in 0 until h) {
+                var acc = 0f
+                for (x in -radius..radius) acc += a[y * w + x.coerceIn(0, w - 1)]
+                for (x in 0 until w) {
+                    tmp[y * w + x] = acc / (2 * radius + 1)
+                    acc += a[y * w + (x + radius + 1).coerceAtMost(w - 1)] - a[y * w + (x - radius).coerceAtLeast(0)]
+                }
+            }
+            for (x in 0 until w) {
+                var acc = 0f
+                for (y in -radius..radius) acc += tmp[y.coerceIn(0, h - 1) * w + x]
+                for (y in 0 until h) {
+                    a[y * w + x] = acc / (2 * radius + 1)
+                    acc += tmp[(y + radius + 1).coerceAtMost(h - 1) * w + x] - tmp[(y - radius).coerceAtLeast(0) * w + x]
+                }
+            }
+        }
+        for (i in px.indices) {
+            // S-curve: 0.32 → 0, 0.68 → 1, smooth in between (a crisp but antialiased edge).
+            val t = ((a[i] - 0.32f) / 0.36f).coerceIn(0f, 1f)
+            val v = t * t * (3f - 2f * t)
+            val al = (v * 255f).toInt()
+            val rgb = if ((px[i] ushr 24) > 0) px[i] and 0xFFFFFF else 0xFFFFFF
+            px[i] = (al shl 24) or rgb
+        }
+        bmp.setPixels(px, 0, w, 0, 0, w, h)
+        return bmp
+    }
+
+    /** The average colour of a picture's opaque pixels (an icon pack's picture: its glass tint and palette). */
+    fun averageColor(bmp: Bitmap): Int = average(bmp, null) ?: 0xFF64748B.toInt()
 
     private fun average(bmp: Bitmap, skip: ((Int) -> Boolean)?): Int? {
         val px = IntArray(bmp.width * bmp.height)
