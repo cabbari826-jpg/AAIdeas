@@ -116,6 +116,20 @@ fun SettingsOverlay(ui: SettingsUi) {
             }
         }
 
+        Card(stringResource(R.string.sec_depth)) {
+            val st = com.aaideas.launcher.data.DepthWall.status
+            val note = when {
+                !ui.premium -> stringResource(R.string.premium_only)
+                !p.depthWall -> stringResource(R.string.depth_note)
+                st == com.aaideas.launcher.data.DepthWall.Status.DOWNLOADING -> stringResource(R.string.depth_downloading)
+                st == com.aaideas.launcher.data.DepthWall.Status.WORKING -> stringResource(R.string.depth_working)
+                st == com.aaideas.launcher.data.DepthWall.Status.NO_SUBJECT -> stringResource(R.string.depth_none)
+                st == com.aaideas.launcher.data.DepthWall.Status.FAILED -> stringResource(R.string.depth_failed)
+                else -> stringResource(R.string.depth_note)
+            }
+            SwitchRow(stringResource(R.string.depth_on), p.depthWall && ui.premium, p::changeDepthWall, note = note, enabled = ui.premium)
+        }
+
         Card(stringResource(R.string.sec_look)) {
             SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
             Sep()

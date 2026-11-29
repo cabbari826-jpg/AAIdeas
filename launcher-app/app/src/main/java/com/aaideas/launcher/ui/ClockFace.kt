@@ -43,6 +43,9 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.offset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
@@ -129,6 +132,31 @@ fun ClockText(text: String, size: TextUnit, style: ClockStyle = LocalClockStyle.
         Text(text, style = base.copy(brush = lens))
         // Frost and light: whiter at the top, as light falls on glass.
         Text(text, style = base.copy(brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.26f)))))
+    }
+}
+
+/** The cut-out subject of the wallpaper (window-sized), for the volumetric wallpaper; null when off. */
+val LocalDepth = staticCompositionLocalOf<android.graphics.Bitmap?> { null }
+
+/**
+ * The time with the wallpaper's subject drawn again in front of it (volumetric wallpaper).
+ * When the subject would hide more than about half of the time, the clock stays in front.
+ */
+@Composable
+fun DepthClock(content: @Composable () -> Unit) {
+    val fg = LocalDepth.current
+    val window = LocalBackdrop.current.window
+    if (fg == null || window.width == 0) { content(); return }
+    val img = remember(fg) { fg.asImageBitmap() }
+    var pos by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val cover = remember(fg, pos, size) { com.aaideas.launcher.data.DepthWall.cover(fg, window.width, pos.x, pos.y, size.width.toFloat(), size.height.toFloat()) }
+    Box(Modifier.onGloballyPositioned { pos = it.positionInWindow(); size = it.size }) {
+        content()
+        if (cover < 0.55f) androidx.compose.foundation.Canvas(Modifier.matchParentSize().clipToBounds()) {
+            drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height),
+                dstOffset = IntOffset(-pos.x.roundToInt(), -pos.y.roundToInt()), dstSize = window)
+        }
     }
 }
 

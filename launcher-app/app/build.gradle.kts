@@ -70,6 +70,10 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    // Volumetric wallpaper (premium): finds the subject of the photo on the phone. The model itself is
+    // not in the APK: Google Play services downloads it once, when the owner switches the feature on.
+    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    implementation("com.google.android.gms:play-services-base:18.7.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.15.1")

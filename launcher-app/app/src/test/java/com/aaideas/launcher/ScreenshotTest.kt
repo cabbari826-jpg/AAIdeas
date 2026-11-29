@@ -259,6 +259,42 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/clock-${if (glass) "glass" else "plain"}-$weight.png")
     }
 
+    /**
+     * Volumetric wallpaper on the owner's own photo: DEPTH_WALL is the photo and DEPTH_FG its
+     * cut-out (made off the phone for the test; on the phone ML Kit makes it). Neither is in the repo.
+     */
+    @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.UNBOUNDED, 700, false), true)
+    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.SHOULDERS, 600, true), true)
+    @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockStyle(com.aaideas.launcher.ui.ClockFont.UNBOUNDED, 700, false), false)
+
+    private fun depth(name: String, style: com.aaideas.launcher.ui.ClockStyle, on: Boolean) {
+        val wallPath = System.getenv("DEPTH_WALL") ?: return
+        val fgPath = System.getenv("DEPTH_FG") ?: return
+        val w = 1236; val h = 2676
+        fun crop(b: android.graphics.Bitmap): android.graphics.Bitmap {
+            val s = maxOf(w / b.width.toFloat(), h / b.height.toFloat())
+            val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(out).drawBitmap(b, android.graphics.Matrix().apply { setScale(s, s); postTranslate((w - b.width * s) / 2, (h - b.height * s) / 2) }, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+            return out
+        }
+        val wall = crop(android.graphics.BitmapFactory.decodeFile(wallPath))
+        val fg = crop(android.graphics.BitmapFactory.decodeFile(fgPath))
+        val blurred = Wallpaper.blurred(wall, 11, 3f)
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                CompositionLocalProvider(
+                    LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap()),
+                    LocalGlass provides GlassStyle(0.11f, 0.9f),
+                    LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
+                    com.aaideas.launcher.ui.LocalClockStyle provides style,
+                    com.aaideas.launcher.ui.LocalDepth provides if (on) fg else null,
+                ) { HomeContent() }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/$name.png")
+    }
+
     @Test fun widgets3() {
         val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(

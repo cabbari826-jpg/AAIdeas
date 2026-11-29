@@ -297,6 +297,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         // A half-size, lightly softened copy for the liquid lens edge (any photo stays smooth there).
+        // Volumetric wallpaper (premium): the subject cut out of the wallpaper, drawn over the clock.
+        var depth by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+        val depthOn = prefs.depthWall && com.aaideas.launcher.data.Premium.unlocked(context)
+        LaunchedEffect(wallpaper, depthOn) {
+            depth = null
+            val w = wallpaper ?: return@LaunchedEffect
+            if (depthOn) depth = com.aaideas.launcher.data.DepthWall.foreground(context, w.asAndroidBitmap())
+        }
         var midWall by remember { mutableStateOf<ImageBitmap?>(null) }
         LaunchedEffect(wallpaper) {
             val w = wallpaper ?: return@LaunchedEffect
@@ -509,6 +517,7 @@ class MainActivity : ComponentActivity() {
                     liquid = LiquidLens.supported && (if (benchMode != null) benchMode == Bench.Mode.LIQUID else prefs.liquid),
                 ),
                 LocalInk provides ink,
+                com.aaideas.launcher.ui.LocalDepth provides depth,
                 com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass),
             ) {
                 LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }

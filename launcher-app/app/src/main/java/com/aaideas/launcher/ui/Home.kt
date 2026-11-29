@@ -249,7 +249,7 @@ private fun Clock(ui: HomeUi) {
         Modifier.pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ClockText(SimpleDateFormat("H:mm", ru).format(date), 84.sp)
+        DepthClock { ClockText(SimpleDateFormat("H:mm", ru).format(date), 84.sp) }
         Text(capital(SimpleDateFormat("EEEE, d MMMM", ru).format(date)), style = TextStyle(color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 4f)))
     }
 }

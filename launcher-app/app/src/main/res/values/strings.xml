@@ -152,4 +152,11 @@
     <string name="clock_font_serif">Serif</string>
     <string name="sec_about">ABOUT</string>
     <string name="about_fonts">Clock fonts: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). SIL Open Font License 1.1.</string>
+    <string name="sec_depth">VOLUMETRIC WALLPAPER</string>
+    <string name="depth_on">Subject in front of the clock</string>
+    <string name="depth_note">A mountain, a pet or people in the photo stand in front of the time. Done on the phone.</string>
+    <string name="depth_downloading">Downloading the model (once)…</string>
+    <string name="depth_working">Finding the subject…</string>
+    <string name="depth_none">No clear subject in this wallpaper</string>
+    <string name="depth_failed">Could not load the model. Check Google Play services and the internet.</string>
 </resources>

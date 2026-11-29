@@ -151,4 +151,11 @@
     <string name="clock_font_serif">Serifli</string>
     <string name="sec_about">TƏTBİQ HAQQINDA</string>
     <string name="about_fonts">Saat şriftləri: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
+    <string name="sec_depth">HƏCMLİ DİVAR KAĞIZI</string>
+    <string name="depth_on">Obyekt saatın önündə</string>
+    <string name="depth_note">Şəkildəki dağ, ev heyvanı və ya insanlar saatın önünə keçir. Hər şey telefonda edilir.</string>
+    <string name="depth_downloading">Model yüklənir (bir dəfə)…</string>
+    <string name="depth_working">Obyekt axtarılır…</string>
+    <string name="depth_none">Bu divar kağızında aydın obyekt yoxdur</string>
+    <string name="depth_failed">Model yüklənmədi. Google Play xidmətlərini və interneti yoxla.</string>
 </resources>

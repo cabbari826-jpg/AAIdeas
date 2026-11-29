@@ -151,4 +151,11 @@
     <string name="clock_font_serif">С засечками</string>
     <string name="sec_about">О ПРИЛОЖЕНИИ</string>
     <string name="about_fonts">Шрифты часов: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). Лицензия SIL Open Font License 1.1.</string>
+    <string name="sec_depth">ОБЪЁМНЫЕ ОБОИ</string>
+    <string name="depth_on">Объект перед часами</string>
+    <string name="depth_note">Гора, питомец или люди на фото встают перед временем. Всё делается на телефоне.</string>
+    <string name="depth_downloading">Загружаю модель (один раз)…</string>
+    <string name="depth_working">Ищу объект на обоях…</string>
+    <string name="depth_none">На этих обоях нет явного объекта</string>
+    <string name="depth_failed">Не удалось загрузить модель. Проверь сервисы Google Play и интернет.</string>
 </resources>
