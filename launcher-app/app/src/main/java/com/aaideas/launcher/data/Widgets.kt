@@ -203,6 +203,29 @@ class WidgetRepository(private val context: Context) {
         return when { h > 2 -> WidgetSize.LARGE; w > 2 -> WidgetSize.WIDE; else -> WidgetSize.SMALL }
     }
 
+    /**
+     * Sizes the widget may take, by its own rules (as Pixel Launcher reads them): not smaller than
+     * it can shrink to, not bigger than it allows, and only in the directions it resizes. Our own
+     * widgets take every size.
+     */
+    fun allowedSizes(id: Int, current: WidgetSize): List<WidgetSize> {
+        if (id < 0) return WidgetSize.entries
+        val info = info(id) ?: return WidgetSize.entries
+        fun cells(px: Int) = ((px / density + 30) / 70).toInt().coerceIn(1, 4)
+        val start = startSize(info)
+        val horiz = info.resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
+        val vert = info.resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+        val minW = cells(if (info.minResizeWidth > 0) info.minResizeWidth else info.minWidth)
+        val minH = cells(if (info.minResizeHeight > 0) info.minResizeHeight else info.minHeight)
+        val maxW = if (Build.VERSION.SDK_INT >= 31 && info.maxResizeWidth > 0) cells(info.maxResizeWidth) else 4
+        val maxH = if (Build.VERSION.SDK_INT >= 31 && info.maxResizeHeight > 0) cells(info.maxResizeHeight) else 4
+        val ok = WidgetSize.entries.filter { z ->
+            (z.w == start.w || horiz) && (z.h == start.h || vert) &&
+                z.w >= minOf(minW, start.w) && z.h >= minOf(minH, start.h) && z.w <= maxOf(maxW, start.w) && z.h <= maxOf(maxH, start.h)
+        }
+        return (ok + current).distinct().sortedBy { it.ordinal }
+    }
+
     /** Step 1: a new id. Returns the id and whether the system already allows binding it. */
     fun allocate(info: AppWidgetProviderInfo): Pair<Int, Boolean> {
         val id = host.allocateAppWidgetId()
@@ -336,6 +359,43 @@ class HostView(context: Context) : AppWidgetHostView(context) {
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         track(ev)
         return fired
+    }
+
+    /**
+     * Rounded like the launcher's own widgets (owner, 29.11: other apps' widgets looked square and
+     * foreign), the way Pixel Launcher does it: the whole widget is cut to the card shape, and the
+     * widget's own background (the view Android 12 widgets mark as their background, or the one
+     * view filling the widget) gets the same corners, so a card drawn inside is rounded too.
+     */
+    private val radius = 34f * context.resources.displayMetrics.density
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (outlineProvider !is RoundedMark) { outlineProvider = RoundedMark(radius); clipToOutline = true }
+        val bg = findViewById<android.view.View>(android.R.id.background) ?: singleFill(this)
+        if (bg != null && bg !== this && bg.outlineProvider !is RoundedMark) {
+            // A card smaller than the widget keeps the same look: corners in proportion to its inset.
+            val inset = minOf(bg.left, bg.top, width - bg.right, height - bg.bottom).coerceAtLeast(0)
+            bg.outlineProvider = RoundedMark((radius - inset).coerceAtLeast(radius * 0.5f))
+            bg.clipToOutline = true
+        }
+    }
+
+    /** The one view that fills (nearly) all of [g], looking through single-child wrappers. */
+    private fun singleFill(g: android.view.ViewGroup): android.view.View? {
+        var v: android.view.View = g
+        repeat(3) {
+            val vg = v as? android.view.ViewGroup ?: return null
+            if (vg.childCount != 1) return if (v === g) null else v
+            v = vg.getChildAt(0)
+        }
+        return v.takeIf { it.width >= width * 0.8f && it.height >= height * 0.8f }
+    }
+
+    private class RoundedMark(val r: Float) : android.view.ViewOutlineProvider() {
+        override fun getOutline(view: android.view.View, outline: android.graphics.Outline) {
+            outline.setRoundRect(0, 0, view.width, view.height, minOf(r, minOf(view.width, view.height) / 2f))
+        }
     }
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {

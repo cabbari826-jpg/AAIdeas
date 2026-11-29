@@ -760,6 +760,7 @@ class MainActivity : ComponentActivity() {
                             WidgetMenuOverlay(
                                 size = widgets.placed[i].size,
                                 onSize = { widgets.resize(o.id, it) },
+                                sizes = widgets.allowedSizes(o.id, widgets.placed[i].size),
                                 canEarlier = i > 0, canLater = i < widgets.placed.lastIndex, canPrevPage = shown > 0,
                                 onEarlier = { widgets.move(o.id, -1); overlay = Overlay.None },
                                 onLater = { widgets.move(o.id, 1); overlay = Overlay.None },

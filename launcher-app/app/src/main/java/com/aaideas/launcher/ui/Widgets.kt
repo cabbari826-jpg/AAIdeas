@@ -151,6 +151,8 @@ private fun ChoiceCard(c: WidgetChoice, onPick: (WidgetChoice) -> Unit) {
 fun WidgetMenuOverlay(
     size: WidgetSize,
     onSize: (WidgetSize) -> Unit,
+    /** The sizes this widget allows (other apps' widgets set their own limits). */
+    sizes: List<WidgetSize> = WidgetSize.entries,
     canEarlier: Boolean,
     canLater: Boolean,
     canPrevPage: Boolean,
@@ -171,7 +173,7 @@ fun WidgetMenuOverlay(
         Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
             // Size: three equal buttons.
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (z in WidgetSize.entries) {
+                for (z in sizes) {
                     val on = z == size
                     Box(
                         Modifier.weight(1f).height(44.dp)
