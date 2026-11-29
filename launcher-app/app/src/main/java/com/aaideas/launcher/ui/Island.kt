@@ -13,6 +13,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
@@ -83,6 +84,8 @@ sealed interface IslandContent {
     data class Music(val m: Live.Media) : IslandContent
     data class Notice(val n: Live.Note) : IslandContent
     data class Charging(val level: Int) : IslandContent
+    /** Two at once (owner, 29.11): a call or timer beside the music, in one pill. */
+    data class Duo(val r: Live.Running, val call: Boolean, val m: Live.Media) : IslandContent
 }
 
 /** For screenshot tests: what to show instead of the live state. */
@@ -110,6 +113,8 @@ fun DynamicIsland(
     onShown: (Boolean) -> Unit = {},
     /** Floating only: the window must be big (open, or closing) or may wrap the pill again. */
     onBigWindow: (Boolean) -> Unit = {},
+    /** Floating only: the camera cutout in screen pixels (the small window can't see it itself). */
+    screenCutout: android.graphics.Rect? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -117,7 +122,8 @@ fun DynamicIsland(
 
     // Where the camera hole is (centre and size); a centred spot near the top when there is none.
     val cut = remember(view) {
-        if (Build.VERSION.SDK_INT >= 28) view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull() else null
+        if (floating) screenCutout
+        else if (Build.VERSION.SDK_INT >= 28) view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull() else null
     }
     // Any cutout shape: a hole (centre or side), a waterdrop or a wide notch. The pill covers it
     // fully, centred on it, and opens downwards; with no cutout it sits at the top centre.
@@ -171,12 +177,22 @@ fun DynamicIsland(
         noticeKey = latest.key; delay(5000); noticeKey = null
     }
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis() } }
+    LaunchedEffect(Unit) {
+        var n = 0
+        while (true) {
+            delay(1000); tick = System.currentTimeMillis()
+            // Every few seconds, with music shown: is it still what plays? (A missed update left
+            // the island on a song that had stopped, owner 29.11.)
+            if (demo == null && Live.media != null && n++ % 3 == 2) Live.check(context)
+        }
+    }
 
     var expanded by remember { mutableStateOf(false) }
     val live: IslandContent? = demo?.content ?: when {
         // Over other apps the launcher's own island takes over on the home screen.
         floating && Live.launcherVisible -> null
+        (Live.call ?: Live.timer) != null && Live.media != null && (Live.media!!.playing || expanded) ->
+            IslandContent.Duo(Live.call ?: Live.timer!!, Live.call != null, Live.media!!)
         Live.call != null -> IslandContent.Call(Live.call!!)
         Live.timer != null -> IslandContent.Timer(Live.timer!!)
         // While it is open the player stays, even when the track pauses or buffers after a seek
@@ -208,27 +224,20 @@ fun DynamicIsland(
         // opening and wraps the pill again once closing has finished.
         var big by remember { mutableStateOf(false) }
         LaunchedEffect(expanded) {
-            if (expanded) { big = true; onBigWindow(true) } else if (big) { delay(450); big = false; onBigWindow(false) }
+            if (expanded) { big = true; onBigWindow(true) } else if (big) { delay(600); big = false; onBigWindow(false) }
         }
         Box(
             // Around the open card the window is still ours: a tap there closes it, as a tap outside does.
-            if (big) Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false } else Modifier,
+            (if (big) Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false } else Modifier).padding(top = pillTop),
             contentAlignment = Alignment.TopCenter,
         ) {
             AnimatedVisibility(visible = content != null, enter = IslandEnter, exit = IslandExit) {
                 val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp
                 val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
                 Box(Modifier.clickable(MutableInteractionSource(), null) { expanded = !expanded }.padding(bottom = if (open) 0.dp else TouchBelow)) {
-                Box(
-                    Modifier
-                        .animateContentSize(IslandSpring)
-                        .then(if (open) Modifier.width(width) else Modifier)
-                        .clip(shape)
-                        .background(IslandBlack)
-                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape),
-                ) {
+                Morph(open, width, (camH + 8.dp) / 2) { o ->
                     if (content != null) {
-                        if (open) Expanded(content, tick, null, onOpen, onOpenApp, close = { expanded = false })
+                        if (o) Expanded(content, tick, null, onOpen, onOpenApp, close = { expanded = false })
                         else Compact(content, tick, camH, null, camW)
                     }
                 }
@@ -266,16 +275,9 @@ fun DynamicIsland(
                         .clickable(MutableInteractionSource(), null) { if (demo?.expanded == null) expanded = !expanded }
                         .padding(bottom = if (open) 0.dp else TouchBelow),
                 ) {
-                Box(
-                    Modifier
-                        .animateContentSize(IslandSpring)
-                        .then(if (open) Modifier.padding(horizontal = 12.dp).fillMaxWidth() else Modifier)
-                        .clip(shape)
-                        .background(IslandBlack)
-                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape),
-                ) {
+                Morph(open, screenW - 24.dp, (camH + 8.dp) / 2) { o ->
                     if (content != null) {
-                        if (open) Expanded(content, tick, demo?.art, onOpen, onOpenApp, close = { expanded = false })
+                        if (o) Expanded(content, tick, demo?.art, onOpen, onOpenApp, close = { expanded = false })
                         else Compact(content, tick, camH, demo?.art, camW, camAt)
                     }
                 }
@@ -295,6 +297,28 @@ private val IslandEnter = fadeIn(androidx.compose.animation.core.tween(120)) +
 private val IslandExit = fadeOut(androidx.compose.animation.core.tween(140)) +
     scaleOut(spring(stiffness = 1800f), targetScale = 0.3f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f))
 
+/**
+ * One black shape that morphs between the pill and the open card (owner, 29.11: closing looked
+ * like the island «заново вырисовывается»): its size springs from one to the other around the
+ * centre, the corners round off with it, and the contents cross-fade inside.
+ */
+@Composable
+private fun Morph(open: Boolean, openWidth: Dp, pillCorner: Dp, body: @Composable (Boolean) -> Unit) {
+    val corner by androidx.compose.animation.core.animateDpAsState(if (open) 34.dp else pillCorner, spring(dampingRatio = 0.82f, stiffness = 1400f), label = "corner")
+    val shape = RoundedCornerShape(corner)
+    androidx.compose.animation.AnimatedContent(
+        targetState = open,
+        transitionSpec = {
+            (fadeIn(androidx.compose.animation.core.tween(160, delayMillis = 70)) togetherWith fadeOut(androidx.compose.animation.core.tween(80)))
+                .using(androidx.compose.animation.SizeTransform(clip = true) { _, _ -> IslandSpring })
+        },
+        contentAlignment = Alignment.TopCenter,
+        modifier = Modifier.clip(shape).background(IslandBlack)
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape),
+        label = "island",
+    ) { o -> Box(if (o) Modifier.width(openWidth) else Modifier) { body(o) } }
+}
+
 /** The last touch inside the open island: it stays open while it is being used. */
 private object IslandPoke { var at by mutableLongStateOf(0L) }
 
@@ -303,7 +327,12 @@ private fun clock(ms: Long): String {
     return if (s >= 3600) "%d:%02d:%02d".format(Locale.US, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(Locale.US, s / 60, s % 60)
 }
 
-private fun runningText(r: Live.Running, now: Long) = if (r.down) clock(r.base - now) else clock(now - r.base)
+private fun runningText(r: Live.Running, now: Long): String = when {
+    // Apps that draw their own stopwatch (no system chronometer): the time they write, as they update it.
+    r.base <= 0 -> Regex("\\d{1,2}:\\d{2}(:\\d{2})?([.,]\\d{1,2})?").find(r.title + " " + r.text)?.value ?: "●"
+    r.down -> clock(r.base - now)
+    else -> clock(now - r.base)
+}
 
 /**
  * The small pill: something on the left, the camera in the middle, something on the right. The
@@ -327,6 +356,7 @@ private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?
                     is IslandContent.Call -> Dot(Color(0xFF34C759), Glyphs.Phone)
                     is IslandContent.Timer -> Dot(Color(0xFFFF9F0A), Glyphs.Timer)
                     is IslandContent.Music -> Art(demoArt ?: remember(c.m.art) { c.m.art?.asImageBitmap() }, slot)
+                    is IslandContent.Duo -> Art(demoArt ?: remember(c.m.art) { c.m.art?.asImageBitmap() }, slot)
                     is IslandContent.Notice -> NoticeIcon(c.n, slot)
                     is IslandContent.Charging -> GlyphIcon(Glyphs.Bolt, Color(0xFF34C759), 18.dp)
                 }
@@ -338,6 +368,7 @@ private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?
                 is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
                 is IslandContent.Timer -> Text(runningText(c.r, now), color = Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
                 is IslandContent.Music -> Box(Modifier.size(slot), contentAlignment = Alignment.Center) { Bars(c.m.playing || demoArt != null, c.m.pkg) }
+                is IslandContent.Duo -> Text(runningText(c.r, now), color = if (c.call) Color(0xFF34C759) else Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(end = 4.dp))
                 is IslandContent.Notice -> Box(Modifier.size(slot), contentAlignment = Alignment.Center) { Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF0A84FF))) }
                 is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
             }
@@ -409,26 +440,16 @@ private fun Expanded(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 20.dp)) {
         when (c) {
-            is IslandContent.Music -> {
-                val m = c.m
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(MutableInteractionSource(), null) { close(); onOpenApp(m.pkg) }) {
-                    Art(demoArt ?: remember(m.art) { m.art?.asImageBitmap() }, 60.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(m.title, color = IslandInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (m.artist.isNotEmpty()) Text(m.artist, color = IslandInk.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Bars(m.playing, m.pkg)
-                }
+            is IslandContent.Music -> MusicBlock(c.m, demoArt, onOpenApp, close)
+            is IslandContent.Duo -> {
+                val color = if (c.call) Color(0xFF34C759) else Color(0xFFFF9F0A)
+                val glyph = if (c.call) Glyphs.Phone else Glyphs.Timer
+                val name = c.r.title.ifEmpty { stringResource(if (c.call) R.string.island_call else R.string.island_timer) }
+                BigRow(color, glyph, name, runningText(c.r, now)) { close(); onOpen(c.r.open) }
                 Spacer(Modifier.height(14.dp))
-                SeekBar(m)
-                Spacer(Modifier.height(10.dp))
-                val t = m.controller?.transportControls
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    IslandButton(Glyphs.Prev, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToPrevious() }
-                    IslandButton(if (m.playing) Glyphs.Pause else Glyphs.Play, 54) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); if (m.playing) t?.pause() else t?.play() }
-                    IslandButton(Glyphs.Next, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToNext() }
-                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
+                Spacer(Modifier.height(14.dp))
+                MusicBlock(c.m, demoArt, onOpenApp, close)
             }
             is IslandContent.Call -> BigRow(Color(0xFF34C759), Glyphs.Phone, c.r.title.ifEmpty { stringResource(R.string.island_call) }, runningText(c.r, now)) { close(); onOpen(c.r.open) }
             is IslandContent.Timer -> BigRow(Color(0xFFFF9F0A), Glyphs.Timer, c.r.title.ifEmpty { stringResource(R.string.island_timer) }, runningText(c.r, now)) { close(); onOpen(c.r.open) }
@@ -458,6 +479,31 @@ private fun Expanded(
                     Text("${c.level}%", color = Color(0xFF34C759), fontSize = 28.sp, fontWeight = FontWeight.Light)
                 }
             }
+        }
+    }
+}
+
+/** The music part of the open island: cover, title, the bar and the buttons. */
+@Composable
+private fun MusicBlock(m: Live.Media, demoArt: ImageBitmap?, onOpenApp: (String) -> Unit, close: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable(MutableInteractionSource(), null) { close(); onOpenApp(m.pkg) }) {
+            Art(demoArt ?: remember(m.art) { m.art?.asImageBitmap() }, 60.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(m.title, color = IslandInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (m.artist.isNotEmpty()) Text(m.artist, color = IslandInk.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Bars(m.playing, m.pkg)
+        }
+        Spacer(Modifier.height(14.dp))
+        SeekBar(m)
+        Spacer(Modifier.height(10.dp))
+        val t = m.controller?.transportControls
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            IslandButton(Glyphs.Prev, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToPrevious() }
+            IslandButton(if (m.playing) Glyphs.Pause else Glyphs.Play, 54) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); if (m.playing) t?.pause() else t?.play() }
+            IslandButton(Glyphs.Next, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToNext() }
         }
     }
 }

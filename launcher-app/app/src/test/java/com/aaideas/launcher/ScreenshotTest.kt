@@ -608,6 +608,34 @@ class ScreenshotTest {
         }
     }
 
+    /** Music and a stopwatch at once: one pill (cover left, time right), and both in the open card. */
+    @Test fun islandDuo() {
+        val m = com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, true, "p.music", null, duration = 215_000, position = 84_000)
+        val r = com.aaideas.launcher.data.Live.Running("Секундомер", "", System.currentTimeMillis() - 754_000, false, "p.clock", null)
+        var open by androidx.compose.runtime.mutableStateOf(false)
+        rule.setContent { Frame { HomeContent(); key(open) { DynamicIsland({}, {}, IslandDemo(IslandContent.Duo(r, false, m), open, art(), cutoutDp = listOf(190f, 8f, 222f, 40f))) } } }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("screenshots/island-duo.png")
+        open = true
+        rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("screenshots/island-duo-open.png")
+    }
+
+    /** Closing: one shape shrinking back into the pill, frame by frame. */
+    @Test fun islandClosing() {
+        val m = IslandContent.Music(com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, true, "p.music", null, duration = 215_000, position = 84_000))
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Frame { HomeContent(); DynamicIsland({}, {}, IslandDemo(m, null, art(), cutoutDp = listOf(190f, 8f, 222f, 40f))) } }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(206.dp.toPx(), 30.dp.toPx())) }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(206.dp.toPx(), 30.dp.toPx())) }
+        for (t in listOf(0, 60, 120, 180, 260, 400)) {
+            rule.mainClock.advanceTimeBy(if (t == 0) 16 else 60L.coerceAtMost(t.toLong()))
+            rule.onRoot().captureRoboImage("screenshots/island-closing-$t.png")
+        }
+    }
+
     /** The open island with music: the seek bar between the track and the buttons. */
     @Test fun islandSeek() {
         val m = IslandContent.Music(com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, false, "p.music", null, duration = 215_000, position = 84_000))

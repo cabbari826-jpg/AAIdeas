@@ -46,8 +46,13 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
 
     fun show() {
         if (view != null || !allowed(context)) return
+        // Exactly one island over the apps, even if Android starts the listener twice (owner,
+        // 29.11: the island was drawn twice, one over the other).
+        current?.takeIf { it !== this }?.hide()
+        current = this
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.RESUMED
+        val cut = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.windowInsets.displayCutout?.boundingRects?.firstOrNull() else null
         val v = ComposeView(context).apply {
             setViewTreeLifecycleOwner(this@IslandOverlay)
             setViewTreeSavedStateRegistryOwner(this@IslandOverlay)
@@ -61,6 +66,7 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
                     },
                     floating = true,
                     onBigWindow = { big -> resize(big) },
+                    screenCutout = cut,
                 )
             }
             // A tap anywhere outside the island closes it.
@@ -78,33 +84,36 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
             if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             title = "Şüşə island"
         }
-        // Sit on the camera: its height decides where the pill goes.
-        val cut = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.windowInsets.displayCutout?.boundingRects?.firstOrNull() else null
-        if (cut != null) {
-            lp.y = (cut.top - 4 * context.resources.displayMetrics.density).toInt().coerceAtLeast(0)
-            lp.x = (cut.exactCenterX() - context.resources.displayMetrics.widthPixels / 2f).toInt()
-        } else lp.y = (8 * context.resources.displayMetrics.density).toInt()
+        // The window starts at the screen's top edge, centred on the camera; the island inside
+        // keeps the same margin round the hole as on the home screen (owner, 29.11: «прилипает»).
+        lp.y = 0
+        pillX = if (cut != null) (cut.exactCenterX() - context.resources.displayMetrics.widthPixels / 2f).toInt() else 0
+        lp.x = pillX
         runCatching { wm.addView(v, lp); view = v; params = lp }
     }
 
     private var params: WindowManager.LayoutParams? = null
+    private var pillX = 0
 
     /** Open: the whole width and room for the big card; closed: just the pill. */
     private fun resize(big: Boolean) {
         val v = view ?: return
         val lp = params ?: return
         lp.width = if (big) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT
-        lp.height = if (big) (320 * context.resources.displayMetrics.density).toInt() else WindowManager.LayoutParams.WRAP_CONTENT
+        lp.height = if (big) (360 * context.resources.displayMetrics.density).toInt() else WindowManager.LayoutParams.WRAP_CONTENT
+        lp.x = if (big) 0 else pillX
         runCatching { wm.updateViewLayout(v, lp) }
     }
 
     fun hide() {
         view?.let { runCatching { wm.removeView(it) } }
         view = null
+        if (current === this) current = null
         if (registry.currentState != Lifecycle.State.INITIALIZED) registry.currentState = Lifecycle.State.DESTROYED
     }
 
     companion object {
+        private var current: IslandOverlay? = null
         fun allowed(context: Context) = Settings.canDrawOverlays(context)
         fun askIntent(context: Context) = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
     }

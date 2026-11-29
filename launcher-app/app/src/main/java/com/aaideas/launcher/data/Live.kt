@@ -137,15 +137,17 @@ object Live {
      * shown (a missed update), everything is read again.
      */
     fun check(context: Context) {
-        val c = current ?: return
-        val shown = media
+        val shown = media ?: return
+        val c = current
+        if (c == null) { if (shown.playing) resync(context); return }
         val st = runCatching { c.playbackState }.getOrNull()
         val title = runCatching { c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) }.getOrNull().orEmpty()
-        if (title.isEmpty()) return
-        val stale = shown == null || shown.controller?.sessionToken != c.sessionToken || title != shown.title ||
-            (st?.state == PlaybackState.STATE_PLAYING) != shown.playing || (st?.lastPositionUpdateTime ?: 0) != shown.updatedAt
+        val stale = if (title.isEmpty()) shown.controller != null // the app closed its session
+            else shown.controller?.sessionToken != c.sessionToken || title != shown.title ||
+                (st?.state == PlaybackState.STATE_PLAYING) != shown.playing || (st?.lastPositionUpdateTime ?: 0) != shown.updatedAt
         if (stale) resync(context)
     }
+
 
     /** Playing wins; then the owner's chosen source; then the most recent session. */
     private fun choose() {
@@ -287,12 +289,18 @@ object Live {
             }
             (n.category == Notification.CATEGORY_STOPWATCH || n.category == Notification.CATEGORY_ALARM || (chrono && sbn.isOngoing)) &&
                 n.category != Notification.CATEGORY_CALL && n.category != Notification.CATEGORY_TRANSPORT ->
-                { timer = Running(title, text, n.`when`, down, sbn.packageName, n.contentIntent); rememberShown(sbn) }
+                { timer = Running(title, text, if (chrono) n.`when` else 0L, down, sbn.packageName, n.contentIntent); rememberShown(sbn) }
+            // Clock apps that draw their own stopwatch or timer (Xiaomi, Samsung): no chronometer
+            // flag, just an ongoing notification whose text they update.
+            sbn.isOngoing && isClockApp(sbn.packageName) && n.category != Notification.CATEGORY_TRANSPORT ->
+                { timer = Running(title, text, if (chrono) n.`when` else 0L, down, sbn.packageName, n.contentIntent); rememberShown(sbn) }
             n.category == Notification.CATEGORY_TRANSPORT || sbn.isOngoing -> Unit
             sbn.packageName == ownPackage || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || title.isEmpty() -> Unit
             else -> { latest = Note(sbn.key, sbn.packageName, title, text, n.smallIcon, sbn.postTime, n.contentIntent); rememberShown(sbn) }
         }
     }
+
+    private fun isClockApp(pkg: String) = pkg.contains("deskclock") || pkg.contains("clockpackage") || pkg.endsWith(".clock") || pkg.contains(".clock.")
 
     internal fun removed(sbn: StatusBarNotification) {
         if (call?.let { it.pkg == sbn.packageName && sbn.notification.category == Notification.CATEGORY_CALL } == true) call = null
