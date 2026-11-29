@@ -37,7 +37,7 @@ class DoubleApp(val pkg: String, val label: String, val icon: GlassIcon?, val co
  * and lists the apps the island has shown; each one opens that app's notification page.
  */
 @Composable
-fun DoublesOverlay(apps: List<DoubleApp>, access: Boolean, onOpen: (String) -> Unit, onAccess: () -> Unit, onBack: () -> Unit) = FrostedPage { DoublesPage(apps, access, onOpen, onAccess, onBack) }
+fun DoublesOverlay(apps: List<DoubleApp>, access: Boolean, onOpen: (String) -> Unit, onAccess: () -> Unit, onBack: () -> Unit) = FrostedPage(solid = true) { DoublesPage(apps, access, onOpen, onAccess, onBack) }
 
 @Composable
 private fun DoublesPage(apps: List<DoubleApp>, access: Boolean, onOpen: (String) -> Unit, onAccess: () -> Unit, onBack: () -> Unit) {

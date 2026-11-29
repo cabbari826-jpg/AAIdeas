@@ -34,6 +34,12 @@ class GlassIcon(
     val field: ImageBitmap? = null,
     /** White normally; a dark shade of the icon's colour when the glass is light (yellow, cream). */
     val glyphColor: Int = 0xFFFFFFFF.toInt(),
+    /**
+     * The app's own artwork with its plain background taken out: the logo, in its own colours,
+     * sits on our glass tinted with that background, like every other icon (owner, 29.11:
+     * «половина в оригинальном виде, половина в стекле»).
+     */
+    val keyed: Boolean = false,
 )
 
 /**
@@ -47,7 +53,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 9
+    const val VERSION = 10
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -114,7 +120,51 @@ object IconProcessor {
 
     private fun picture(full: Bitmap): GlassIcon {
         val art = filled(full)
+        keyed(art)?.let { (logo, bg) -> return GlassIcon(logo.asImageBitmap(), bg, whiteGlyph = false, keyed = true) }
         return GlassIcon(art.asImageBitmap(), average(art, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+    }
+
+    /**
+     * The artwork without its background: when the icon's edge is one plain colour (white
+     * behind YouTube's red button, blue behind ABB's letters), that colour fades out and
+     * becomes the glass tint. Photo-like art with no plain edge stays whole. Null if nothing
+     * of the logo would be left.
+     */
+    private fun keyed(art: Bitmap): Pair<Bitmap, Int>? {
+        val w = art.width; val h = art.height
+        val px = IntArray(w * h); art.getPixels(px, 0, w, 0, 0, w, h)
+        val band = (w * 0.07f).toInt().coerceAtLeast(2)
+        val ring = ArrayList<Int>()
+        for (y in 0 until h) for (x in 0 until w) {
+            if (x >= band && x < w - band && y >= band && y < h - band) continue
+            // The corners are cut by the tile's round shape: not part of the background.
+            val cx = minOf(x, w - 1 - x); val cy = minOf(y, h - 1 - y)
+            if (cx < w * 0.18f && cy < h * 0.18f) continue
+            val c = px[y * w + x]
+            if ((c ushr 24) > 220) ring.add(c)
+        }
+        if (ring.size < 40) return null
+        val counts = HashMap<Int, Int>()
+        for (c in ring) { val q = c and 0xF0F0F0; counts[q] = (counts[q] ?: 0) + 1 }
+        val topQ = counts.maxBy { it.value }.key
+        var r = 0L; var g = 0L; var b = 0L; var n = 0L
+        for (c in ring) if ((c and 0xF0F0F0) == topQ) { r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++ }
+        val bg = argb(r / n, g / n, b / n)
+        // A plain edge: nearly all of it that one colour (gradients and photos are not).
+        if (ring.count { distance(it, bg) < 0.12f } < ring.size * 0.85f) return null
+        val out = IntArray(w * h)
+        var kept = 0
+        for (i in px.indices) {
+            val c = px[i]
+            val d = distance(c, bg)
+            // Soft step: the background goes, anti-aliased edges fade, the logo stays.
+            val k = ((d - 0.07f) / 0.13f).coerceIn(0f, 1f)
+            val a = ((c ushr 24) * k).toInt()
+            if (a > 160) kept++
+            out[i] = (a shl 24) or (c and 0xFFFFFF)
+        }
+        if (kept < w * h * 0.03f) return null
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888) to bg
     }
 
     /**

@@ -172,7 +172,7 @@ class ScreenshotTest {
     }
 
     @Composable
-    private fun Frame(kind: WallpaperKind = WallpaperKind.SEA, sky: Boolean = false, content: @Composable () -> Unit) {
+    private fun Frame(kind: WallpaperKind = WallpaperKind.SEA, sky: Boolean = false, tint: Float = 0.9f, ink: Ink? = null, content: @Composable () -> Unit) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = 1236; val h = 2676
         val wall = if (sky) remember { skyPhoto(w, h) } else Wallpaper.render(ctx, kind, w, h)
@@ -182,8 +182,8 @@ class ScreenshotTest {
             Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
             CompositionLocalProvider(
                 LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap(), frosted = frosted),
-                LocalGlass provides GlassStyle(0.11f, 0.9f),
-                LocalInk provides if (kind == WallpaperKind.NIGHT || sky) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
+                LocalGlass provides GlassStyle(0.11f, tint),
+                LocalInk provides (ink ?: if (kind == WallpaperKind.NIGHT || sky) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF))),
             ) { content() }
         }
     }
@@ -518,6 +518,28 @@ class ScreenshotTest {
         rule.onRoot().performTouchInput { up() }
         rule.mainClock.advanceTimeBy(500)
         rule.onRoot().captureRoboImage("screenshots/drag-dropped.png")
+    }
+
+    /** «Чёрный» text on the owner's kind of wallpaper (a bright photo), home and settings. */
+    @Test fun inkDark() {
+        val dark = Ink(Color(0xFF1B1F24), Color(0x59FFFFFF))
+        rule.setContent { Frame(sky = true, tint = 0.25f, ink = dark) { HomeContent(page = 1) } }
+        rule.onRoot().captureRoboImage("screenshots/ink-dark-home.png")
+    }
+
+    @Test fun settingsSky() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        rule.setContent { Frame(sky = true, tint = 0.25f) { SettingsOverlay(SettingsUi(prefs, emptyMap(), emptyList(), true, {}, {}, {}, {})) } }
+        rule.onRoot().captureRoboImage("screenshots/settings-sky.png")
+    }
+
+    @Test fun settingsSkyDark() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val dark = Ink(Color(0xFF1B1F24), Color(0x59FFFFFF))
+        rule.setContent { Frame(sky = true, tint = 0.25f, ink = dark) { SettingsOverlay(SettingsUi(prefs, emptyMap(), emptyList(), true, {}, {}, {}, {})) } }
+        rule.onRoot().captureRoboImage("screenshots/settings-sky-dark.png")
     }
 
     /** Search: «Отмена» beside the field; pulling the list down or tapping beside closes it. */
@@ -924,7 +946,7 @@ class ScreenshotTest {
         var sheet by mutableIntStateOf(0)
         rule.setContent {
             val chunk = sheets[sheet]
-                Frame(WallpaperKind.NIGHT) {
+                Frame(WallpaperKind.NIGHT, sky = System.getenv("ICON_SKY") != null, tint = System.getenv("ICON_TINT")?.toFloatOrNull() ?: 0.9f) {
                     Column(Modifier.fillMaxSize().padding(top = 40.dp, start = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (row in chunk.chunked(6)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { for (it in row) Image(it.second, null, Modifier.size(54.dp).clip(RoundedCornerShape(30)), filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) }

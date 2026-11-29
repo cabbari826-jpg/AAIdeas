@@ -1,5 +1,8 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.content.pm.ShortcutInfo
 import com.aaideas.launcher.R
@@ -97,15 +100,41 @@ fun PermissionNote(title: String, text: String, onAllow: () -> Unit, onDismiss: 
  * Glass on the page takes its colour from that same blur, so cards and background match.
  */
 @Composable
-fun FrostedPage(content: @Composable () -> Unit) {
+fun FrostedPage(solid: Boolean = false, content: @Composable () -> Unit) {
     val b = LocalBackdrop.current
     val ink = LocalInk.current
+    if (solid) { SolidPage(content); return }
     val frost = b.frosted ?: b.blurred
     Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { }) {
         if (frost != null) androidx.compose.foundation.Image(frost, null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         // A light frost on dark wallpapers' white text, a dark one under dark text would fight it: follow the text.
         Box(Modifier.fillMaxSize().background(if (ink.text == Color.White) Color(0x59101418) else Color(0x66E8EFF2)))
         androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides Backdrop(frost, b.window, b.sharp, null, frost)) { content() }
+    }
+}
+
+/** Settings-like pages people read: a plain background, nothing of the wallpaper behind (owner, 29.11). */
+val LocalSolidPage = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/** The page colours for a plain page: dark under white text, light under dark text. */
+class PageColors(val dark: Boolean) {
+    val page = if (dark) Color(0xFF111418) else Color(0xFFF2F3F6)
+    val card = if (dark) Color(0xFF1E2228) else Color.White
+    val line = if (dark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+}
+
+@Composable
+private fun SolidPage(content: @Composable () -> Unit) {
+    val b = LocalBackdrop.current
+    val ink = LocalInk.current
+    val c = PageColors(ink.text.luminance() > 0.5f)
+    // Glass inside (the back button) shows this plain page, not the wallpaper.
+    val plain = remember(c.page) { android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(c.page.toArgb()) }.asImageBitmap() }
+    Box(Modifier.fillMaxSize().background(c.page).clickable(MutableInteractionSource(), null) { }) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalBackdrop provides Backdrop(plain, b.window, plain, plain, plain),
+            LocalSolidPage provides true,
+        ) { content() }
     }
 }
 

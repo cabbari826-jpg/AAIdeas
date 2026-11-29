@@ -1,5 +1,7 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.border
 import com.aaideas.launcher.R
 import androidx.compose.ui.res.stringResource
@@ -65,7 +67,7 @@ class SettingsUi(
 )
 
 @Composable
-fun SettingsOverlay(ui: SettingsUi) = FrostedPage { SettingsPage(ui) }
+fun SettingsOverlay(ui: SettingsUi) = FrostedPage(solid = true) { SettingsPage(ui) }
 
 @Composable
 private fun SettingsPage(ui: SettingsUi) {
@@ -77,7 +79,8 @@ private fun SettingsPage(ui: SettingsUi) {
     ) {
         Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(48.dp), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.align(Alignment.CenterStart).size(46.dp).glass(CircleShape, extraWhite = 0.12f)
+                Modifier.align(Alignment.CenterStart).size(46.dp)
+                    .then(if (LocalSolidPage.current) Modifier.background(PageColors(ink.text.luminance() > 0.5f).card, CircleShape) else Modifier.glass(CircleShape, extraWhite = 0.12f))
                     .clickable(MutableInteractionSource(), null, onClick = ui.onBack),
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
@@ -154,7 +157,9 @@ private fun SettingsPage(ui: SettingsUi) {
 @Composable
 internal fun Card(title: String, content: @Composable () -> Unit) {
     val ink = LocalInk.current
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(30.dp), extraWhite = 0.23f).padding(vertical = 8.dp)) {
+    val solid = LocalSolidPage.current
+    val c = PageColors(ink.text.luminance() > 0.5f)
+    Column(Modifier.fillMaxWidth().then(if (solid) Modifier.background(c.card, RoundedCornerShape(30.dp)) else Modifier.glass(RoundedCornerShape(30.dp), extraWhite = 0.23f)).padding(vertical = 8.dp)) {
         Text(title, color = ink.text.copy(alpha = 0.7f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp, modifier = Modifier.padding(start = 18.dp, top = 8.dp, bottom = 4.dp))
         content()
     }
@@ -185,7 +190,19 @@ internal fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value:
     Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, color = ink.text.copy(alpha = if (enabled) 1f else 0.45f), fontSize = 16.sp, fontWeight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((v, name) in options) GlassButton(name, { if (enabled) onChange(v) }, Modifier.weight(1f), strong = value == v)
+            for ((v, name) in options) {
+                if (LocalSolidPage.current) {
+                    // On a plain page the chosen one is filled with the accent, the others plain:
+                    // which one is on reads at a glance.
+                    val on = value == v
+                    Box(
+                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(22.dp))
+                            .background(if (on) Color(0xFF0A84FF) else ink.text.copy(alpha = 0.07f))
+                            .clickable(enabled = enabled) { onChange(v) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(name, color = (if (on) Color.White else ink.text).copy(alpha = if (enabled) 1f else 0.45f), fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium) }
+                } else GlassButton(name, { if (enabled) onChange(v) }, Modifier.weight(1f), strong = value == v)
+            }
         }
     }
 }
@@ -202,6 +219,16 @@ internal fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> U
             Text(title, color = ink.text.copy(alpha = a), fontSize = 16.sp, fontWeight = FontWeight.Medium)
             if (note != null) Text(note, color = ink.text.copy(alpha = 0.65f * a), fontSize = 13.sp)
         }
-        Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = ink.text, checkedThumbColor = Color.White))
+        // The usual switch: a coloured track with the knob on the right when on, a grey one with
+        // the knob on the left when off. White on white showed nothing (owner, 29.11).
+        Switch(
+            checked, onChange, enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White, checkedBorderColor = Color.Transparent,
+                uncheckedTrackColor = ink.text.copy(alpha = 0.16f), uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent,
+                disabledCheckedTrackColor = Color(0xFF34C759).copy(alpha = 0.4f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.8f),
+                disabledUncheckedTrackColor = ink.text.copy(alpha = 0.08f), disabledUncheckedThumbColor = Color.White.copy(alpha = 0.6f), disabledUncheckedBorderColor = Color.Transparent,
+            ),
+        )
     }
 }

@@ -45,19 +45,26 @@ import com.aaideas.launcher.data.GlassIcon
 @Composable
 fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, modifier: Modifier = Modifier, pkg: String? = null) {
     // Icons in many colours (Chrome, Photos, Maps) average out to a muddy olive; they get graphite glass instead.
-    val multi = remember(icon) { customColor == null && icon != null && iconHues(icon) }
+    val multi = remember(icon) { customColor == null && icon != null && icon.whiteGlyph && iconHues(icon) }
+    // However clear the owner sets the glass, an icon keeps enough tint for its logo to read
+    // on a busy wallpaper (owner, 29.11: logos lost on the photo).
+    val style = LocalGlass.current
+    val floor = if (style.tintStrength > 0f) (0.55f / style.tintStrength).coerceAtLeast(1f) else 1f
     val color = customColor ?: (if (multi) 0xFF3A3F47.toInt() else null) ?: icon?.color ?: 0xFF64748B.toInt()
     Box(
         modifier
             .size(size)
             // One colour per icon, lighter at the top and a touch deeper at the bottom, like light
             // through tinted glass. The icon's full colour picture (rainbow) looked busy (owner, 29.11).
-            .glass(IconShape, tint = Color(color), tint2 = androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.22f), tintScale = 1f),
+            .glass(IconShape, tint = Color(color), tint2 = androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.22f), tintScale = floor),
         contentAlignment = Alignment.Center,
     ) {
         if (pkg != null && pkg in CLOCK_APPS) {
             // The clock app shows the real time, like on Pixel and iPhone.
             LiveClockGlyph(Color(icon?.glyphColor ?: 0xFFFFFFFF.toInt()))
+        } else if (icon != null && icon.keyed) {
+            // The app's own logo, in its colours, on the same glass as every icon.
+            Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize().clip(IconShape))
         } else if (icon != null && !icon.whiteGlyph) {
             // An icon with no glyph to pull out (photo-like art): the original, in our shape.
             Image(icon.glyph, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
