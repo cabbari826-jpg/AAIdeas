@@ -3,6 +3,7 @@ package com.aaideas.launcher.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -133,12 +134,17 @@ fun AppCell(
     onOpen: (Rect) -> Unit,
     onMenu: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    /** On the home grid: hold lifts the icon so it can be dragged; the menu opens if it stays still. */
+    onLift: (() -> Unit)? = null,
 ) {
     val ink = LocalInk.current
     val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun bounds(): Rect = holder[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
     Column(
-        modifier.combinedClickable(
+        if (onLift != null) modifier
+            .longPress(dragId = APP_DRAG, onLift = onLift) { onMenu(bounds()) }
+            .clickable(remember { MutableInteractionSource() }, null, onClickLabel = app.label) { onOpen(bounds()) }
+        else modifier.combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = { onOpen(bounds()) },

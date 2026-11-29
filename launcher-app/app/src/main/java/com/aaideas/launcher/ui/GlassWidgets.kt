@@ -117,7 +117,7 @@ class GlassActions(
 @Composable
 fun GlassWidget(id: Int, actions: GlassActions, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val kind = GlassKind.of(id) ?: return
-    BoxWithConstraints(modifier.longPress(id, onLongPress)) {
+    BoxWithConstraints(modifier.longPress(id, onLongPress = onLongPress)) {
         // 2×2 widgets get a compact layout, 4×4 a roomy one.
         val form = when { maxWidth < 220.dp -> Form.SMALL; maxHeight > 300.dp -> Form.LARGE; else -> Form.WIDE }
         CompositionLocalProvider(LocalForm provides form) {
@@ -165,7 +165,7 @@ private fun DemoInfo(top: String, big: String, bottom: String) {
 /** How long a lifted widget is held still before its menu opens. */
 private const val MENU_HOLD_MS = 450L
 
-fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier = pointerInput(onLongPress, dragId) {
+fun Modifier.longPress(dragId: Int? = null, onLift: () -> Unit = {}, onLongPress: () -> Unit): Modifier = pointerInput(onLongPress, dragId) {
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -184,6 +184,7 @@ fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier =
             // Held: the widget lifts and can be dragged at once; the menu opens only if the finger
             // stays still a while longer (owner, 29.11: menu «при долгом удержании, а не сразу»).
             PressGuard.at = System.currentTimeMillis()
+            onLift()
             if (dragId != null) WidgetDrag.start(dragId)
             val lifted = System.currentTimeMillis()
             var menu = false

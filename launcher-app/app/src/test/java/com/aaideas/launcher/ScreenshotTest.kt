@@ -194,8 +194,11 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockRows: Int = com.aaideas.launcher.ui.ClockDesign.LINE.rows, clockAt: Int = 0) {
-        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows, clockAt) }
+    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockRows: Int = com.aaideas.launcher.ui.ClockDesign.LINE.rows, clockAt: Int = 0, spots: (List<List<com.aaideas.launcher.data.HomeGrid.Item>>) -> Map<String, com.aaideas.launcher.data.HomeGrid.Spot> = { emptyMap() }) {
+        val pages = remember(widgets) {
+            val base = com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows, clockAt)
+            com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows, clockAt, spots(base))
+        }
         val pager = rememberPagerState(initialPage = page) { pages.size }
         HomeScreen(
             HomeUi(
@@ -479,6 +482,22 @@ class ScreenshotTest {
         val placed = listOf(PlacedWidget(listOf(-(16 + 5)), 1, com.aaideas.launcher.data.WidgetSize.LARGE))
         rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(page = 1, widgets = placed) } }
         rule.onRoot().captureRoboImage("screenshots/speed-large.png")
+    }
+
+    /** Icons placed by hand: the second row is left empty, one icon moved to the bottom right corner. */
+    @Test fun iconsFree() {
+        rule.setContent {
+            Frame {
+                HomeContent(page = 1, widgets = emptyList()) { base ->
+                    val apps = base[1].filterIsInstance<com.aaideas.launcher.data.HomeGrid.App>()
+                    val firstKey = apps.first { it.row == 0 && it.col == 0 }.app.key
+                    val moved = com.aaideas.launcher.data.HomeGrid.move(base, firstKey, 1, 3, 4)
+                    val emptyRow = apps.filter { it.row == 1 }.map { it.app.key }.toSet()
+                    moved.filterKeys { it !in emptyRow }
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/icons-free.png")
     }
 
     /** The clock panel (4×2): plain dial, a second city, charge and the three switches. */

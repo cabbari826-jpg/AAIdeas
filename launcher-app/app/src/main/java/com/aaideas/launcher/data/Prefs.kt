@@ -81,6 +81,17 @@ class Prefs(context: Context) {
     /** The grid row the clock starts at on the first home page (moved like a widget). */
     var clockRow by mutableStateOf(sp.getInt("clockRow", 0)); private set
     fun changeClockRow(v: Int) { clockRow = v.coerceAtLeast(0); sp.edit().putInt("clockRow", clockRow).apply() }
+    /** Icons placed by hand on the home pages: app key → page and cell. */
+    var appSpots by mutableStateOf(readSpots()); private set
+    private fun readSpots(): Map<String, HomeGrid.Spot> = sp.getString("appSpots", "").orEmpty().split('\n').mapNotNull { line ->
+        val parts = line.split('\t'); if (parts.size != 3) return@mapNotNull null
+        val page = parts[1].toIntOrNull() ?: return@mapNotNull null; val cell = parts[2].toIntOrNull() ?: return@mapNotNull null
+        parts[0] to HomeGrid.Spot(page, cell)
+    }.toMap()
+    fun changeAppSpots(v: Map<String, HomeGrid.Spot>) {
+        appSpots = v
+        sp.edit().putString("appSpots", v.entries.joinToString("\n") { "${it.key}\t${it.value.page}\t${it.value.cell}" }).apply()
+    }
     var clockClear by mutableStateOf(sp.getInt("clockClear", 100)); private set
     fun changeClockClear(v: Int) { clockClear = v; sp.edit().putInt("clockClear", v).apply() }
     fun changeClockShadow(v: Int) { clockShadow = v; sp.edit().putInt("clockShadow", v).apply() }

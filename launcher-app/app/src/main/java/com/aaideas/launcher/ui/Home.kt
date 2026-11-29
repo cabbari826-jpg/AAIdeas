@@ -106,6 +106,8 @@ class HomeUi(
     val onClockDrop: (Int) -> Unit = {},
     /** A widget dropped by drag and drop at a column and row of the page it is on. */
     val onWidgetDrop: (Int, Int, Int) -> Unit = { _, _, _ -> },
+    /** An icon dropped by drag and drop on a page, column and row. */
+    val onAppDrop: (AppEntry, Int, Int, Int) -> Unit = { _, _, _, _ -> },
 )
 
 /** Page 0 is the main home screen (clock on top), then more pages; widgets sit among the icons. */
@@ -126,7 +128,7 @@ fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
                     .pointerInput(page) { detectTapGestures(onLongPress = { if (!PressGuard.recent) ui.onEmptyLongPress(page) }) }
                     .pointerInput(Unit) { detectVerticalSwipe(ui.onSwipeDown, ui.onSwipeUp) },
             ) {
-                GridPage(pages.getOrNull(page).orEmpty(), ui)
+                GridPage(pages.getOrNull(page).orEmpty(), ui, page)
                 if (page == HOME_PAGE && ui.showMakeDefault) Box(Modifier.align(Alignment.BottomCenter).padding(horizontal = SIDE).padding(bottom = 6.dp)) { MakeDefaultCard(ui) }
             }
         }
@@ -142,7 +144,7 @@ fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
  * rows. Rows that hold widgets take the widget's height; rows of icons keep the usual spacing.
  */
 @Composable
-private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
+private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi, page: Int) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = SIDE).padding(top = 26.dp, bottom = 8.dp)) {
         val gap = 14.dp
         val cellW = maxWidth / HomeGrid.COLS
@@ -165,9 +167,29 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
                 is HomeGrid.App -> {
                     // Icons right under a widget keep the same 28 dp as under the weather cards before.
                     val pad = if (it.row > 0 && kind[it.row] == 0 && kind[it.row - 1] == 1) gap else 0.dp
-                    Box(Modifier.offset(x = cellW * it.col, y = top(it.row) + pad).size(cellW, heights[it.row]), contentAlignment = Alignment.TopCenter) {
-                        val app = it.app
-                        AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) })
+                    val app = it.app
+                    // Hold an icon, then drag it to any cell; it lands where it is let go (owner, 29.11).
+                    val dragged = WidgetDrag.id == APP_DRAG && AppDrag.key == app.key
+                    if (dragged) {
+                        val a = it
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        WidgetDrag.onDrop = { _, o ->
+                            with(density) {
+                                val col = kotlin.math.round((cellW * a.col).toPx() / cellW.toPx() + o.x / cellW.toPx()).toInt().coerceIn(0, HomeGrid.COLS - 1)
+                                val y = (top(a.row) + heights[a.row] / 2).toPx() + o.y
+                                var row = 0
+                                var best = Float.MAX_VALUE
+                                for (r in 0 until HomeGrid.ROWS) { val d = kotlin.math.abs((top(r) + heights[r] / 2).toPx() - y); if (d < best) { best = d; row = r } }
+                                ui.onAppDrop(app, page, col, row)
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.offset(x = cellW * it.col, y = top(it.row) + pad).size(cellW, heights[it.row])
+                            .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x; translationY = WidgetDrag.offset.y; scaleX = 1.1f; scaleY = 1.1f } else Modifier),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) }, onLift = { AppDrag.key = app.key })
                     }
                 }
                 is HomeGrid.Clock -> {
@@ -226,6 +248,9 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
 
 /** The id the clock is dragged by (no widget has it). */
 const val CLOCK_DRAG = Int.MIN_VALUE + 7
+/** The id an icon is dragged by; [AppDrag.key] says which. */
+const val APP_DRAG = Int.MIN_VALUE + 9
+object AppDrag { var key: String? = null }
 
 /** A two-row widget is as tall as the weather card always was. */
 private val WIDGET_H = 160.dp
