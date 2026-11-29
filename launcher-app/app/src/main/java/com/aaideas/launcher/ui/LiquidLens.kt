@@ -82,11 +82,23 @@ half4 main(float2 xy) {
     /** One element's lens; [place] moves it when pages scroll, without rebuilding. */
     class Lens(val shader: Any, val brush: ShaderBrush)
 
-    @Volatile private var proto: RuntimeShader? = null
+    /**
+     * Making a lens compiles the shader, which takes milliseconds. Every element used to make its
+     * own, so each page that slid in stalled for a moment (the first run of the check showed it).
+     * Elements of the same size and shape on the same wallpaper now share one lens: all icons share
+     * one, the dock another. Each draws it at its own place ([place] just before drawing).
+     */
+    private data class Key(val wall: ImageBitmap, val mid: ImageBitmap, val soft: ImageBitmap, val window: IntSize, val w: Int, val h: Int, val corner: Int, val density: Float)
+    private val cache = object : LinkedHashMap<Key, Lens>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Lens>?) = size > 48
+    }
 
     /** Null when the phone can't compile the shader: the element then falls back to plain glass. */
     fun brush(wall: ImageBitmap, mid: ImageBitmap, soft: ImageBitmap, window: IntSize, size: Size, corner: Float, density: Float): Lens? =
-        if (!supported || window.width == 0) null else runCatching { make(wall, mid, soft, window, size, corner, density) }.getOrNull()
+        if (!supported || window.width == 0) null else synchronized(cache) {
+            val k = Key(wall, mid, soft, window, size.width.toInt(), size.height.toInt(), corner.toInt(), density)
+            cache[k] ?: runCatching { make(wall, mid, soft, window, size, corner, density) }.getOrNull()?.also { cache[k] = it }
+        }
 
     fun place(lens: Lens, pos: Offset, size: Size) {
         if (Build.VERSION.SDK_INT >= 33) runCatching { (lens.shader as RuntimeShader).setFloatUniform("origin", pos.x, pos.y) }
@@ -94,9 +106,7 @@ half4 main(float2 xy) {
 
     @RequiresApi(33)
     private fun make(wall: ImageBitmap, mid: ImageBitmap, soft: ImageBitmap, window: IntSize, size: Size, corner: Float, density: Float): Lens {
-        // Compiling the shader takes milliseconds; every element used to compile its own copy, so a
-        // page sliding in stalled for a moment. Now it is compiled once and each element gets a cheap copy.
-        val s = RuntimeShader(proto ?: RuntimeShader(SHADER).also { proto = it })
+        val s = RuntimeShader(SHADER)
         // Smooth (linear) sampling: without it the bent picture comes out in steps and colour blocks.
         fun input(img: ImageBitmap) = BitmapShader(img.asAndroidBitmap(), Shader.TileMode.MIRROR, Shader.TileMode.MIRROR)
             .apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
