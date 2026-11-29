@@ -229,6 +229,11 @@ class ScreenshotTest {
     @Test fun playerEdge() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE, "gradient", gradientPalette)
     @Test fun playerFill4() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "four", fourPalette)
     @Test fun playerEdge4() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE, "four", fourPalette)
+    @Test fun playerFillSpotify() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "spotify", spotifyPalette)
+    @Test fun playerEdgeSpotify() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE, "spotify", spotifyPalette)
+    /** Like Spotify: green circle, black around it. */
+    private val spotifyPalette get() = com.aaideas.launcher.ui.Palette(Color(0xFF1DB954), null,
+        field(3, 3) { x, y -> if (x == 1 && y == 1) 0xFF1DB954.toInt() else if (x == 1 || y == 1) 0xFF1AA34A.toInt() else 0xFF121212.toInt() })
     @Test fun playerPlain() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "none", null)
 
     /** An icon's colour picture, as IconProcessor makes it: small, drawn stretched and soft. */

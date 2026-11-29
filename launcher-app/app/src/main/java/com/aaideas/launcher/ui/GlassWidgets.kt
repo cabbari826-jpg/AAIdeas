@@ -308,7 +308,8 @@ private fun PlayerWidget(actions: GlassActions) {
         return
     }
     val pkg = if (demo) "com.spotify.music" else m?.pkg
-    val palette = pkg?.let { LocalAppPalette.current(it) }
+    // Two key colours of the app, softly blended (the full rainbow is for icons).
+    val palette = pkg?.let { LocalAppPalette.current(it) }?.duo
     val tinted = palette != null
     // On the app's colours the text is the icon's glyph colour (white, or dark on light colours); plain glass keeps the usual text colour.
     val text = palette?.ink ?: ink.text

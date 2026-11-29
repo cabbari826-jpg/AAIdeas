@@ -301,7 +301,7 @@ private fun NoticeIcon(n: Live.Note, size: Dp) {
 @Composable
 private fun Bars(playing: Boolean, pkg: String = "") {
     // The playing app's colours, one per bar (studio rule: the same palette everywhere); lavender when unknown.
-    val colors = LocalAppPalette.current(pkg)?.colors?.map { androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) } ?: listOf(Color(0xFF8E8CF8))
+    val colors = LocalAppPalette.current(pkg)?.duo?.colors?.map { androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) } ?: listOf(Color(0xFF8E8CF8))
     var t by remember { mutableLongStateOf(0L) }
     LaunchedEffect(playing) { while (playing) { delay(120); t++ } }
     Canvas(Modifier.size(width = 22.dp, height = 16.dp)) {

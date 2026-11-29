@@ -30,3 +30,16 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Sturdier icon processing (bad monochrome layers ignored, plates peeled, readable glass).
 - Page swipes no longer stolen by the shade swipe.
 - "Отправить значки для проверки" in settings (prototype).
+
+## 0.4
+- Icons match the originals more closely and are cached on disk; Pixel-style app launch animation.
+- Status bar options, automatic text colour, system language (az / ru / en, others fall back to en).
+- Liquid glass refracts properly on any wallpaper.
+- Widgets live on the home pages among the icons (2×2, 4×2, 4×4) and can be stacked and swiped up/down.
+- Own glass widgets: battery of connected devices, player, photo, note, internet speed, calendar, weather, date.
+- Player: follows the playing app, output and source buttons, play time and progress (fill or edge line), the app's two key colours.
+- One app palette everywhere: full colours on icons, two key colours on the player and island.
+- Dynamic island (waterdrop and hole cutouts); over-all-apps island (premium).
+- Clock: 8 fonts, weight, liquid glass digits; editor on long press.
+- Volumetric wallpaper (premium): the photo's subject stands in front of the clock (on-device ML Kit).
+- 120 Hz and a smoothness / battery benchmark in settings.

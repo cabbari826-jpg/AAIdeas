@@ -55,6 +55,17 @@ class Palette(val main: Color, val second: Color? = null, val field: ImageBitmap
         return if (cs.size > 1) Brush.horizontalGradient(cs) else Brush.horizontalGradient(listOf(cs[0], cs[0]))
     }
 
+    /**
+     * The app's two key colours as a soft two-tone palette, for big surfaces (the player and its
+     * progress): the main colour and the one that differs most from it; a one-colour app gets a
+     * deep shade of its own colour. The full colour picture stays for the icons.
+     */
+    val duo: Palette by lazy {
+        val first = colors.firstOrNull() ?: main
+        val other = colors.drop(1).maxByOrNull { dist(it, first) }?.takeIf { dist(it, first) > 0.25f } ?: lerp(first, Color.Black, 0.5f)
+        Palette(first, other, null, ink)
+    }
+
     companion object {
         fun of(icon: GlassIcon?, custom: Int? = null): Palette? = when {
             custom != null -> Palette(Color(custom))
