@@ -61,6 +61,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -509,12 +510,38 @@ fun RoundButton(glyph: androidx.compose.ui.graphics.vector.ImageVector, sizeDp: 
 private fun PhotoWidget(id: Int, actions: GlassActions) {
     val context = LocalContext.current
     val ink = LocalInk.current
-    var img by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(id, actions.photoVersion) { img = withContext(Dispatchers.IO) { GlassStore.photo(context, id)?.asImageBitmap() } }
-    val photo = img
-    if (photo != null) {
-        Box(Modifier.fillMaxSize().clip(WidgetShape).clickable(MutableInteractionSource(), null) { actions.pickPhoto(id) }) {
-            Image(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    // Which photo: re-chosen every half hour (memories of this day first); a soft cross-fade.
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(60_000); clock = System.currentTimeMillis() } }
+    val slot = clock / (30 * 60_000L)
+    var shown by remember { mutableStateOf<Pair<ImageBitmap, Int>?>(null) }
+    com.aaideas.launcher.data.WidgetOptions.version
+    val gallery = !actions.demo && com.aaideas.launcher.data.WidgetOptions.get(context, id) == com.aaideas.launcher.data.GlassStore.GALLERY &&
+        com.aaideas.launcher.data.GlassStore.canReadGallery(context)
+    LaunchedEffect(id, actions.photoVersion, slot, gallery) {
+        shown = withContext(Dispatchers.IO) {
+            if (gallery) return@withContext com.aaideas.launcher.data.GlassStore.fromGallery(context, System.currentTimeMillis(), 900)
+                ?.let { (b, t) -> b.asImageBitmap() to com.aaideas.launcher.data.GlassStore.yearsAgo(t, System.currentTimeMillis()) }
+            val shots = com.aaideas.launcher.data.GlassStore.shots(context, id)
+            val now = System.currentTimeMillis()
+            com.aaideas.launcher.data.GlassStore.pick(shots, now)?.let { s ->
+                com.aaideas.launcher.data.GlassStore.load(s.file, 900)?.asImageBitmap()?.let { it to com.aaideas.launcher.data.GlassStore.yearsAgo(s.taken, now) }
+            }
+        }
+    }
+    val now = shown
+    if (now != null) {
+        Box(Modifier.fillMaxSize().clip(WidgetShape).clickable(MutableInteractionSource(), null) { if (!gallery) actions.pickPhoto(id) }) {
+            androidx.compose.animation.Crossfade(now, animationSpec = androidx.compose.animation.core.tween(600), label = "photo") { (img, _) ->
+                Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+            // A memory says how long ago it was, like «Воспоминания».
+            if (now.second > 0) Text(
+                pluralStringResource(R.plurals.years_ago, now.second, now.second),
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
+                    .clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 10.dp, vertical = 5.dp),
+            )
         }
     } else Card(onClick = { actions.pickPhoto(id) }) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

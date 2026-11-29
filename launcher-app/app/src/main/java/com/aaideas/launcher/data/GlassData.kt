@@ -31,24 +31,131 @@ object GlassStore {
     fun saveNote(context: Context, id: Int, text: String) = sp(context).edit().putString("note$id", text).apply()
 
     private fun photoFile(context: Context, id: Int) = File(context.filesDir, "widget-photo${-id}.jpg")
-    fun photo(context: Context, id: Int): Bitmap? = photoFile(context, id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+    private fun photoDir(context: Context, id: Int) = File(context.filesDir, "widget-photos${-id}").apply { mkdirs() }
 
-    /** Copies the picked photo, at most 1080 px on its long side. */
-    fun savePhoto(context: Context, id: Int, uri: Uri): Boolean = runCatching {
-        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts) }
+    /** One photo of a photo widget: its file and when it was taken (0 if unknown). */
+    class Shot(val file: File, val taken: Long)
+
+    /** The widget's photos: the set picked last (or the single photo of older versions). */
+    fun shots(context: Context, id: Int): List<Shot> {
+        val dir = File(context.filesDir, "widget-photos${-id}")
+        val list = File(dir, "list.txt").takeIf { it.exists() }?.readLines()?.mapNotNull { line ->
+            val p = line.split('\t'); val f = File(dir, p[0])
+            if (f.exists()) Shot(f, p.getOrNull(1)?.toLongOrNull() ?: 0L) else null
+        }.orEmpty()
+        if (list.isNotEmpty()) return list
+        return listOfNotNull(photoFile(context, id).takeIf { it.exists() }?.let { Shot(it, 0L) })
+    }
+
+    /**
+     * The photo to show now. Photos taken on this day in earlier years come first (like
+     * «Воспоминания» on iPhone and Pixel), then the rest; a new one every [stepMs].
+     */
+    fun pick(shots: List<Shot>, now: Long, stepMs: Long = 30 * 60_000L): Shot? {
+        if (shots.isEmpty()) return null
+        val today = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        fun sameDay(t: Long) = t > 0 && java.util.Calendar.getInstance().apply { timeInMillis = t }.let {
+            it.get(java.util.Calendar.MONTH) == today.get(java.util.Calendar.MONTH) && it.get(java.util.Calendar.DAY_OF_MONTH) == today.get(java.util.Calendar.DAY_OF_MONTH) &&
+                it.get(java.util.Calendar.YEAR) < today.get(java.util.Calendar.YEAR)
+        }
+        val memories = shots.filter { sameDay(it.taken) }
+        val pool = memories.ifEmpty { shots }
+        return pool[((now / stepMs) % pool.size).toInt()]
+    }
+
+    /** Years since [taken] when it was this day in an earlier year, else 0. */
+    fun yearsAgo(taken: Long, now: Long): Int {
+        if (taken <= 0) return 0
+        val a = java.util.Calendar.getInstance().apply { timeInMillis = taken }
+        val b = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val same = a.get(java.util.Calendar.MONTH) == b.get(java.util.Calendar.MONTH) && a.get(java.util.Calendar.DAY_OF_MONTH) == b.get(java.util.Calendar.DAY_OF_MONTH)
+        return if (same) (b.get(java.util.Calendar.YEAR) - a.get(java.util.Calendar.YEAR)).coerceAtLeast(0) else 0
+    }
+
+    /** Decodes a photo at about [maxSide] px, enough for the widget and light on memory. */
+    fun load(f: File, maxSide: Int): Bitmap? = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.path, o)
         var sample = 1
-        while (max(opts.outWidth, opts.outHeight) / (sample * 2) >= 1080) sample *= 2
-        val src = context.contentResolver.openInputStream(uri)!!.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        }!!
-        photoFile(context, id).outputStream().use { src.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-        true
-    }.getOrDefault(false)
+        while (max(o.outWidth, o.outHeight) / (sample * 2) >= maxSide) sample *= 2
+        BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
+
+    fun photo(context: Context, id: Int): Bitmap? = pick(shots(context, id), System.currentTimeMillis())?.let { load(it.file, 1080) }
+
+    // --- Whole gallery (the owner's choice per widget; needs the photos permission) -----------
+    const val GALLERY = "gallery"
+    val galleryPermission: String get() = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_EXTERNAL_STORAGE
+    fun canReadGallery(context: Context) = context.checkSelfPermission(galleryPermission) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+        (android.os.Build.VERSION.SDK_INT >= 34 && context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+
+    /**
+     * From the phone's gallery: photos taken on this day in earlier years (memories) when there
+     * are any, otherwise the last month's photos; the one for this half hour, with its date.
+     */
+    fun fromGallery(context: Context, now: Long, maxSide: Int): Pair<Bitmap, Long>? = runCatching {
+        val cr = context.contentResolver
+        val uri = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val cols = arrayOf(android.provider.MediaStore.Images.Media._ID, android.provider.MediaStore.Images.Media.DATE_TAKEN)
+        fun query(from: Long, to: Long): List<Pair<Long, Long>> {
+            val out = ArrayList<Pair<Long, Long>>()
+            cr.query(uri, cols, "${android.provider.MediaStore.Images.Media.DATE_TAKEN} >= ? AND ${android.provider.MediaStore.Images.Media.DATE_TAKEN} < ?",
+                arrayOf(from.toString(), to.toString()), "${android.provider.MediaStore.Images.Media.DATE_TAKEN} DESC")?.use { c ->
+                while (c.moveToNext() && out.size < 200) out += c.getLong(0) to c.getLong(1)
+            }
+            return out
+        }
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val memories = ArrayList<Pair<Long, Long>>()
+        for (y in 1..15) {
+            val day = (cal.clone() as java.util.Calendar).apply { add(java.util.Calendar.YEAR, -y) }
+            memories += query(day.timeInMillis, day.timeInMillis + 86_400_000L)
+        }
+        val pool = memories.ifEmpty { query(now - 30L * 86_400_000L, now) }
+        if (pool.isEmpty()) return null
+        val (id, taken) = pool[((now / (30 * 60_000L)) % pool.size).toInt()]
+        val item = android.content.ContentUris.withAppendedId(uri, id)
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 29) cr.loadThumbnail(item, android.util.Size(maxSide, maxSide), null)
+            else cr.openInputStream(item)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4 }) }!!
+        bmp to taken
+    }.getOrNull()
+
+    /** Copies the picked photos (each at most 1080 px on its long side) with the date each was taken. */
+    fun savePhotos(context: Context, id: Int, uris: List<Uri>): Boolean {
+        if (uris.isEmpty()) return false
+        val dir = photoDir(context, id)
+        dir.listFiles()?.forEach { it.delete() }
+        photoFile(context, id).delete()
+        val lines = ArrayList<String>()
+        uris.forEachIndexed { i, uri ->
+            runCatching {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, opts) }
+                var sample = 1
+                while (max(opts.outWidth, opts.outHeight) / (sample * 2) >= 1080) sample *= 2
+                var src = context.contentResolver.openInputStream(uri)!!.use {
+                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                }!!
+                val exif = context.contentResolver.openInputStream(uri)!!.use { android.media.ExifInterface(it) }
+                // Photos keep their turn (a phone held upright).
+                val turn = when (exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f }
+                if (turn != 0f) src = Bitmap.createBitmap(src, 0, 0, src.width, src.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+                val taken = (exif.getAttribute(android.media.ExifInterface.TAG_DATETIME_ORIGINAL) ?: exif.getAttribute(android.media.ExifInterface.TAG_DATETIME))?.let {
+                    runCatching { java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US).parse(it)?.time }.getOrNull()
+                } ?: 0L
+                val name = "p$i.jpg"
+                File(dir, name).outputStream().use { src.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+                lines += "$name\t$taken"
+            }
+        }
+        File(dir, "list.txt").writeText(lines.joinToString("\n"))
+        return lines.isNotEmpty()
+    }
 
     fun forget(context: Context, id: Int) {
         sp(context).edit().remove("note$id").apply()
         photoFile(context, id).delete()
+        File(context.filesDir, "widget-photos${-id}").deleteRecursively()
     }
 }
 

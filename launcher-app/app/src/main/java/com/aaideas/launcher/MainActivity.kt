@@ -158,6 +158,24 @@ internal fun widgetOptions(id: Int, size: com.aaideas.launcher.data.WidgetSize):
                 now, { opts.set(ctx, id, it.name) },
             )
         })
+        com.aaideas.launcher.data.GlassKind.PHOTO -> ({
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            opts.version
+            val store = com.aaideas.launcher.data.GlassStore
+            val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+                if (ok || store.canReadGallery(ctx)) opts.set(ctx, id, store.GALLERY)
+            }
+            val gallery = opts.get(ctx, id) == store.GALLERY
+            com.aaideas.launcher.ui.ChoiceRow(
+                androidx.compose.ui.res.stringResource(R.string.wo_photos),
+                listOf(false to androidx.compose.ui.res.stringResource(R.string.wo_picked), true to androidx.compose.ui.res.stringResource(R.string.wo_gallery)),
+                gallery, { g ->
+                    if (!g) opts.set(ctx, id, "picked")
+                    else if (store.canReadGallery(ctx)) opts.set(ctx, id, store.GALLERY)
+                    else ask.launch(store.galleryPermission)
+                },
+            )
+        })
         else -> null
     }
 }
@@ -399,10 +417,11 @@ class MainActivity : ComponentActivity() {
         // The launcher's own widgets: their photo picker and the permissions they may ask for.
         var widgetPhotoFor by remember { mutableIntStateOf(0) }
         var widgetPhotoVersion by remember { mutableIntStateOf(0) }
-        val widgetPhotoPick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        // Several photos at once: the widget changes them and puts this day's memories first.
+        val widgetPhotoPick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris: List<Uri> ->
             val id = widgetPhotoFor
-            if (uri != null && id != 0) scope.launch {
-                if (withContext(Dispatchers.IO) { com.aaideas.launcher.data.GlassStore.savePhoto(context, id, uri) }) widgetPhotoVersion++
+            if (uris.isNotEmpty() && id != 0) scope.launch {
+                if (withContext(Dispatchers.IO) { com.aaideas.launcher.data.GlassStore.savePhotos(context, id, uris) }) widgetPhotoVersion++
             }
         }
         var permVersion by remember { mutableIntStateOf(0) }

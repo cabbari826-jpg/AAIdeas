@@ -236,4 +236,13 @@
     <string name="gw_wifi">Wi‑Fi</string>
     <string name="gw_bt">Bluetooth</string>
     <string name="gw_data">Моб. данные</string>
+    <plurals name="years_ago">
+        <item quantity="one">%d год назад</item>
+        <item quantity="few">%d года назад</item>
+        <item quantity="many">%d лет назад</item>
+        <item quantity="other">%d года назад</item>
+    </plurals>
+    <string name="wo_photos">Фото</string>
+    <string name="wo_picked">Выбранные</string>
+    <string name="wo_gallery">Вся галерея</string>
 </resources>

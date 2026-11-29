@@ -236,4 +236,11 @@
     <string name="gw_wifi">Wi‑Fi</string>
     <string name="gw_bt">Bluetooth</string>
     <string name="gw_data">Mobil data</string>
+    <plurals name="years_ago">
+        <item quantity="one">%d il əvvəl</item>
+        <item quantity="other">%d il əvvəl</item>
+    </plurals>
+    <string name="wo_photos">Fotolar</string>
+    <string name="wo_picked">Seçilmiş</string>
+    <string name="wo_gallery">Bütün qalereya</string>
 </resources>
