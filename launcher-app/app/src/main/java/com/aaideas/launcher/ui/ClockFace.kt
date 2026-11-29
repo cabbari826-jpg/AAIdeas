@@ -515,7 +515,9 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
         ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> listOf(a.copy(alpha = 0.5f), b.copy(alpha = 0.4f)) }
     }
     val shadow = softShadow(true, px, look.shadow)
-    val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.16f)), Offset.Zero, Offset.Infinite)
+    // Top to bottom, the same on every digit: a diagonal across the whole clock left the right
+    // digits dull and grey (owner, 29.11: «40» looked worse than «20»).
+    val rimBrush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.4f)))
     val shape = remember(outline) { outline.asComposePath() }
     // Light and depth on the inner edges: the outline's stroke, blurred, shifted, kept inside the glass.
     val bevel = remember(outline, edge) {
