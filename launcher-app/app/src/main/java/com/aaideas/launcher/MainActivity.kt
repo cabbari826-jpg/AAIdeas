@@ -124,6 +124,7 @@ private sealed interface Overlay {
     data class HomeMenu(val page: Int) : Overlay
     data object MediaSources : Overlay
     data object Clock : Overlay
+    data object Doubles : Overlay
 }
 
 /** The tile that grows out of a tapped icon while its app starts. */
@@ -646,8 +647,29 @@ class MainActivity : ComponentActivity() {
                             },
                             maxHz = maxHz,
                             onClock = { overlay = Overlay.Clock },
+                            onDoubles = { overlay = Overlay.Doubles },
                         ),
                     )
+                    Overlay.Doubles -> {
+                        val version = Live.shownVersion
+                        val apps = remember(version, repo.apps, repo.icons) {
+                            val fixed = Live.fixedApps(context)
+                            Live.shownApps(context).filter { it.pkg != packageName && it.pkg != "android" && it.pkg != "com.android.systemui" }.map { s ->
+                                val e = repo.apps.firstOrNull { it.packageName == s.pkg }
+                                val label = e?.label ?: runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(s.pkg, 0)).toString() }.getOrDefault(s.pkg)
+                                com.aaideas.launcher.ui.DoubleApp(s.pkg, label, e?.let { repo.icons[it.key] }, e?.let { prefs.colors[it.key] }, s.pkg in fixed)
+                            }
+                        }
+                        com.aaideas.launcher.ui.DoublesOverlay(
+                            apps, notificationAccess,
+                            onOpen = { pkg ->
+                                Live.markFixed(context, pkg)
+                                safeStart(Live.notificationSettings(Live.Shown(pkg, null)))
+                            },
+                            onAccess = { safeStart(Live.accessIntent()) },
+                            onBack = { overlay = Overlay.Settings },
+                        )
+                    }
                     Overlay.WidgetPicker -> {
                         var choices by remember { mutableStateOf<List<WidgetChoice>?>(null) }
                         LaunchedEffect(Unit) { choices = widgets.glassChoices() + withContext(Dispatchers.Default) { widgets.choices() } }

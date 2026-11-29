@@ -199,4 +199,14 @@
     <string name="af_buds">НАУШНИКИ</string>
     <string name="design_analog">Стрелочные</string>
     <string name="design_digital">Цифровые</string>
+    <string name="doubles_title">Убрать двойные уведомления</string>
+    <string name="doubles_header">Двойные уведомления</string>
+    <string name="doubles_how">КАК ЭТО РАБОТАЕТ</string>
+    <string name="doubles_hint">Android не даёт лаунчеру прятать всплывающие окна других приложений, поэтому одно уведомление видно дважды: в островке и вверху экрана. Откройте приложение ниже и выключите у него всплывающие уведомления. Само уведомление останется в островке и в шторке.</string>
+    <string name="doubles_realme">На realme и OPPO этот переключатель называется «Баннеры». На Xiaomi — «Всплывающие уведомления», на Samsung — «Всплывающие».</string>
+    <string name="doubles_apps">ПРИЛОЖЕНИЯ</string>
+    <string name="doubles_open">Открыть</string>
+    <string name="doubles_checked">Уже открывали</string>
+    <string name="doubles_empty">Приложения появятся здесь, как только островок покажет их уведомления.</string>
+    <string name="doubles_no_access">Включите доступ к уведомлениям, чтобы островок мог их показывать.</string>
 </resources>

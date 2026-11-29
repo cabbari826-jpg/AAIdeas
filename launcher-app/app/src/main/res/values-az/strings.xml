@@ -199,4 +199,14 @@
     <string name="af_buds">QULAQLIQ</string>
     <string name="design_analog">Əqrəbli</string>
     <string name="design_digital">Rəqəmsal</string>
+    <string name="doubles_title">Təkrar bildirişləri aradan qaldır</string>
+    <string name="doubles_header">Təkrar bildirişlər</string>
+    <string name="doubles_how">NECƏ İŞLƏYİR</string>
+    <string name="doubles_hint">Android başqa tətbiqlərin açılan pəncərələrini gizlətməyə icazə vermir, ona görə eyni bildiriş iki dəfə görünür: adada və ekranın yuxarısında. Aşağıdakı tətbiqi açın və onun açılan bildirişlərini söndürün. Bildiriş özü adada və pərdədə qalacaq.</string>
+    <string name="doubles_realme">realme və OPPO-da bu açar «Bannerlər» adlanır. Xiaomi-də «Üzən bildirişlər», Samsung-da «Açılan pəncərə».</string>
+    <string name="doubles_apps">TƏTBİQLƏR</string>
+    <string name="doubles_open">Aç</string>
+    <string name="doubles_checked">Artıq açılıb</string>
+    <string name="doubles_empty">Ada bildirişlərini göstərən kimi tətbiqlər burada görünəcək.</string>
+    <string name="doubles_no_access">Adanın bildirişləri göstərməsi üçün bildiriş icazəsini açın.</string>
 </resources>

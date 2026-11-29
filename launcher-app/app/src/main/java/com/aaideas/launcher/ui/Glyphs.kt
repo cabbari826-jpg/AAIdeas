@@ -97,6 +97,7 @@ object Glyphs {
     val Right = line("M5 12h14", "M13 6l6 6-6 6")
     val Speaker = line("M4 9h4l5-4v14l-5-4H4z", "M16.5 8.5a5 5 0 0 1 0 7", "M19 6a8.5 8.5 0 0 1 0 12")
     val Swap = line("M4 8h13", "M14 4l4 4-4 4", "M20 16H7", "M10 12l-4 4 4 4")
+    val Bell = line("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z", "M10 20.5a2 2 0 0 0 4 0")
     val Refresh = line("M20 12a8 8 0 1 1-2.3-5.6", "M20 4v5h-5")
 }
 

@@ -200,4 +200,14 @@
     <string name="af_buds">BUDS</string>
     <string name="design_analog">Analog</string>
     <string name="design_digital">Digital</string>
+    <string name="doubles_title">Remove double notifications</string>
+    <string name="doubles_header">Double notifications</string>
+    <string name="doubles_how">HOW IT WORKS</string>
+    <string name="doubles_hint">Android doesn\'t let a launcher hide other apps\' pop-ups, so one notification shows twice: in the island and at the top of the screen. Open an app below and turn off its pop-up notifications. The notification itself stays in the island and in the shade.</string>
+    <string name="doubles_realme">On realme and OPPO the switch is called «Banners». On Xiaomi it is «Floating notifications», on Samsung «Pop-up style».</string>
+    <string name="doubles_apps">APPS</string>
+    <string name="doubles_open">Open</string>
+    <string name="doubles_checked">Opened</string>
+    <string name="doubles_empty">Apps will appear here once the island shows their notifications.</string>
+    <string name="doubles_no_access">Turn on notification access so the island can show notifications.</string>
 </resources>

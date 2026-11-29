@@ -60,6 +60,8 @@ class SettingsUi(
     val premium: Boolean = false,
     val maxHz: Int = 60,
     val onClock: () -> Unit = {},
+    /** Opens «Убрать двойные уведомления». */
+    val onDoubles: () -> Unit = {},
 )
 
 @Composable
@@ -114,6 +116,8 @@ fun SettingsOverlay(ui: SettingsUi) {
             Sep()
             MenuRow(Glyphs.Info, stringResource(R.string.access_row), ink.text, ui.onAccess,
                 trailing = stringResource(if (ui.notificationAccess) R.string.on else R.string.off))
+            Sep()
+            MenuRow(Glyphs.Bell, stringResource(R.string.doubles_title), ink.text, ui.onDoubles)
         }
 
         Card(stringResource(R.string.sec_smooth)) {

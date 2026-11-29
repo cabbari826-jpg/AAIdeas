@@ -183,6 +183,49 @@ object Live {
     }
 
     // --- notifications -----------------------------------------------------------------
+    /** An app whose notifications the island has shown, with the channel of the newest one. */
+    class Shown(val pkg: String, val channel: String?)
+    private var shownStore: android.content.SharedPreferences? = null
+    /** Bumped when [shownApps] changes, so the settings list redraws. */
+    var shownVersion by mutableStateOf(0); private set
+
+    internal fun startShown(context: Context) { shownStore = context.getSharedPreferences("island_apps", Context.MODE_PRIVATE) }
+
+    /**
+     * Apps the island has shown, newest first. Android lets no app hide another app's pop-ups,
+     * so Settings lists these and opens each one's notification settings to switch them off there.
+     */
+    fun shownApps(context: Context): List<Shown> =
+        context.getSharedPreferences("island_apps", Context.MODE_PRIVATE).getString("apps", "").orEmpty()
+            .split(',').filter { it.isNotEmpty() }.map { e -> e.split('|', limit = 2).let { Shown(it[0], it.getOrNull(1)?.takeIf { c -> c.isNotEmpty() }) } }
+
+    /** Apps the owner already opened from that list. */
+    fun fixedApps(context: Context): Set<String> =
+        context.getSharedPreferences("island_apps", Context.MODE_PRIVATE).getString("fixed", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+
+    fun markFixed(context: Context, pkg: String) {
+        val sp = context.getSharedPreferences("island_apps", Context.MODE_PRIVATE)
+        sp.edit().putString("fixed", (fixedApps(context) + pkg).joinToString(",")).apply()
+        shownVersion++
+    }
+
+    /** Android's notification page of the app, where its pop-ups (banners) are switched off for all its channels. */
+    fun notificationSettings(s: Shown): Intent =
+        if (android.os.Build.VERSION.SDK_INT >= 26) Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, s.pkg)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", s.pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    private fun rememberShown(sbn: StatusBarNotification) {
+        val sp = shownStore ?: return
+        val channel = (if (android.os.Build.VERSION.SDK_INT >= 26) sbn.notification.channelId else null).orEmpty().replace(",", "").replace("|", "")
+        val old = sp.getString("apps", "").orEmpty()
+        val entry = "${sbn.packageName}|$channel"
+        if (old == entry || old.startsWith("$entry,")) return
+        val list = (listOf(entry) + old.split(',').filter { it.isNotEmpty() && it.substringBefore('|') != sbn.packageName }).take(30)
+        sp.edit().putString("apps", list.joinToString(",")).apply()
+        shownVersion++
+    }
+
     internal fun posted(sbn: StatusBarNotification, ownPackage: String) {
         val n = sbn.notification
         val x = n.extras
@@ -191,14 +234,15 @@ object Live {
         val chrono = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER)
         val down = android.os.Build.VERSION.SDK_INT >= 24 && x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
         when {
-            n.category == Notification.CATEGORY_CALL && sbn.isOngoing ->
-                call = Running(title, text, n.`when`, false, sbn.packageName, n.contentIntent)
+            n.category == Notification.CATEGORY_CALL && sbn.isOngoing -> {
+                call = Running(title, text, n.`when`, false, sbn.packageName, n.contentIntent); rememberShown(sbn)
+            }
             (n.category == Notification.CATEGORY_STOPWATCH || n.category == Notification.CATEGORY_ALARM || (chrono && sbn.isOngoing)) &&
                 n.category != Notification.CATEGORY_CALL && n.category != Notification.CATEGORY_TRANSPORT ->
-                timer = Running(title, text, n.`when`, down, sbn.packageName, n.contentIntent)
+                { timer = Running(title, text, n.`when`, down, sbn.packageName, n.contentIntent); rememberShown(sbn) }
             n.category == Notification.CATEGORY_TRANSPORT || sbn.isOngoing -> Unit
             sbn.packageName == ownPackage || n.flags and Notification.FLAG_GROUP_SUMMARY != 0 || title.isEmpty() -> Unit
-            else -> latest = Note(sbn.key, sbn.packageName, title, text, n.smallIcon, sbn.postTime, n.contentIntent)
+            else -> { latest = Note(sbn.key, sbn.packageName, title, text, n.smallIcon, sbn.postTime, n.contentIntent); rememberShown(sbn) }
         }
     }
 
@@ -228,6 +272,7 @@ class LiveListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Live.connected = true
+        Live.startShown(this)
         Live.startMedia(this)
         getSharedPreferences("launcher", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsListener)
         syncOverlay()

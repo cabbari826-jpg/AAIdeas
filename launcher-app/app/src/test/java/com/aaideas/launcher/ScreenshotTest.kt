@@ -428,6 +428,32 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/media-sources.png")
     }
 
+    /** «Убрать двойные уведомления»: the explanation card and the apps the island has shown. */
+    @Test fun doubles() = doublesShot("doubles.png")
+    @Test @Config(qualifiers = "az-w412dp-h892dp-xxhdpi") fun doublesAz() = doublesShot("doubles-az.png")
+    @Test @Config(qualifiers = "en-w412dp-h892dp-xxhdpi") fun doublesEn() = doublesShot("doubles-en.png")
+    @Test fun doublesEmpty() {
+        rule.setContent { Frame { com.aaideas.launcher.ui.DoublesOverlay(emptyList(), true, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/doubles-empty.png")
+    }
+
+    private fun doublesShot(name: String) {
+        val list = listOf(7 to false, 9 to true, 2 to false, 4 to false).map { (i, f) ->
+            com.aaideas.launcher.ui.DoubleApp(apps[i].packageName, apps[i].label, icons[apps[i].key], null, f)
+        }
+        rule.setContent { Frame { com.aaideas.launcher.ui.DoublesOverlay(list, true, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/$name")
+    }
+
+    @Test fun settingsDoubles() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { SettingsOverlay(SettingsUi(prefs, previews, emptyList(), false, {}, {}, {}, {}, maxHz = 120)) } }
+        rule.onNodeWithText("Убрать двойные уведомления").performScrollTo()
+        rule.onRoot().captureRoboImage("screenshots/settings-doubles.png")
+    }
+
     private fun art(): androidx.compose.ui.graphics.ImageBitmap = Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply {
         val c = Canvas(this); val p = Paint(Paint.ANTI_ALIAS_FLAG)
         p.shader = android.graphics.LinearGradient(0f, 0f, 120f, 120f, 0xFFB45309.toInt(), 0xFF7C2D12.toInt(), android.graphics.Shader.TileMode.CLAMP)
