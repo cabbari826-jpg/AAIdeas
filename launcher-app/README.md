@@ -60,6 +60,14 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Long press on the clock edits only the clock; full pages sit on strongly blurred wallpaper; menus fade in place instead of growing from the corner; Inter is the default clock font.
 - Settings → Островок → «Убрать двойные уведомления»: the apps the island showed, each opening its Android notification page to switch off pop-ups.
 
+## 0.9
+- The clock is placed like a widget: hold it for its menu (three sizes, its style, move up or down) or drag it to another row.
+- Widgets drop on any cell of the grid (the nearest free one if it is taken). Holding a widget lifts it; its menu opens only after holding still a little longer.
+- Widget list: previews only show the widget, a tap adds it (the photo widget could not be added). The note ends typing with «Готово», a tap elsewhere, Back or a page change.
+- Icons beside a widget keep the usual row spacing. The 4×4 speed card shows the last minute as a graph, download, upload and ping. The battery card finds connected Bluetooth devices through Android's audio profiles and the charge they report.
+- Island: a margin from the screen's top, the same margin round the camera, a round cover inset equally; opens and closes quickly with a spring, stays between tracks and while seeking; the over-apps window no longer resizes on every frame.
+- «Высокие» clock nearly the full width.
+
 ## 0.8
 - Two clocks made of glass: «Высокие» (narrow numerals filling the clock's height) and «Объём» (heavy numerals of thick glass, light on their edges, the wallpaper bent more near them). A «Стекло» slider goes from clear glass to solid colour, for these and any liquid-glass clock.
 - Glass numerals are drawn from one merged outline: no more lines inside digits such as the 4.
