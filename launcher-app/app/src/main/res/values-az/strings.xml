@@ -230,4 +230,5 @@
     <string name="gw_upload">Göndərmə</string>
     <string name="gw_ping_label">Ping</string>
     <string name="gw_last_min">son dəqiqə</string>
+    <string name="gw_devices_allow">İcazə ver</string>
 </resources>

@@ -285,7 +285,7 @@ private fun BatteryWidget(actions: GlassActions) {
                 if (!allowed) Box(
                     Modifier.weight(1f).clickable(MutableInteractionSource(), null, onClick = actions.askBluetooth),
                     contentAlignment = Alignment.Center,
-                ) { Ring(0f, Glyphs.Bluetooth, "+", stringResource(R.string.gw_devices), false) }
+                ) { Ring(0f, Glyphs.Bluetooth, stringResource(R.string.gw_devices_allow), stringResource(R.string.gw_devices), false) }
             }
             Spacer(Modifier.weight(1f))
         }

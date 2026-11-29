@@ -70,8 +70,15 @@ object Wallpaper {
         }!!
         val out = centerCrop(src, w, h)
         photoFile(context).outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        // How much the photo had to be enlarged to fill the screen: the glass lens softens its
+        // refraction for a low-resolution picture instead of magnifying its steps.
+        val stretch = max(w / opts.outWidth.toFloat(), h / opts.outHeight.toFloat())
+        context.getSharedPreferences("wall_meta", Context.MODE_PRIVATE).edit().putFloat("stretch", stretch).apply()
         true
     }.getOrDefault(false)
+
+    /** How much the chosen photo is enlarged on this screen (1 = it has the screen's resolution or more). */
+    fun photoStretch(context: Context): Float = context.getSharedPreferences("wall_meta", Context.MODE_PRIVATE).getFloat("stretch", 1f).coerceAtLeast(1f)
 
     private fun loadPhoto(context: Context, w: Int, h: Int): Bitmap? {
         val f = photoFile(context)

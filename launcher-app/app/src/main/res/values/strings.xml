@@ -231,4 +231,5 @@
     <string name="gw_upload">Upload</string>
     <string name="gw_ping_label">Ping</string>
     <string name="gw_last_min">last minute</string>
+    <string name="gw_devices_allow">Allow</string>
 </resources>

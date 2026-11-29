@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
@@ -297,7 +296,7 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
             ClockDesign.TALL -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
                 Spacer(Modifier.height(dateDp * 0.5f))
-                TallDigits(time, w * 0.94f * min(k, 1f), (h - dateH * 1.6f) * 0.96f, look, p)
+                TallDigits(time, w * 0.92f * min(k, 1f), (h - dateH * 1.6f) * 0.86f, look, p)
             }
             ClockDesign.BOLD -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
@@ -428,20 +427,49 @@ private fun TallDigits(text: String, w: Dp, h: Dp, look: ClockLook, p: Paint) {
     val base = TextStyle(fontFamily = fam, fontWeight = FontWeight(look.wght), fontFeatureSettings = "tnum")
     val fitted = remember(text, look.face, look.wght, wPx, hPx) {
         val paint = glyphPaint(resolver, base, 400f)
-        val raw = android.graphics.Path()
-        paint.getTextPath(text, 0, text.length, 0f, 0f, raw)
-        val b = android.graphics.RectF(); raw.computeBounds(b, true)
-        if (b.isEmpty) return@remember raw to android.graphics.RectF(0f, 0f, 1f, 1f)
-        // Across nearly the whole width (owner, 29.11: «часы слишком маленькие»): a condensed face
-        // is widened up to half again, never squeezed past the width there is.
-        val sy = hPx / b.height()
-        val sx = min(sy * 1.5f, wPx / b.width())
-        raw.transform(android.graphics.Matrix().apply { setTranslate(-b.left, -b.top); postScale(sx, sy) })
-        merge(raw) to android.graphics.RectF(0f, 0f, b.width() * sx, hPx)
+        val parts = text.split(':')
+        val hh = parts.first(); val mm = parts.getOrElse(1) { "" }
+        fun path(t: String) = android.graphics.Path().also { paint.getTextPath(t, 0, t.length, 0f, 0f, it) }
+        // The digits' height from a "0", so the clock keeps one height whatever the time is.
+        val cap = android.graphics.RectF().also { path("0").computeBounds(it, true) }
+        if (cap.isEmpty) return@remember android.graphics.Path() to android.graphics.RectF(0f, 0f, 1f, 1f)
+        val advH = paint.measureText(hh); val advM = paint.measureText(mm)
+        val advC = paint.measureText(":")
+        // Tall: the digits fill the height. A condensed face is widened a little at most, so the
+        // strokes keep even weight (owner, 29.11: stretched half again, the 3 and 0 differed).
+        val sy = hPx / cap.height()
+        val sx = min(sy * 1.12f, wPx / (advH + advC + advM))
+        val m = android.graphics.Matrix()
+        val out = android.graphics.Path()
+        m.setTranslate(0f, -cap.top); m.postScale(sx, sy)
+        out.addPath(path(hh).apply { transform(m) })
+        m.setTranslate(advH + advC, -cap.top); m.postScale(sx, sy)
+        out.addPath(path(mm).apply { transform(m) })
+        // The colon from the font's own dots, kept round (scaled evenly) and centred on the digits'
+        // height, the two dots the same distance above and below the middle (owner: «двоеточие неправильное»).
+        val colon = path(":")
+        val cb = android.graphics.RectF().also { colon.computeBounds(it, true) }
+        if (!cb.isEmpty) {
+            val mid = (cb.top + cb.bottom) / 2f
+            fun half(top: Boolean) = android.graphics.Path().also {
+                val r = android.graphics.Path().apply { addRect(cb.left - 1, if (top) cb.top - 1 else mid, cb.right + 1, if (top) mid else cb.bottom + 1, android.graphics.Path.Direction.CW) }
+                it.op(colon, r, android.graphics.Path.Op.INTERSECT)
+            }
+            val cx = (advH + advC / 2f) * sx
+            for (top in listOf(true, false)) {
+                val dot = half(top)
+                val db = android.graphics.RectF().also { dot.computeBounds(it, true) }
+                if (db.isEmpty) continue
+                val y = hPx / 2f + (if (top) -1 else 1) * hPx * 0.17f
+                m.setTranslate(-db.centerX(), -db.centerY()); m.postScale(sx, sx); m.postTranslate(cx, y)
+                out.addPath(dot.apply { transform(m) })
+            }
+        }
+        merge(out) to android.graphics.RectF(0f, 0f, (advH + advC + advM) * sx, hPx)
     }
     val (outline, box) = fitted
     // Effects scale with the strokes, which stay thin however tall the digits grow.
-    GlassBody(outline, with(density) { box.width().toDp() }, h, min(hPx * 0.4f, box.width() / text.length * 1.1f), look, p)
+    GlassBody(outline, with(density) { box.width().toDp() }, h, min(hPx * 0.4f, box.width() / text.length * 1.3f), look, p)
 }
 
 private fun glyphPaint(resolver: androidx.compose.ui.text.font.FontFamily.Resolver, base: TextStyle, px: Float): android.graphics.Paint {
@@ -480,7 +508,7 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
     val clear = look.clear / 100f
     // The glass takes the tone as its tint: clear, the wallpaper's colours, frosted white, smoked, or the owner's colour.
     val frost = when (look.tone) {
-        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))
+        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.22f))
         ClockTone.WALL -> listOf(wall.first.copy(alpha = 0.45f), wall.second.copy(alpha = 0.32f))
         ClockTone.WHITE -> listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.44f), Color.White.copy(alpha = 0.54f))
         ClockTone.BLACK -> listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.46f), Color.Black.copy(alpha = 0.4f))
@@ -497,24 +525,20 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
         }
         soft(android.graphics.Color.argb(190, 255, 255, 255)) to soft(android.graphics.Color.argb(36, 8, 30, 46))
     }
+    val outside = remember(outline) { android.graphics.Path(outline).apply { fillType = android.graphics.Path.FillType.INVERSE_WINDING } }
+    val cutter = remember {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT) }
+    }
+    val body = remember(img, backdrop.window) { img?.takeIf { backdrop.window.width > 0 }?.let { GlassEngine.Fill(it, backdrop.window) } }
+    val rimFill = remember(img, backdrop.window) { img?.takeIf { backdrop.window.width > 0 }?.let { GlassEngine.Fill(it, backdrop.window) } }
     Box(Modifier.onGloballyPositioned { pos = it.positionInWindow() }) {
         Canvas(Modifier.size(w, h)) {
             // Made while drawing: the position changes every frame of a page turn, and reading it
             // here only redraws (reading it in composition rebuilt the whole clock each frame).
             val at = pos
-            fun lens(mag: Float, lift: Float) = object : ShaderBrush() {
-                override fun createShader(size: Size): Shader {
-                    if (img == null || backdrop.window.width == 0) return android.graphics.LinearGradient(0f, 0f, 1f, 1f, 0x55FFFFFF, 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
-                    val s = ImageShader(img, TileMode.Clamp, TileMode.Clamp)
-                    val scale = backdrop.window.width / img.width.toFloat()
-                    s.setLocalMatrix(Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(-at.x, -at.y)
-                        postScale(mag, mag, size.width / 2f, size.height / 2f + size.height * lift)
-                    })
-                    return s
-                }
-            }
+            // The same wallpaper fill as all other glass (one engine), magnified like thick glass.
+            fun lens(f: GlassEngine.Fill?, mag: Float, lift: Float): Brush =
+                f?.place(at, mag, Offset(size.width / 2f, size.height / 2f + size.height * lift)) ?: SolidColor(Color.White.copy(alpha = 0.3f))
             if (shadow != null) drawIntoCanvas { c ->
                 // The shadow only, outside the glass: the body is cut out of it.
                 val sp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -526,11 +550,16 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
                 drawPath(shape, Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
                 c.restore()
             }
-            clipPath(shape) {
+            // Drawn in a layer and cut to the outline at the end: the cut is smoothed, a clip is not.
+            drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint()) }
+            run {
                 // The body: the wallpaper behind, magnified a little.
-                drawPath(shape, brush = lens(1.12f, 0.06f))
+                drawPath(shape, brush = lens(body, 1.18f, 0.07f))
                 // Near the edges the glass curves away and bends the light more.
-                drawPath(shape, brush = lens(1.45f, 0.1f), style = Stroke(edge * 1.6f), alpha = 0.9f)
+                // Near the edges the glass curves away: it shows the world around it, smaller and
+                // shifted (refraction), then darkens a touch where the glass is thickest.
+                drawPath(shape, brush = lens(rimFill, 0.8f, -0.04f), style = Stroke(edge * 2.2f))
+                drawPath(shape, Color(0xFF06223A).copy(alpha = 0.22f), style = Stroke(edge * 1.3f))
                 // Frost, whiter at the top as light falls on glass.
                 drawPath(shape, brush = Brush.verticalGradient(frost))
                 // Volume: light caught on the top-left inner edges, depth on the bottom-right.
@@ -541,6 +570,11 @@ private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, l
                 }
                 // Toward solid: the clock's own colour over the glass.
                 if (clear < 1f) drawPath(shape, brush = p.brush, alpha = 1f - clear)
+            }
+            drawIntoCanvas { c ->
+                // Everything outside the outline is wiped, with a smoothed edge.
+                c.nativeCanvas.drawPath(outside, cutter)
+                c.restore()
             }
             // The rim: a thin bright line just outside the outline, brightest where the light comes from.
             drawIntoCanvas { c ->

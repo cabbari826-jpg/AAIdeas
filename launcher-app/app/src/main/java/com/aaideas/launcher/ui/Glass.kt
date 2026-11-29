@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
@@ -42,6 +41,35 @@ val LocalGlass = staticCompositionLocalOf { GlassStyle(0.11f, 0.9f) }
 val LocalInk = staticCompositionLocalOf { Ink(Color(0xFF1B1F24), Color(0x66FFFFFF)) }
 
 val IconShape = RoundedCornerShape(30)
+
+/**
+ * The one glass engine every part of the launcher draws with (icons, widgets, dock, search,
+ * menus, the clock): the same wallpaper sampling, smoothing and lens, so glass looks the same
+ * everywhere (owner, 29.11: «движок стекла должен быть один»).
+ */
+object GlassEngine {
+    /**
+     * The wallpaper (sharp or blurred) as it lies behind an element, as a brush that fills any
+     * outline with smoothed edges. Made once; [place] moves it as the element moves (pages
+     * scrolling), without making anything new on each frame.
+     */
+    class Fill(img: ImageBitmap, private val window: IntSize) {
+        private val k = if (img.width == 0) 1f else window.width / img.width.toFloat()
+        private val shader = androidx.compose.ui.graphics.ImageShader(img, androidx.compose.ui.graphics.TileMode.Mirror, androidx.compose.ui.graphics.TileMode.Mirror).also {
+            // Smooth (bilinear) sampling, so a stretched low-resolution photo never shows steps.
+            if (android.os.Build.VERSION.SDK_INT >= 33) (it as? android.graphics.BitmapShader)?.filterMode = android.graphics.BitmapShader.FILTER_MODE_LINEAR
+        }
+        private val m = android.graphics.Matrix()
+        val brush = androidx.compose.ui.graphics.ShaderBrush(shader)
+        /** [magnify] around [center] (in the element): glass that is thick in the middle, like the clock's digits. */
+        fun place(pos: Offset, magnify: Float = 1f, center: Offset = Offset.Zero): androidx.compose.ui.graphics.ShaderBrush {
+            m.setScale(k, k); m.postTranslate(-pos.x, -pos.y)
+            if (magnify != 1f) m.postScale(magnify, magnify, center.x, center.y)
+            shader.setLocalMatrix(m)
+            return brush
+        }
+    }
+}
 
 /**
  * Glass: the blurred wallpaper behind this element, a white sheen, an optional
@@ -95,38 +123,29 @@ fun Modifier.glass(
                     val stroke = Stroke(width = 1.dp.toPx())
             val img = backdrop.blurred
             val corner = (shape as? CornerBasedShape)?.topStart?.toPx(size, this) ?: 0f
+            val fill = img?.let { GlassEngine.Fill(it, backdrop.window) }
             val lens = if (style.liquid && img != null) LiquidLens.brush(backdrop.sharp ?: img, backdrop.mid ?: backdrop.sharp ?: img, img, backdrop.window, size, corner, density) else null
+            // Every layer is filled into the outline itself, never clipped to it: a clip on the
+            // phone's GPU has no smoothing, which left stepped corners (owner, 29.11: «зубчатость»).
+            val tintFill = tintImage?.takeIf { t > 0f }?.let { ti ->
+                val sh = androidx.compose.ui.graphics.ImageShader(ti, androidx.compose.ui.graphics.TileMode.Clamp, androidx.compose.ui.graphics.TileMode.Clamp)
+                sh.setLocalMatrix(android.graphics.Matrix().apply { setScale(size.width / ti.width, size.height / ti.height) })
+                androidx.compose.ui.graphics.ShaderBrush(sh)
+            }
             onDrawBehind {
-                clipPath(path) {
-                    if (lens != null) {
-                        // The lens bends the wallpaper itself and draws its own rim and light.
-                        LiquidLens.place(lens, pos, size)
-                        drawRect(lens.brush)
-                        drawRect(Color.White.copy(alpha = white * 0.6f))
-                        tintBrush?.let { drawRect(it) }
-                        if (tintImage != null && t > 0f) drawImage(
-                            tintImage, srcOffset = IntOffset.Zero, srcSize = IntSize(tintImage.width, tintImage.height),
-                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = t, filterQuality = FilterQuality.Low,
-                        )
-                    } else {
-                        img?.let {
-                            drawImage(
-                                it,
-                                srcOffset = IntOffset.Zero,
-                                srcSize = IntSize(it.width, it.height),
-                                dstOffset = IntOffset(-pos.x.roundToInt(), -pos.y.roundToInt()),
-                                dstSize = backdrop.window,
-                                filterQuality = FilterQuality.Low,
-                            )
-                        }
-                        drawRect(sheen)
-                        tintBrush?.let { drawRect(it) }
-                        if (tintImage != null && t > 0f) drawImage(
-                            tintImage, srcOffset = IntOffset.Zero, srcSize = IntSize(tintImage.width, tintImage.height),
-                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = t, filterQuality = FilterQuality.Low,
-                        )
-                        drawRect(highlight)
-                    }
+                if (lens != null) {
+                    // The lens bends the wallpaper itself and draws its own rim and light.
+                    LiquidLens.place(lens, pos, size)
+                    drawPath(path, lens.brush)
+                    drawPath(path, Color.White.copy(alpha = white * 0.6f))
+                    tintBrush?.let { drawPath(path, it) }
+                    tintFill?.let { drawPath(path, it, alpha = t) }
+                } else {
+                    fill?.let { drawPath(path, it.place(pos)) }
+                    drawPath(path, sheen)
+                    tintBrush?.let { drawPath(path, it) }
+                    tintFill?.let { drawPath(path, it, alpha = t) }
+                    drawPath(path, highlight)
                 }
                 if (lens == null) drawPath(path, rim, style = stroke)
                 else drawPath(path, Color.White.copy(alpha = 0.35f * style.rim), style = stroke)

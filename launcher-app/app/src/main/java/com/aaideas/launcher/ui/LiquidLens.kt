@@ -22,6 +22,9 @@ import androidx.compose.ui.unit.IntSize
 object LiquidLens {
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
+    /** How much the wallpaper photo is enlarged to fill the screen (set when it loads). */
+    @Volatile var stretch = 1f
+
     const val SHADER = """
 uniform shader wall;
 uniform shader mid;
@@ -35,6 +38,7 @@ uniform float radius;
 uniform float depth;
 uniform float bevel;
 uniform float dispersion;
+uniform float lowRes;
 
 float sdRound(float2 p, float2 b, float r) {
     float2 q = abs(p) - b + r;
@@ -63,11 +67,18 @@ half4 main(float2 xy) {
     // really covers (wider across the rim, where the picture is squeezed) average them out.
     float squeeze = 1.0 + 2.0 * t * depth / bevel;
     float2 tg = float2(-n.y, n.x);
+    // Eight samples on two rotated grids (was four): smooth lines even where the rim squeezes most.
     float2 a1 = n * (0.375 * squeeze) + tg * 0.125;
     float2 a2 = n * (0.125 * squeeze) - tg * 0.375;
+    float2 a3 = n * (0.25 * squeeze) + tg * 0.25;
+    float2 a4 = n * (0.4375 * squeeze) - tg * 0.0625;
     half3 w = (wall.eval((base + a1) * scaleWall).rgb + wall.eval((base - a1) * scaleWall).rgb
-             + wall.eval((base + a2) * scaleWall).rgb + wall.eval((base - a2) * scaleWall).rgb) * 0.25;
-    half3 sharp = mix(w, mid.eval(base * scaleMid).rgb, clamp(t * 1.6, 0.0, 1.0));
+             + wall.eval((base + a2) * scaleWall).rgb + wall.eval((base - a2) * scaleWall).rgb
+             + wall.eval((base + a3) * scaleWall).rgb + wall.eval((base - a3) * scaleWall).rgb
+             + wall.eval((base + a4) * scaleWall).rgb + wall.eval((base - a4) * scaleWall).rgb) * 0.125;
+    // A low-resolution or heavily compressed photo: its blocks and steps would be bent and
+    // magnified, so the lens leans on the softened copy sooner (the middle stays as it was).
+    half3 sharp = mix(w, mid.eval(base * scaleMid).rgb, clamp(t * (1.6 + 2.4 * lowRes) + 0.15 * lowRes, 0.0, 1.0));
     half3 blurred = softAt(base);
     float3 c = mix(sharp, blurred, 0.30 + 0.45 * t * t);
     // Colour split only from the soft copy: a faint warm/cool fringe, never rainbow speckles.
@@ -75,12 +86,12 @@ half4 main(float2 xy) {
     c.r += softAt(base - split).r - blurred.r;
     c.b += softAt(base + split).b - blurred.b;
     float facing = dot(n, normalize(float2(-1.0, -1.3)));
-    float edge = smoothstep(-3.0, 0.0, d);
+    float edge = smoothstep(-3.5, -0.5, d);
     // On a light wallpaper a white rim disappears, so a hairline shadow takes over.
     float bright = clamp((dot(c, float3(0.3, 0.59, 0.11)) - 0.55) / 0.35, 0.0, 1.0);
     float rim = edge * (0.85 * max(facing, 0.0) + 0.30 * max(-facing, 0.0)) * (1.0 - 0.5 * bright);
     float sheen = pow(t, 2.5) * 0.22 * max(facing + 0.4, 0.0);
-    float line = clamp(1.0 - abs(d + 0.9) / 0.9, 0.0, 1.0);
+    float line = smoothstep(1.4, 0.0, abs(d + 1.2));
     float shade = pow(t, 2.0) * 0.18 * max(-facing, 0.0) + line * 0.22 * bright;
     c = mix(c, float3(1.0), clamp(rim + sheen, 0.0, 1.0));
     c = c * (1.0 - shade);
@@ -133,6 +144,9 @@ half4 main(float2 xy) {
         s.setFloatUniform("bevel", bevel)
         s.setFloatUniform("depth", bevel * 0.9f)
         s.setFloatUniform("dispersion", 0.8f * density)
+        // How far the photo is stretched to fill the screen: 0 when it has the screen's
+        // resolution or more, 1 when it has half or less.
+        s.setFloatUniform("lowRes", (maxOf(stretch, window.width / wall.width.toFloat()) - 1f).coerceIn(0f, 1f))
         return Lens(s, ShaderBrush(s))
     }
 }

@@ -150,11 +150,29 @@ class ScreenshotTest {
     private val icons = sample.associate { (_, k, c) -> "p.$k/.A#0" to GlassIcon(glyph(k, 180).asImageBitmap(), c.toInt(), true) }
     private val layout = HomeLayout.arrange(apps, listOf("p.phone", "p.msg", "p.web", "p.cam"), listOf("p.photo", "p.mail", "p.map", "p.music"), emptySet())
 
+    /** A summer sky with clouds, saved small and blown up, as a low-quality phone photo is. */
+    private fun skyPhoto(w: Int, h: Int): android.graphics.Bitmap {
+        val sw = w / 4; val sh = h / 4
+        val small = android.graphics.Bitmap.createBitmap(sw, sh, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(small)
+        c.drawPaint(android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 0f, sh.toFloat(), 0xFF0B4DB8.toInt(), 0xFF5DA0E8.toInt(), android.graphics.Shader.TileMode.CLAMP) })
+        val cloud = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        val rnd = java.util.Random(7)
+        repeat(26) {
+            val x = rnd.nextFloat() * sw; val y = sh * (0.08f + rnd.nextFloat() * 0.5f)
+            repeat(5) { k -> c.drawCircle(x + k * sw * 0.035f, y - (if (k % 2 == 1) sw * 0.02f else 0f), sw * (0.03f + rnd.nextFloat() * 0.025f), cloud) }
+        }
+        c.drawRect(0f, sh * 0.62f, sw.toFloat(), sh.toFloat(), android.graphics.Paint().apply { color = 0xFF4E6B3A.toInt() })
+        val jpg = java.io.ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 35, it) }.toByteArray()
+        val back = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.size)
+        return android.graphics.Bitmap.createScaledBitmap(back, w, h, true)
+    }
+
     @Composable
-    private fun Frame(kind: WallpaperKind = WallpaperKind.SEA, content: @Composable () -> Unit) {
+    private fun Frame(kind: WallpaperKind = WallpaperKind.SEA, sky: Boolean = false, content: @Composable () -> Unit) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = 1236; val h = 2676
-        val wall = Wallpaper.render(ctx, kind, w, h)
+        val wall = if (sky) remember { skyPhoto(w, h) } else Wallpaper.render(ctx, kind, w, h)
         val blurred = Wallpaper.blurred(wall, 11, 3f)
         val frosted = remember { Wallpaper.blurred(wall, 70, 3f).asImageBitmap() }
         Box(Modifier.fillMaxSize()) {
@@ -162,7 +180,7 @@ class ScreenshotTest {
             CompositionLocalProvider(
                 LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap(), frosted = frosted),
                 LocalGlass provides GlassStyle(0.11f, 0.9f),
-                LocalInk provides if (kind == WallpaperKind.NIGHT) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
+                LocalInk provides if (kind == WallpaperKind.NIGHT || sky) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
             ) { content() }
         }
     }
@@ -320,8 +338,10 @@ class ScreenshotTest {
         prefs.changeClockDesign(D.CLASSIC)
     }
 
-    private fun homeClock(tag: String, look: L, kind: WallpaperKind = WallpaperKind.SEA) {
-        rule.setContent { Frame(kind) { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
+    @Test fun clockTallSky() = homeClock("tall-sky", L(D.TALL), sky = true)
+
+    private fun homeClock(tag: String, look: L, kind: WallpaperKind = WallpaperKind.SEA, sky: Boolean = false) {
+        rule.setContent { Frame(kind, sky) { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
         rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
     }
 

@@ -230,4 +230,5 @@
     <string name="gw_upload">Отдача</string>
     <string name="gw_ping_label">Пинг</string>
     <string name="gw_last_min">за минуту</string>
+    <string name="gw_devices_allow">Разрешить</string>
 </resources>

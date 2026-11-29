@@ -327,6 +327,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(window, prefs.wallpaper, photoVersion) {
             if (window.width == 0) return@LaunchedEffect
             wallpaper = withContext(Dispatchers.Default) {
+                com.aaideas.launcher.ui.LiquidLens.stretch = if (prefs.wallpaper == WallpaperKind.PHOTO) Wallpaper.photoStretch(context) else 1f
                 Wallpaper.render(context, prefs.wallpaper, window.width, window.height).asImageBitmap()
             }
         }
