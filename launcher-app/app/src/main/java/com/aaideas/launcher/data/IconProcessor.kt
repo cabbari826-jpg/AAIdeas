@@ -47,7 +47,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 8
+    const val VERSION = 9
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -118,10 +118,84 @@ object IconProcessor {
     }
 
     /**
+     * A round logo filling the whole icon (Fragrantica, Fragrance Direct: a circle on a white
+     * square): our rounded tile cut its edge unevenly (owner, 29.11: «халтурно»). The circle is
+     * set in the middle of the tile, smaller, on the icon's own background, as the app drew it.
+     */
+    private fun disc(full: Bitmap, px: IntArray): Bitmap? {
+        val w = full.width; val h = full.height
+        fun at(x: Int, y: Int) = px[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)]
+        val k = 2
+        val corners = listOf(at(k, k), at(w - 1 - k, k), at(k, h - 1 - k), at(w - 1 - k, h - 1 - k))
+        // An old round icon on nothing (Sharp Camera): it goes on white, like round logos do.
+        val clear = corners.all { (it ushr 24) < 30 }
+        if (!clear && corners.any { (it ushr 24) < 230 }) return null
+        val bg = if (clear) 0xFFFFFFFF.toInt() else corners[0]
+        if (!clear && corners.any { distance(it, bg) > 0.08f }) return null
+        fun art(c: Int) = (c ushr 24) > 200 && (clear || distance(c, bg) > 0.1f)
+        var l = w; var t = h; var r = -1; var b = -1
+        for (y in 0 until h) for (x in 0 until w) if (art(px[y * w + x])) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y }
+        if (r < 0) return null
+        val bw = r - l + 1; val bh = b - t + 1
+        if (maxOf(bw, bh) < w * 0.6f || kotlin.math.abs(bw - bh) > w * 0.08f) return null
+        val side = maxOf(bw, bh)
+        // Round: the box's corners are background, the middle of each side is drawing.
+        val c = (side * 0.1f).toInt()
+        if (!listOf(at(l + c, t + c), at(r - c, t + c), at(l + c, b - c), at(r - c, b - c)).all { !art(it) }) return null
+        val band = (side * 0.06f).toInt().coerceAtLeast(2)
+        val cx = (l + r) / 2; val cy = (t + b) / 2
+        fun hits(xs: IntRange, ys: IntRange) = ys.any { y -> xs.any { x -> art(at(x, y)) } }
+        if (!(hits(cx - 2..cx + 2, t..t + band) && hits(cx - 2..cx + 2, b - band..b) && hits(l..l + band, cy - 2..cy + 2) && hits(r - band..r, cy - 2..cy + 2))) return null
+        // And all the way round its edge (a cross or a square logo touches only in places).
+        var round = 0; var run = 0; var longest = 0
+        for (a in 0 until 96) {
+            val ang = (a % 48) * Math.PI * 2 / 48
+            val hit = (40..49).any { q -> art(at((cx + kotlin.math.cos(ang) * side * q / 100).toInt(), (cy + kotlin.math.sin(ang) * side * q / 100).toInt())) }
+            if (hit && a < 48) round++
+            run = if (hit) run + 1 else 0
+            longest = maxOf(longest, minOf(run, 48))
+        }
+        // A circle bigger than the icon (cut by its edge) shows less of its rim.
+        val cut = side >= w * 0.9f
+        if (round < (if (cut) 20 else 42)) return null
+        // A rim is drawn in long arcs; a cross or star only touches the edge in short spots (Starex).
+        if (longest < 10) return null
+        var inside = 0; var all = 0
+        val rr = side * 0.45f
+        for (y in (cy - rr).toInt()..(cy + rr).toInt()) for (x in (cx - rr).toInt()..(cx + rr).toInt()) {
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > rr * rr) continue
+            all++; if (art(at(x, y))) inside++
+        }
+        // A smaller one must be a filled disc, not a round line drawing (ChatGPT's knot).
+        if (!cut && inside < all * 0.7f) return null
+        // Only a rim around a logo on the background (Fragrance Direct), and the rim cut by the
+        // edge: the broken rim goes, the logo stays, as big as it was.
+        val rim = cut && inside < all * 0.5f
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(out)
+        cv.drawColor(bg or (0xFF shl 24))
+        val d = if (rim) w * 0.96f else w * 0.8f
+        val o = (w - d) / 2f
+        // Cut to a true circle: a circle cut off by the icon's own edge gets its round edge back.
+        cv.save()
+        cv.clipPath(android.graphics.Path().apply { addCircle(w / 2f, h / 2f, d / 2f * (if (rim) 0.84f else if (cut) 0.92f else 1f), android.graphics.Path.Direction.CW) })
+        cv.drawBitmap(full, android.graphics.Rect(l, t, r + 1, b + 1), android.graphics.RectF(o, o, o + d, o + d), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG))
+        cv.restore()
+        return out
+    }
+
+    /**
      * An old icon drawn smaller than its canvas (Ozio, Colibri: a small square with empty space
      * around) is enlarged to fill the tile, so it does not sit as a card inside our card.
      */
     private fun filled(full: Bitmap): Bitmap {
+        val square = unpadded(full)
+        val w = square.width; val h = square.height
+        val px = IntArray(w * h); square.getPixels(px, 0, w, 0, 0, w, h)
+        return disc(square, px) ?: square
+    }
+
+    private fun unpadded(full: Bitmap): Bitmap {
         val w = full.width; val h = full.height
         val px = IntArray(w * h); full.getPixels(px, 0, w, 0, 0, w, h)
         var l = w; var t = h; var r = -1; var b = -1
@@ -133,8 +207,8 @@ object IconProcessor {
         var solid = 0
         for (y in t..b) for (x in l..r) if ((px[y * w + x] ushr 24) > 200) solid++
         if (solid < (r - l + 1) * (b - t + 1) * 0.86f) return full
-        // A little inside the art's edge, which is often a rounded or soft corner.
-        val inset = side * 0.06f
+        // Just inside the art's edge, which is often a rounded or soft corner.
+        val inset = side * 0.035f
         val src = android.graphics.Rect((l + inset).toInt(), (t + inset).toInt(), (r + 1 - inset).toInt(), (b + 1 - inset).toInt())
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(out).drawBitmap(full, src, android.graphics.Rect(0, 0, w, h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
