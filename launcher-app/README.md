@@ -60,6 +60,12 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Long press on the clock edits only the clock; full pages sit on strongly blurred wallpaper; menus fade in place instead of growing from the corner; Inter is the default clock font.
 - Settings → Островок → «Убрать двойные уведомления»: the apps the island showed, each opening its Android notification page to switch off pop-ups.
 
+## 0.8
+- Two clocks made of glass: «Высокие» (narrow numerals filling the clock's height) and «Объём» (heavy numerals of thick glass, light on their edges, the wallpaper bent more near them). A «Стекло» slider goes from clear glass to solid colour, for these and any liquid-glass clock.
+- Glass numerals are drawn from one merged outline: no more lines inside digits such as the 4.
+- Island: while it shows something, the home screen hides Android's status bar and draws the time and battery itself, so taps over the camera reach the island.
+- Tapping the player widget opens the app that is playing.
+
 ## 0.7
 - First start: icons are made on one low-priority thread, dock and favourites first, and reach the screen in batches (one by one redrew every page and stuttered); the colour check per icon runs there too, not on the screen's thread.
 - Smoothness test: asks Android 15+ for the high refresh rate (automated page turns were voted 60 Hz), reports the rate the screen really ran at and main-thread time per frame, no pauses between page turns.
