@@ -67,6 +67,24 @@ fun Veil(onDismiss: () -> Unit) {
     )
 }
 
+/**
+ * Behind full pages (Settings, «Оформление», widgets): the wallpaper so strongly blurred that
+ * nothing of the home screen reads through (owner, 29.11: the see-through page was confusing).
+ * Glass on the page takes its colour from that same blur, so cards and background match.
+ */
+@Composable
+fun FrostedPage(content: @Composable () -> Unit) {
+    val b = LocalBackdrop.current
+    val ink = LocalInk.current
+    val frost = b.frosted ?: b.blurred
+    Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { }) {
+        if (frost != null) androidx.compose.foundation.Image(frost, null, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+        // A light frost on dark wallpapers' white text, a dark one under dark text would fight it: follow the text.
+        Box(Modifier.fillMaxSize().background(if (ink.text == Color.White) Color(0x59101418) else Color(0x66E8EFF2)))
+        androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides Backdrop(frost, b.window, b.sharp, null, frost)) { content() }
+    }
+}
+
 // ---------------------------------------------------------------- Search
 
 @Composable

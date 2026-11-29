@@ -155,10 +155,11 @@ class ScreenshotTest {
         val w = 1236; val h = 2676
         val wall = Wallpaper.render(ctx, WallpaperKind.SEA, w, h)
         val blurred = Wallpaper.blurred(wall, 11, 3f)
+        val frosted = remember { Wallpaper.blurred(wall, 70, 3f).asImageBitmap() }
         Box(Modifier.fillMaxSize()) {
             Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
             CompositionLocalProvider(
-                LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap()),
+                LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap(), frosted = frosted),
                 LocalGlass provides GlassStyle(0.11f, 0.9f),
                 LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
             ) { content() }
@@ -486,6 +487,83 @@ class ScreenshotTest {
             rule.mainClock.advanceTimeBy(1500)
             rule.onRoot().captureRoboImage("screenshots/island-$i.png")
         }
+    }
+
+    /** The open island with music: the seek bar between the track and the buttons. */
+    @Test fun islandSeek() {
+        val m = IslandContent.Music(com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, false, "p.music", null, duration = 215_000, position = 84_000))
+        rule.setContent { Frame { HomeContent(); DynamicIsland({}, {}, IslandDemo(m, true, art())) } }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("screenshots/island-seek.png")
+    }
+
+    /** Long press on the clock: only the clock's settings. */
+    @Test fun clockEdit() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        val previews = listOf(WallpaperKind.SEA).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, now = clockNow, clockOnly = true)) } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/clock-edit.png")
+    }
+
+    private val calWidgets = listOf(
+        PlacedWidget(listOf(-(16 * 3 + 6)), 1, com.aaideas.launcher.data.WidgetSize.SMALL),
+        PlacedWidget(listOf(-(16 * 4 + 6)), 1, com.aaideas.launcher.data.WidgetSize.SMALL),
+        PlacedWidget(listOf(-(16 * 5 + 6)), 1, com.aaideas.launcher.data.WidgetSize.WIDE),
+    )
+
+    /** Calendar: month on a 2×2, today on a 2×2, month on a 4×2 (chosen in the long-press menu). */
+    @Test fun calendarViews() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.aaideas.launcher.data.WidgetOptions.set(ctx, -(16 * 3 + 6), "MONTH")
+        com.aaideas.launcher.data.WidgetOptions.set(ctx, -(16 * 5 + 6), "MONTH")
+        rule.setContent { Frame { HomeContent(page = HOME_PAGE + 1, widgets = calWidgets) } }
+        rule.onRoot().captureRoboImage("screenshots/calendar-views.png")
+    }
+
+    /** The long-press menu of a calendar and of a player: their own choices under the sizes. */
+    @Test fun widgetMenuOptions() {
+        rule.setContent {
+            Frame {
+                HomeContent()
+                com.aaideas.launcher.ui.WidgetMenuOverlay(
+                    com.aaideas.launcher.data.WidgetSize.SMALL, {}, true, true, false, {}, {}, {}, {}, {}, {},
+                    options = widgetOptions(-(16 * 3 + 6), com.aaideas.launcher.data.WidgetSize.SMALL),
+                )
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/widget-menu-calendar.png")
+    }
+
+    @Test fun widgetMenuPlayer() {
+        rule.setContent {
+            Frame {
+                HomeContent()
+                com.aaideas.launcher.ui.WidgetMenuOverlay(
+                    com.aaideas.launcher.data.WidgetSize.WIDE, {}, true, true, false, {}, {}, {}, {}, {}, {},
+                    options = widgetOptions(-(16 * 6 + 2), com.aaideas.launcher.data.WidgetSize.WIDE),
+                )
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/widget-menu-player.png")
+    }
+
+    /** Drag and drop: the held widget lifts and follows the finger. */
+    @Test fun widgetDrag() {
+        com.aaideas.launcher.ui.WidgetDrag.start(-(16 * 4 + 6))
+        com.aaideas.launcher.ui.WidgetDrag.move(-260f, 420f)
+        rule.setContent { Frame { HomeContent(page = HOME_PAGE + 1, widgets = calWidgets) } }
+        rule.onRoot().captureRoboImage("screenshots/widget-drag.png")
+        com.aaideas.launcher.ui.WidgetDrag.onDrop = null
+        com.aaideas.launcher.ui.WidgetDrag.end()
+    }
+
+    /** After a drop: the widget keeps the spot it was put in, the icons flow around it. */
+    @Test fun widgetDropped() {
+        val dropped = listOf(calWidgets[0], calWidgets[1].copy(at = 3 * 4 + 0), calWidgets[2])
+        rule.setContent { Frame { HomeContent(page = HOME_PAGE + 1, widgets = dropped) } }
+        rule.onRoot().captureRoboImage("screenshots/widget-dropped.png")
     }
 
     @Test @Config(qualifiers = "az-w412dp-h892dp-xxhdpi") fun settingsAz() = settingsShot("settings-az.png")

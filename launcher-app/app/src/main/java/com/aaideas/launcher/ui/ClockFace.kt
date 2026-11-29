@@ -128,9 +128,9 @@ enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: 
  */
 enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
     CLASSIC(2, ClockFont.INTER, 500),
-    LINE(2, ClockFont.MANROPE, 200),
-    STACK(4, ClockFont.RUBIK, 800),
-    CARDS(2, ClockFont.ONEST, 500),
+    LINE(2, ClockFont.INTER, 200),
+    STACK(4, ClockFont.INTER, 800),
+    CARDS(2, ClockFont.INTER, 500),
     /** A face with hands; which one is [ClockLook.analog]. */
     ANALOG(4, ClockFont.ONEST, 500),
 }

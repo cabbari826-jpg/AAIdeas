@@ -65,10 +65,12 @@ class SettingsUi(
 )
 
 @Composable
-fun SettingsOverlay(ui: SettingsUi) {
+fun SettingsOverlay(ui: SettingsUi) = FrostedPage { SettingsPage(ui) }
+
+@Composable
+private fun SettingsPage(ui: SettingsUi) {
     val ink = LocalInk.current
     val p = ui.prefs
-    Veil(ui.onBack)
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),

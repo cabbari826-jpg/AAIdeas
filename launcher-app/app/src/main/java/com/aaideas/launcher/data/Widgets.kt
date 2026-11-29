@@ -13,6 +13,8 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -32,7 +34,11 @@ enum class WidgetSize(val w: Int, val h: Int, val tag: Char) {
  * the owner flips through with a swipe up or down. Each member is a system widget id (> 0) or one
  * of the launcher's own glass widgets (< 0, see [GlassKind]). [page] 0 is the main home page.
  */
-data class PlacedWidget(val members: List<Int>, val page: Int, val size: WidgetSize) {
+data class PlacedWidget(
+    val members: List<Int>, val page: Int, val size: WidgetSize,
+    /** Where the owner dropped it: row * COLS + col on its page; -1 = first free spot. */
+    val at: Int = -1,
+) {
     val id: Int get() = members.first()
 }
 
@@ -42,6 +48,17 @@ enum class GlassKind(val code: Int) {
     companion object {
         fun of(member: Int): GlassKind? = if (member >= 0) null else entries.firstOrNull { it.code == (-member) % 16 }
     }
+}
+
+/**
+ * Per-widget choices made from the widget's long-press menu (calendar view, player progress),
+ * kept by widget id. [version] makes the widgets redraw when one changes.
+ */
+object WidgetOptions {
+    var version by androidx.compose.runtime.mutableIntStateOf(0); private set
+    private fun sp(c: Context) = c.getSharedPreferences("widget_options", Context.MODE_PRIVATE)
+    fun get(c: Context, id: Int): String? = sp(c).getString("w$id", null)
+    fun set(c: Context, id: Int, value: String) { sp(c).edit().putString("w$id", value).apply(); version++ }
 }
 
 /** One widget in the picker. [info] is null only in screenshot tests. */
@@ -97,7 +114,7 @@ class WidgetRepository(private val context: Context) {
                     .filter { it < 0 || runCatching { manager.getAppWidgetInfo(it) }.getOrNull() != null }
                 if (members.isEmpty()) return@mapNotNull null
                 if (parts.size == 2) PlacedWidget(members, 1, WidgetSize.WIDE)
-                else PlacedWidget(members, parts[1].toIntOrNull() ?: 1, WidgetSize.of(parts[2].firstOrNull()))
+                else PlacedWidget(members, parts[1].toIntOrNull() ?: 1, WidgetSize.of(parts[2].firstOrNull()), parts.getOrNull(3)?.toIntOrNull() ?: -1)
             },
         )
         if (saved != null && !sp.getBoolean("homeDefaults", false)) {
@@ -113,7 +130,7 @@ class WidgetRepository(private val context: Context) {
     fun startListening() = runCatching { host.startListening() }
     fun stopListening() = runCatching { host.stopListening() }
 
-    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.members.joinToString("|")}:${it.page}:${it.size.tag}" }).apply()
+    private fun save() = sp.edit().putString("list", placed.joinToString(",") { "${it.members.joinToString("|")}:${it.page}:${it.size.tag}:${it.at}" }).apply()
 
     /** The card a member is in. */
     fun cardOf(member: Int): Int = placed.indexOfFirst { member in it.members }
@@ -166,7 +183,8 @@ class WidgetRepository(private val context: Context) {
     }
 
     /** The launcher's own widgets, shown first in the picker. */
-    fun glassChoices(): List<WidgetChoice> = GlassKind.entries.map {
+    // The date card duplicated the calendar: one calendar (today or month, chosen on the widget) replaces the date (owner, 29.11).
+    fun glassChoices(): List<WidgetChoice> = GlassKind.entries.filter { it != GlassKind.DATE }.map {
         WidgetChoice(null, context.getString(com.aaideas.launcher.R.string.app_name), context.getString(it.title), null, it.startSize.label, it)
     }
 
@@ -231,6 +249,18 @@ class WidgetRepository(private val context: Context) {
         val w = placed.removeAt(i); placed.add(j, w); save()
     }
 
+    /**
+     * Dropped by drag and drop at [col], [row] of [page]: it takes that spot first (other widgets
+     * and the icons make room around it).
+     */
+    fun drop(id: Int, page: Int, col: Int, row: Int) {
+        val i = cardOf(id)
+        if (i < 0) return
+        val w = placed.removeAt(i)
+        val at = placed.indexOfFirst { it.page >= page }.let { if (it < 0) placed.size else it }
+        placed.add(at, w.copy(page = page.coerceAtLeast(0), at = row * HomeGrid.COLS + col)); save()
+    }
+
     fun resize(id: Int, size: WidgetSize) {
         val i = cardOf(id)
         if (i < 0) return
@@ -244,7 +274,7 @@ class WidgetRepository(private val context: Context) {
         val w = placed.removeAt(i)
         // First on its new page, so it lands at the top.
         val at = placed.indexOfFirst { it.page >= page }.let { if (it < 0) placed.size else it }
-        placed.add(at, w.copy(page = page.coerceAtLeast(0))); save()
+        placed.add(at, w.copy(page = page.coerceAtLeast(0), at = -1)); save()
     }
 
     /** The widget's view, made once and kept so it is not rebuilt on every page swipe. */
@@ -254,6 +284,7 @@ class WidgetRepository(private val context: Context) {
             (host.createView(context.applicationContext, id, info) as? HostView)?.also { views[id] = it }
         } ?: return null
         v.onLongPress = onLongPress
+        v.dragId = id
         return v
     }
 
@@ -281,6 +312,11 @@ class WidgetRepository(private val context: Context) {
  */
 class HostView(context: Context) : AppWidgetHostView(context) {
     var onLongPress: (() -> Unit)? = null
+    /** After the long press, moving the finger drags the widget instead (the menu closes). */
+    var dragId: Int? = null
+    private var dragging = false
+    private var lx = 0f
+    private var ly = 0f
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var x0 = 0f
     private var y0 = 0f
@@ -306,12 +342,22 @@ class HostView(context: Context) : AppWidgetHostView(context) {
     private fun track(ev: MotionEvent) {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                fired = false; x0 = ev.x; y0 = ev.y
+                fired = false; dragging = false; x0 = ev.x; y0 = ev.y; lx = ev.rawX; ly = ev.rawY
                 removeCallbacks(check)
                 postDelayed(check, ViewConfiguration.getLongPressTimeout().toLong() - 100)
             }
-            MotionEvent.ACTION_MOVE -> if (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop) removeCallbacks(check)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> removeCallbacks(check)
+            MotionEvent.ACTION_MOVE -> {
+                if (fired && dragId != null) {
+                    if (!dragging && (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop)) { dragging = true; com.aaideas.launcher.ui.WidgetDrag.start(dragId!!) }
+                    if (dragging) com.aaideas.launcher.ui.WidgetDrag.move(ev.rawX - lx, ev.rawY - ly)
+                    lx = ev.rawX; ly = ev.rawY
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                } else if (abs(ev.x - x0) > slop || abs(ev.y - y0) > slop) removeCallbacks(check)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                removeCallbacks(check)
+                if (dragging) { dragging = false; com.aaideas.launcher.ui.WidgetDrag.end() }
+            }
         }
     }
 }

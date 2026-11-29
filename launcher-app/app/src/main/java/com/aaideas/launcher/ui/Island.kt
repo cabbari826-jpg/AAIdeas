@@ -54,6 +54,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -83,6 +86,8 @@ sealed interface IslandContent {
 class IslandDemo(val content: IslandContent?, val expanded: Boolean, val art: ImageBitmap? = null, val cutoutDp: List<Float>? = null)
 
 private val IslandInk = Color.White
+/** Extra tap area under the closed pill. */
+private val TouchBelow = 30.dp
 private val IslandBlack = Color(0xFF050506)
 
 /**
@@ -169,19 +174,20 @@ fun DynamicIsland(
             AnimatedVisibility(visible = content != null, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
                 val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp
                 val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
+                Box(Modifier.clickable(MutableInteractionSource(), null) { expanded = !expanded }.padding(bottom = if (open) 0.dp else TouchBelow)) {
                 Box(
                     Modifier
                         .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
                         .then(if (open) Modifier.width(width) else Modifier)
                         .clip(shape)
                         .background(IslandBlack)
-                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape)
-                        .clickable(MutableInteractionSource(), null) { expanded = !expanded },
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape),
                 ) {
                     if (content != null) {
                         if (open) Expanded(content, tick, null, onOpen, onOpenApp, close = { expanded = false })
                         else Compact(content, tick, camH, null, camW)
                     }
+                }
                 }
             }
         }
@@ -200,6 +206,8 @@ fun DynamicIsland(
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
+                // The status bar sits over the camera on many phones and takes taps there, so the
+                // closed pill also answers taps just below it (owner, 29.11: «нажимаю — не реагирует»).
                 Box(
                     Modifier
                         .then(
@@ -211,17 +219,22 @@ fun DynamicIsland(
                                 else -> Modifier.offset(x = centerX - screenW / 2)
                             },
                         )
+                        .clickable(MutableInteractionSource(), null) { if (demo == null) expanded = !expanded }
+                        .padding(bottom = if (open) 0.dp else TouchBelow),
+                ) {
+                Box(
+                    Modifier
                         .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
                         .then(if (open) Modifier.padding(horizontal = 12.dp).fillMaxWidth() else Modifier)
                         .clip(shape)
                         .background(IslandBlack)
-                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape)
-                        .clickable(MutableInteractionSource(), null) { if (demo == null) expanded = !expanded },
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape),
                 ) {
                     if (content != null) {
                         if (open) Expanded(content, tick, demo?.art, onOpen, onOpenApp, close = { expanded = false })
                         else Compact(content, tick, camH, demo?.art, camW, camAt)
                     }
+                }
                 }
             }
         }
@@ -334,7 +347,9 @@ private fun Expanded(
                     }
                     Bars(m.playing, m.pkg)
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
+                SeekBar(m)
+                Spacer(Modifier.height(10.dp))
                 val t = m.controller?.transportControls
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     IslandButton(Glyphs.Prev, 44) { t?.skipToPrevious() }
@@ -370,6 +385,48 @@ private fun Expanded(
                     Text("${c.level}%", color = Color(0xFF34C759), fontSize = 28.sp, fontWeight = FontWeight.Light)
                 }
             }
+        }
+    }
+}
+
+/**
+ * How far the track has gone, with the times at both ends; tap or drag along it to jump.
+ * Hidden when the app doesn't say how long the track is.
+ */
+@Composable
+private fun SeekBar(m: Live.Media) {
+    if (m.duration <= 0) return
+    var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
+    LaunchedEffect(m.playing, m) { while (m.playing) { now = android.os.SystemClock.elapsedRealtime(); delay(500) } }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val p = dragging ?: (m.positionAt(now).toFloat() / m.duration).coerceIn(0f, 1f)
+    val seek = { f: Float -> m.controller?.transportControls?.seekTo((f.coerceIn(0f, 1f) * m.duration).toLong()) }
+    val colors = LocalAppPalette.current(m.pkg)?.duo?.colors?.map { androidx.compose.ui.graphics.lerp(it, Color.White, 0.3f) }
+    Column {
+        Canvas(
+            Modifier.fillMaxWidth().height(28.dp)
+                .pointerInput(m.duration) {
+                    detectTapGestures { o -> seek(o.x / size.width) }
+                }
+                .pointerInput(m.duration) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { o -> dragging = (o.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { dragging?.let { seek(it) }; dragging = null },
+                        onDragCancel = { dragging = null },
+                    ) { change, _ -> change.consume(); dragging = (change.position.x / size.width).coerceIn(0f, 1f) }
+                },
+        ) {
+            val y = size.height / 2
+            val h = (if (dragging != null) 8.dp else 6.dp).toPx()
+            drawLine(Color.White.copy(alpha = 0.2f), Offset(h / 2, y), Offset(size.width - h / 2, y), strokeWidth = h, cap = StrokeCap.Round)
+            val end = h / 2 + (size.width - h) * p
+            val brush = if (colors != null && colors.size > 1) Brush.horizontalGradient(colors) else androidx.compose.ui.graphics.SolidColor(colors?.firstOrNull() ?: IslandInk)
+            drawLine(brush, Offset(h / 2, y), Offset(end, y), strokeWidth = h, cap = StrokeCap.Round)
+            drawCircle(IslandInk, radius = h * 1.1f, center = Offset(end, y))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text(clock((p * m.duration).toLong()), color = IslandInk.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text("-" + clock(((1 - p) * m.duration).toLong()), color = IslandInk.copy(alpha = 0.7f), fontSize = 12.sp)
         }
     }
 }

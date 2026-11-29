@@ -124,7 +124,37 @@ private sealed interface Overlay {
     data class HomeMenu(val page: Int) : Overlay
     data object MediaSources : Overlay
     data object Clock : Overlay
+    /** Long-press on the clock: only the clock's own settings. */
+    data object ClockEdit : Overlay
     data object Doubles : Overlay
+}
+
+/** Choices of one of the launcher's own widgets, for its long-press menu; null when it has none. */
+internal fun widgetOptions(id: Int, size: com.aaideas.launcher.data.WidgetSize): (@Composable () -> Unit)? {
+    val opts = com.aaideas.launcher.data.WidgetOptions
+    return when (com.aaideas.launcher.data.GlassKind.of(id)) {
+        com.aaideas.launcher.data.GlassKind.CALENDAR -> ({
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            opts.version
+            val form = if (size == com.aaideas.launcher.data.WidgetSize.LARGE) com.aaideas.launcher.ui.Form.LARGE else com.aaideas.launcher.ui.Form.WIDE
+            com.aaideas.launcher.ui.ChoiceRow(
+                androidx.compose.ui.res.stringResource(R.string.wo_view),
+                listOf(com.aaideas.launcher.ui.CalendarView.TODAY to androidx.compose.ui.res.stringResource(R.string.wo_today), com.aaideas.launcher.ui.CalendarView.MONTH to androidx.compose.ui.res.stringResource(R.string.wo_month)),
+                com.aaideas.launcher.ui.calendarView(opts.get(ctx, id), form), { opts.set(ctx, id, it.name) },
+            )
+        })
+        com.aaideas.launcher.data.GlassKind.PLAYER -> ({
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            opts.version
+            val now = com.aaideas.launcher.ui.PlayerProgress.entries.firstOrNull { it.name == opts.get(ctx, id) } ?: com.aaideas.launcher.ui.PlayerProgress.FILL
+            com.aaideas.launcher.ui.ChoiceRow(
+                androidx.compose.ui.res.stringResource(R.string.wo_progress),
+                listOf(com.aaideas.launcher.ui.PlayerProgress.FILL to androidx.compose.ui.res.stringResource(R.string.wo_fill), com.aaideas.launcher.ui.PlayerProgress.EDGE to androidx.compose.ui.res.stringResource(R.string.wo_edge)),
+                now, { opts.set(ctx, id, it.name) },
+            )
+        })
+        else -> null
+    }
 }
 
 /** The tile that grows out of a tapped icon while its app starts. */
@@ -276,6 +306,7 @@ class MainActivity : ComponentActivity() {
         var window by remember { mutableStateOf(IntSize.Zero) }
         var wallpaper by remember { mutableStateOf<ImageBitmap?>(null) }
         var blurred by remember { mutableStateOf<ImageBitmap?>(null) }
+        var frosted by remember { mutableStateOf<ImageBitmap?>(null) }
         var previews by remember { mutableStateOf<Map<WallpaperKind, ImageBitmap>>(emptyMap()) }
         var photoVersion by remember { mutableIntStateOf(0) }
         var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
@@ -299,6 +330,11 @@ class MainActivity : ComponentActivity() {
             blurred = withContext(Dispatchers.Default) {
                 Wallpaper.blurred(w.asAndroidBitmap(), prefs.blur, density.density).asImageBitmap()
             }
+        }
+        // Behind full pages: a much stronger blur, so the home screen doesn't read through.
+        LaunchedEffect(wallpaper) {
+            val w = wallpaper ?: return@LaunchedEffect
+            frosted = withContext(Dispatchers.Default) { Wallpaper.blurred(w.asAndroidBitmap(), 70, density.density).asImageBitmap() }
         }
         // A half-size, lightly softened copy for the liquid lens edge (any photo stays smooth there).
         // Volumetric wallpaper (premium): the subject cut out of the wallpaper, drawn over the clock.
@@ -375,6 +411,7 @@ class MainActivity : ComponentActivity() {
                 photoVersion = widgetPhotoVersion,
                 openOutput = { pkg -> com.aaideas.launcher.data.MediaOutput.open(context, pkg) },
                 pickSource = { overlay = Overlay.MediaSources },
+                resume = { pkg -> if (!Live.switchTo(context, pkg)) packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
             )
         }
 
@@ -384,7 +421,10 @@ class MainActivity : ComponentActivity() {
         }
         val placedNow = widgets.placed.toList()
         val homePages = remember(layoutForPages, placedNow, prefs.clockDesign, prefs.clockScale) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockLook().rows) }
-        SideEffect { WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) } }
+        SideEffect {
+            WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) }
+            com.aaideas.launcher.ui.WidgetDrag.onStart = { overlay = Overlay.None }
+        }
         val pager = rememberPagerState(initialPage = HOME_PAGE) { homePages.size }
         LaunchedEffect(Unit) {
             homePressed.collect {
@@ -524,7 +564,7 @@ class MainActivity : ComponentActivity() {
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shade.copy(alpha = 0.35f), shade.copy(alpha = 0.12f)))))
             }
             CompositionLocalProvider(
-                LocalBackdrop provides if (benchMode == Bench.Mode.OFF) Backdrop(null, window) else Backdrop(blurred, window, wallpaper, midWall),
+                LocalBackdrop provides if (benchMode == Bench.Mode.OFF) Backdrop(null, window, frosted = frosted) else Backdrop(blurred, window, wallpaper, midWall, frosted),
                 LocalGlass provides GlassStyle(
                     prefs.whiteness / 100f, prefs.tintStrength / 100f,
                     liquid = LiquidLens.supported && (if (benchMode != null) benchMode == Bench.Mode.LIQUID else prefs.liquid),
@@ -537,8 +577,8 @@ class MainActivity : ComponentActivity() {
                 com.aaideas.launcher.ui.LocalClockLook provides prefs.clockLook(),
             ) {
                 LaunchedEffect(prefs.iconPack) { repo.iconPack = prefs.iconPack }
-                LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }
-                val blurHome = overlay != Overlay.None && overlay != Overlay.Clock && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                LaunchedEffect(overlay) { if (overlay == Overlay.Clock || overlay == Overlay.ClockEdit) pager.scrollToPage(HOME_PAGE) }
+                val blurHome = overlay != Overlay.None && overlay != Overlay.Clock && overlay != Overlay.ClockEdit && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 HomeScreen(
                     HomeUi(
                         layout = layout,
@@ -555,7 +595,8 @@ class MainActivity : ComponentActivity() {
                         onSearch = { overlay = Overlay.Search },
                         onSettings = { overlay = Overlay.Settings },
                         onClock = { safeStart(Intent(AlarmClock.ACTION_SHOW_ALARMS)) },
-                        onClockLongPress = { overlay = Overlay.Clock },
+                        onClockLongPress = { overlay = Overlay.ClockEdit },
+                        onWidgetDrop = { id, col, row -> widgets.drop(id, HomeGrid.pageOf(homePages, id).coerceAtLeast(0), col, row) },
                         onCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
                         weatherNote = weatherNote,
                         onWeather = {
@@ -602,12 +643,15 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.animation.AnimatedContent(
                     targetState = overlay,
                     transitionSpec = {
-                        if (!prefs.animations) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                        (if (!prefs.animations) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                         else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
                             androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
                             (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
-                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f))
+                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = 0.97f)))
+                            // No size animation: it grew the page out of the top-left corner (owner, 29.11).
+                            .using(null)
                     },
+                    modifier = Modifier.fillMaxSize(),
                     contentKey = { it::class },
                     label = "overlay",
                 ) { o ->
@@ -691,6 +735,7 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { overlay = Overlay.None },
                                 onStack = if (i in 0 until widgets.placed.lastIndex) ({ widgets.stackWithNext(o.id); overlay = Overlay.None }) else null,
                                 onUnstack = if (widgets.placed[i].members.size > 1) ({ widgets.unstack(o.id); overlay = Overlay.None }) else null,
+                                options = widgetOptions(o.id, widgets.placed[i].size),
                             )
                         }
                     }
@@ -706,7 +751,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { overlay = Overlay.None },
                         )
                     }
-                    Overlay.Clock -> com.aaideas.launcher.ui.StyleOverlay(
+                    Overlay.Clock, Overlay.ClockEdit -> com.aaideas.launcher.ui.StyleOverlay(
                         com.aaideas.launcher.ui.StyleUi(
                             prefs = prefs,
                             previews = previews,
@@ -714,6 +759,7 @@ class MainActivity : ComponentActivity() {
                             onPickPhoto = { photoPick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             onBack = { overlay = Overlay.None },
                             iconPacks = remember { com.aaideas.launcher.data.IconPacks.installed(context) },
+                            clockOnly = o == Overlay.ClockEdit,
                         ),
                     )
                     is Overlay.HomeMenu -> HomeMenuOverlay(

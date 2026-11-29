@@ -140,6 +140,7 @@
     <string name="gw_date">Tarix</string>
     <string name="gw_speed_short">Sürət</string>
     <string name="gw_sources">Haradan oxutmaq</string>
+    <string name="clock_title">Saat</string>
     <string name="sec_clock">SAAT</string>
     <string name="clock_edit">Saatı tənzimlə</string>
     <string name="clock_look">Görünüş</string>
@@ -209,4 +210,10 @@
     <string name="doubles_checked">Artıq açılıb</string>
     <string name="doubles_empty">Ada bildirişlərini göstərən kimi tətbiqlər burada görünəcək.</string>
     <string name="doubles_no_access">Adanın bildirişləri göstərməsi üçün bildiriş icazəsini açın.</string>
+    <string name="wo_view">Görünüş</string>
+    <string name="wo_today">Bu gün</string>
+    <string name="wo_month">Ay</string>
+    <string name="wo_progress">Mahnının gedişi</string>
+    <string name="wo_fill">Doldurma</string>
+    <string name="wo_edge">Kənar boyu</string>
 </resources>

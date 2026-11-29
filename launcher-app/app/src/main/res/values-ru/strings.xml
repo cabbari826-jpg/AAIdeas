@@ -140,6 +140,7 @@
     <string name="gw_date">Дата</string>
     <string name="gw_speed_short">Скорость</string>
     <string name="gw_sources">Откуда играть</string>
+    <string name="clock_title">Часы</string>
     <string name="sec_clock">ЧАСЫ</string>
     <string name="clock_edit">Настроить часы</string>
     <string name="clock_look">Вид</string>
@@ -209,4 +210,10 @@
     <string name="doubles_checked">Уже открывали</string>
     <string name="doubles_empty">Приложения появятся здесь, как только островок покажет их уведомления.</string>
     <string name="doubles_no_access">Включите доступ к уведомлениям, чтобы островок мог их показывать.</string>
+    <string name="wo_view">Вид</string>
+    <string name="wo_today">Сегодня</string>
+    <string name="wo_month">Месяц</string>
+    <string name="wo_progress">Прогресс трека</string>
+    <string name="wo_fill">Заливка</string>
+    <string name="wo_edge">По краю</string>
 </resources>

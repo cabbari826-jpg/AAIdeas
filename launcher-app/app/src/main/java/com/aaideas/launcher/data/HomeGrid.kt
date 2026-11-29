@@ -32,7 +32,19 @@ object HomeGrid {
                 for (r in 0 until clockRows) used[r].fill(true)
             }
             val left = ArrayList<PlacedWidget>()
-            for (w in carry + byPage[p].orEmpty()) {
+            // Widgets the owner dropped somewhere take their spot first, if it is free.
+            val mine = byPage[p].orEmpty()
+            val pinned = HashSet<PlacedWidget>()
+            for (w in mine) {
+                if (w.at < 0) continue
+                val c = (w.at % COLS).coerceIn(0, COLS - w.size.w); val r = (w.at / COLS).coerceIn(0, ROWS - w.size.h)
+                var ok = true
+                loop@ for (y in r until r + w.size.h) for (x in c until c + w.size.w) if (used[y][x]) { ok = false; break@loop }
+                if (!ok) continue
+                for (y in r until r + w.size.h) for (x in c until c + w.size.w) used[y][x] = true
+                items += Widget(w, c, r, w.size.w, w.size.h); pinned += w
+            }
+            for (w in carry + mine.filter { it !in pinned }) {
                 val spot = fit(used, w.size.w, w.size.h)
                 if (spot == null) { left += w; continue }
                 val (c, r) = spot

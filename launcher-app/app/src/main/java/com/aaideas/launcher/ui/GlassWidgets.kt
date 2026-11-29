@@ -102,6 +102,8 @@ class GlassActions(
     val openOutput: (String?) -> Unit = {},
     /** The list of apps the player can switch to. */
     val pickSource: () -> Unit = {},
+    /** Play again from the app that played last (its session is gone): no question asked. */
+    val resume: (String) -> Unit = {},
     /** Screenshot tests: fixed content instead of live data. */
     val demo: Boolean = false,
 )
@@ -110,19 +112,25 @@ class GlassActions(
 @Composable
 fun GlassWidget(id: Int, actions: GlassActions, onLongPress: () -> Unit, modifier: Modifier = Modifier) {
     val kind = GlassKind.of(id) ?: return
-    BoxWithConstraints(modifier.longPress(onLongPress)) {
+    BoxWithConstraints(modifier.longPress(id, onLongPress)) {
         // 2×2 widgets get a compact layout, 4×4 a roomy one.
         val form = when { maxWidth < 220.dp -> Form.SMALL; maxHeight > 300.dp -> Form.LARGE; else -> Form.WIDE }
         CompositionLocalProvider(LocalForm provides form) {
             when (kind) {
                 GlassKind.BATTERY -> BatteryWidget(actions)
-                GlassKind.PLAYER -> PlayerWidget(actions)
+                GlassKind.PLAYER -> {
+                    com.aaideas.launcher.data.WidgetOptions.version
+                    val chosen = if (actions.demo) null else com.aaideas.launcher.data.WidgetOptions.get(LocalContext.current, id)
+                    val style = chosen?.let { v -> PlayerProgress.entries.firstOrNull { it.name == v } } ?: LocalPlayerProgress.current
+                    CompositionLocalProvider(LocalPlayerProgress provides style) { PlayerWidget(actions) }
+                }
                 GlassKind.PHOTO -> PhotoWidget(id, actions)
                 GlassKind.NOTE -> NoteWidget(id, actions)
                 GlassKind.SPEED -> SpeedWidget(actions)
-                GlassKind.CALENDAR -> CalendarWidget(actions)
+                GlassKind.CALENDAR -> CalendarWidget(id, actions)
                 GlassKind.WEATHER -> DemoInfo(stringResource(R.string.weather), "12°", "☁ 14°/8°")
-                GlassKind.DATE -> DemoInfo(SimpleDateFormat("EEEE", Locale.getDefault()).format(Date()).uppercase(), SimpleDateFormat("d", Locale.getDefault()).format(Date()), "")
+                // The old date widget is the calendar's "today" view now.
+                GlassKind.DATE -> CalendarWidget(id, actions, fixed = CalendarView.TODAY)
             }
         }
     }
@@ -148,7 +156,7 @@ private fun DemoInfo(top: String, big: String, bottom: String) {
  * Long press anywhere on the widget, even over its buttons or text: seen before the children
  * (Initial pass), and once it fires the rest of the touch is kept from them.
  */
-fun Modifier.longPress(onLongPress: () -> Unit): Modifier = pointerInput(onLongPress) {
+fun Modifier.longPress(dragId: Int? = null, onLongPress: () -> Unit): Modifier = pointerInput(onLongPress, dragId) {
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -166,11 +174,22 @@ fun Modifier.longPress(onLongPress: () -> Unit): Modifier = pointerInput(onLongP
         if (ended == null) {
             PressGuard.at = System.currentTimeMillis()
             onLongPress()
+            // Still holding: moving the finger now drags the widget (when it can be dragged).
+            var drag = Offset.Zero
+            var dragging = false
             while (true) {
                 val ev = awaitPointerEvent(PointerEventPass.Initial)
+                val ch = ev.changes.firstOrNull { it.id == down.id }
+                if (dragId != null && ch != null && ch.pressed) {
+                    val d = ch.positionChange()
+                    drag += d
+                    if (!dragging && (abs(drag.x) > slop || abs(drag.y) > slop)) { dragging = true; WidgetDrag.start(dragId); WidgetDrag.move(drag.x, drag.y) }
+                    else if (dragging) WidgetDrag.move(d.x, d.y)
+                }
                 ev.changes.forEach { it.consume() }
                 if (ev.changes.none { it.pressed }) break
             }
+            if (dragging) WidgetDrag.end()
         }
     }
 }
@@ -326,7 +345,8 @@ private fun PlayerWidget(actions: GlassActions) {
     val play = {
         when {
             c != null -> if (m.playing) c.pause() else c.play()
-            m != null && m.pkg.isNotEmpty() -> actions.pickSource()
+            m != null && m.pkg.isNotEmpty() -> actions.resume(m.pkg)
+            else -> actions.pickSource()
         }
     }
     // Time: ticks once a second while playing; the ticker stops when the music stops.
@@ -583,8 +603,13 @@ private fun SpeedWidget(actions: GlassActions) {
 
 // --- Calendar ---------------------------------------------------------------------------
 
+/** What the calendar widget shows; chosen from its long-press menu. Unset: today on small cards, the month on 4×4. */
+enum class CalendarView { TODAY, MONTH }
+fun calendarView(value: String?, form: Form): CalendarView =
+    CalendarView.entries.firstOrNull { it.name == value } ?: if (form == Form.LARGE) CalendarView.MONTH else CalendarView.TODAY
+
 @Composable
-private fun CalendarWidget(actions: GlassActions) {
+private fun CalendarWidget(id: Int, actions: GlassActions, fixed: CalendarView? = null) {
     val context = LocalContext.current
     val ink = LocalInk.current
     val locale = Locale.getDefault()
@@ -603,11 +628,31 @@ private fun CalendarWidget(actions: GlassActions) {
         }
     }
     val form = LocalForm.current
-    if (form != Form.LARGE) {
-        // 2×2: today and the next event. 4×2: today on the left, the next events on the right.
+    com.aaideas.launcher.data.WidgetOptions.version
+    val view = fixed ?: calendarView(com.aaideas.launcher.data.WidgetOptions.get(context, id), form)
+    if (view == CalendarView.MONTH && form != Form.LARGE) {
+        // The month on a small card: the grid fills it; 4×2 keeps the next events on the right.
+        Card(onClick = actions.openCalendar) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.weight(if (form == Form.WIDE) 1.25f else 1f).fillMaxSize()) {
+                    Text(
+                        SimpleDateFormat("LLLL", locale).format(today.time).replaceFirstChar { it.titlecase(locale) },
+                        color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    )
+                    MonthGrid(today, locale, Modifier.fillMaxWidth().weight(1f))
+                }
+                if (form == Form.WIDE) Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                    EventLines(events, allowed, actions, locale)
+                }
+            }
+        }
+        return
+    }
+    if (view == CalendarView.TODAY) {
+        // 2×2: today and the next event. 4×2 and 4×4: today on the left, the next events on the right.
         Card(onClick = actions.openCalendar) {
             Row(Modifier.fillMaxSize()) {
-                Column(Modifier.then(if (form == Form.WIDE) Modifier.width(110.dp) else Modifier.weight(1f))) {
+                Column(Modifier.then(if (form != Form.SMALL) Modifier.width(110.dp) else Modifier.weight(1f))) {
                     Text(SimpleDateFormat("EEEE", locale).format(today.time).uppercase(locale), color = Color(0xFFE5484D), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(SimpleDateFormat("d", locale).format(today.time), color = ink.text, fontSize = 48.sp, fontWeight = FontWeight.Light)
                     if (form == Form.SMALL) {
@@ -615,7 +660,7 @@ private fun CalendarWidget(actions: GlassActions) {
                         EventLines(events.take(1), allowed, actions, locale)
                     }
                 }
-                if (form == Form.WIDE) Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                if (form != Form.SMALL) Column(Modifier.weight(1f).fillMaxSize(), verticalArrangement = Arrangement.Center) {
                     EventLines(events, allowed, actions, locale)
                 }
             }
@@ -681,9 +726,13 @@ private fun MonthGrid(today: Calendar, locale: Locale, modifier: Modifier) {
     val rows = (offset + days + 6) / 7
     val short = java.text.DateFormatSymbols.getInstance(locale).shortWeekdays
     val names = (0 until 7).map { short[(firstDay - 1 + it) % 7 + 1].take(2).uppercase(locale) }
-    Column(modifier, verticalArrangement = Arrangement.SpaceEvenly) {
+    BoxWithConstraints(modifier) {
+    // Days fit the card: full size on 4×4, smaller on 2×2 and 4×2.
+    val cell = minOf(26.dp, maxHeight / (rows + 1) - 1.dp, maxWidth / 7 - 1.dp).coerceAtLeast(14.dp)
+    val k = cell.value / 26f
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
         Row(Modifier.fillMaxWidth()) {
-            for (n in names) Text(n, color = ink.text.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            for (n in names) Text(n, color = ink.text.copy(alpha = 0.6f), fontSize = (11 * maxOf(k, 0.8f)).sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
         }
         for (r in 0 until rows) Row(Modifier.fillMaxWidth()) {
             for (c in 0 until 7) {
@@ -692,11 +741,11 @@ private fun MonthGrid(today: Calendar, locale: Locale, modifier: Modifier) {
                     if (d in 1..days) {
                         val isToday = d == today.get(Calendar.DAY_OF_MONTH)
                         Box(
-                            Modifier.size(26.dp).clip(CircleShape).then(if (isToday) Modifier.background(ink.text) else Modifier),
+                            Modifier.size(cell).clip(CircleShape).then(if (isToday) Modifier.background(ink.text) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                "$d", fontSize = 13.sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                                "$d", fontSize = (13 * maxOf(k, 0.75f)).sp, fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                                 color = if (isToday) (if (ink.text == Color.White) Color(0xFF1B1F24) else Color.White) else ink.text,
                             )
                         }
@@ -704,5 +753,6 @@ private fun MonthGrid(today: Calendar, locale: Locale, modifier: Modifier) {
                 }
             }
         }
+    }
     }
 }

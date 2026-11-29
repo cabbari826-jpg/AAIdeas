@@ -74,9 +74,11 @@ fun WidgetStack(members: List<Int>, modifier: Modifier, widget: @Composable (Int
 
 /** Full-screen list of every widget the installed apps offer, grouped by app. */
 @Composable
-fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) {
+fun WidgetPickerOverlay(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) = FrostedPage { WidgetPickerPage(choices, onPick, onBack) }
+
+@Composable
+private fun WidgetPickerPage(choices: List<WidgetChoice>?, onPick: (WidgetChoice) -> Unit, onBack: () -> Unit) {
     val ink = LocalInk.current
-    Veil(onBack)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = SIDE)) {
         Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp).height(48.dp), contentAlignment = Alignment.Center) {
             Box(
@@ -157,6 +159,8 @@ fun WidgetMenuOverlay(
     onDismiss: () -> Unit,
     onStack: (() -> Unit)? = null,
     onUnstack: (() -> Unit)? = null,
+    /** The widget's own choices (calendar view, player progress), shown under the sizes. */
+    options: (@Composable () -> Unit)? = null,
 ) {
     val ink = LocalInk.current
     Veil(onDismiss)
@@ -175,6 +179,7 @@ fun WidgetMenuOverlay(
                 }
             }
             Sep()
+            if (options != null) { options(); Sep() }
             if (canEarlier) { MenuRow(Glyphs.Up, stringResource(R.string.widget_up), ink.text, onEarlier); Sep() }
             if (canLater) { MenuRow(Glyphs.Down, stringResource(R.string.widget_down), ink.text, onLater); Sep() }
             if (canPrevPage) { MenuRow(Glyphs.Left, stringResource(R.string.widget_prev_page), ink.text, onPrevPage); Sep() }

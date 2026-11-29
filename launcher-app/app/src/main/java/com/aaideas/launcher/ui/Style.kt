@@ -57,6 +57,8 @@ class StyleUi(
     /** Installed third-party icon packs: package to name. */
     val iconPacks: List<Pair<String, String>> = emptyList(),
     val now: Long = System.currentTimeMillis(),
+    /** Opened by a long press on the clock: only the clock (owner, 29.11), not the whole «Оформление». */
+    val clockOnly: Boolean = false,
 )
 
 /**
@@ -65,10 +67,12 @@ class StyleUi(
  * Settings keep the rest (status bar, island, smoothness, launcher).
  */
 @Composable
-fun StyleOverlay(ui: StyleUi) {
+fun StyleOverlay(ui: StyleUi) = FrostedPage { StylePage(ui) }
+
+@Composable
+private fun StylePage(ui: StyleUi) {
     val ink = LocalInk.current
     val p = ui.prefs
-    Veil(ui.onBack)
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -79,12 +83,12 @@ fun StyleOverlay(ui: StyleUi) {
                     .clickable(MutableInteractionSource(), null, onClick = ui.onBack),
                 contentAlignment = Alignment.Center,
             ) { GlyphIcon(Glyphs.Back, ink.text, 22.dp) }
-            Text(stringResource(R.string.style), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(if (ui.clockOnly) R.string.clock_title else R.string.style), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
         ClockPager(ui)
 
-        Card(stringResource(R.string.sec_wallpaper)) {
+        if (!ui.clockOnly) Card(stringResource(R.string.sec_wallpaper)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 for ((kind, name) in listOf(WallpaperKind.SEA to stringResource(R.string.wp_sea), WallpaperKind.SAND to stringResource(R.string.wp_sand), WallpaperKind.NIGHT to stringResource(R.string.wp_night), WallpaperKind.PHOTO to stringResource(R.string.wp_photo))) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -119,7 +123,7 @@ fun StyleOverlay(ui: StyleUi) {
             if (!analog && p.clockTone == ClockTone.OWN) LabeledSlider(stringResource(R.string.clock_intensity), p.clockIntensity, 0..100, "${p.clockIntensity}%", p::changeClockIntensity)
         }
 
-        Card(stringResource(R.string.sec_depth)) {
+        if (!ui.clockOnly) Card(stringResource(R.string.sec_depth)) {
             val st = com.aaideas.launcher.data.DepthWall.status
             val note = when {
                 !ui.premium -> stringResource(R.string.premium_only)
@@ -133,7 +137,7 @@ fun StyleOverlay(ui: StyleUi) {
             SwitchRow(stringResource(R.string.depth_on), p.depthWall && ui.premium, p::changeDepthWall, note = note, enabled = ui.premium)
         }
 
-        Card(stringResource(R.string.sec_icons)) {
+        if (!ui.clockOnly) Card(stringResource(R.string.sec_icons)) {
             IconPackRow(ui)
             Sep()
             SwitchRow(stringResource(R.string.labels), p.labels, p::changeLabels)
@@ -141,7 +145,7 @@ fun StyleOverlay(ui: StyleUi) {
             ChoiceRow(stringResource(R.string.text_color), listOf(InkMode.AUTO to stringResource(R.string.auto), InkMode.DARK to stringResource(R.string.dark), InkMode.LIGHT to stringResource(R.string.white)), p.inkMode, p::changeInkMode)
         }
 
-        Card(stringResource(R.string.sec_glass)) {
+        if (!ui.clockOnly) Card(stringResource(R.string.sec_glass)) {
             LabeledSlider(stringResource(R.string.blur), p.blur, 0..24, "${p.blur}", p::changeBlur)
             LabeledSlider(stringResource(R.string.whiteness), p.whiteness, 0..45, "${p.whiteness}%", p::changeWhiteness)
             LabeledSlider(stringResource(R.string.tint), p.tintStrength, 0..90, "${p.tintStrength}%", p::changeTintStrength)

@@ -141,6 +141,7 @@
     <string name="gw_date">Date</string>
     <string name="gw_speed_short">Speed</string>
     <string name="gw_sources">Play from</string>
+    <string name="clock_title">Clock</string>
     <string name="sec_clock">CLOCK</string>
     <string name="clock_edit">Customise the clock</string>
     <string name="clock_look">Look</string>
@@ -210,4 +211,10 @@
     <string name="doubles_checked">Opened</string>
     <string name="doubles_empty">Apps will appear here once the island shows their notifications.</string>
     <string name="doubles_no_access">Turn on notification access so the island can show notifications.</string>
+    <string name="wo_view">View</string>
+    <string name="wo_today">Today</string>
+    <string name="wo_month">Month</string>
+    <string name="wo_progress">Track progress</string>
+    <string name="wo_fill">Fill</string>
+    <string name="wo_edge">Along the edge</string>
 </resources>

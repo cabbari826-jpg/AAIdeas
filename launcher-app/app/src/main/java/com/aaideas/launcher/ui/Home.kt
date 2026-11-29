@@ -37,6 +37,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.background
@@ -94,6 +98,8 @@ class HomeUi(
     val onEmptyLongPress: (Int) -> Unit = { onSettings() },
     /** Long press on the clock: its editor. */
     val onClockLongPress: () -> Unit = {},
+    /** A widget dropped by drag and drop at a column and row of the page it is on. */
+    val onWidgetDrop: (Int, Int, Int) -> Unit = { _, _, _ -> },
 )
 
 /** Page 0 is the main home screen (clock on top), then more pages; widgets sit among the icons. */
@@ -159,8 +165,26 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
                 is HomeGrid.Widget -> {
                     val left = cellW * it.col + if (it.col > 0) gap / 2 else 0.dp
                     val right = cellW * (it.col + it.w) - if (it.col + it.w < HomeGrid.COLS) gap / 2 else 0.dp
-                    val mod = Modifier.offset(x = left, y = top(it.row)).size(right - left, span(it.row, it.h) - gap)
                     val members = it.widget.members
+                    val dragged = WidgetDrag.id?.let { d -> d in members } == true
+                    if (dragged) {
+                        // Where it lands: the cell under the card's top-left corner, snapped to whole widget columns.
+                        val w = it
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        WidgetDrag.onDrop = { id, o ->
+                            with(density) {
+                                val x = (cellW * w.col).toPx() + o.x
+                                val y = top(w.row).toPx() + o.y
+                                val col = ((x / cellW.toPx()) / 2f).let { kotlin.math.round(it).toInt() * 2 }.coerceIn(0, HomeGrid.COLS - w.w)
+                                var row = 0
+                                var best = Float.MAX_VALUE
+                                for (r in 0..HomeGrid.ROWS - w.h) { val d = kotlin.math.abs(top(r).toPx() - y); if (d < best) { best = d; row = r } }
+                                ui.onWidgetDrop(id, col, row)
+                            }
+                        }
+                    }
+                    val mod = Modifier.offset(x = left, y = top(it.row)).size(right - left, span(it.row, it.h) - gap)
+                        .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationX = WidgetDrag.offset.x; translationY = WidgetDrag.offset.y; scaleX = 1.04f; scaleY = 1.04f; shape = WidgetShape; shadowElevation = 24f } else Modifier)
                     if (members.size == 1) Member(members[0], ui, mod.clip(WidgetShape))
                     else key(members) { WidgetStack(members, mod) { id, m -> Member(id, ui, m) } }
                 }
@@ -190,7 +214,7 @@ private fun Member(id: Int, ui: HomeUi, modifier: Modifier) {
                     else -> ui.weatherNote ?: stringResource(R.string.loading)
                 },
                 onClick = ui.onWeather,
-                modifier = modifier.longPress { WidgetLongPress.fire(id) },
+                modifier = modifier.longPress(dragId = id) { WidgetLongPress.fire(id) },
             )
         }
         GlassKind.DATE -> InfoCard(
@@ -198,7 +222,7 @@ private fun Member(id: Int, ui: HomeUi, modifier: Modifier) {
             big = SimpleDateFormat("d", ru).format(date),
             bottom = capital(SimpleDateFormat("LLLL yyyy", ru).format(date)),
             onClick = ui.onCalendar,
-            modifier = modifier.longPress { WidgetLongPress.fire(id) },
+            modifier = modifier.longPress(dragId = id) { WidgetLongPress.fire(id) },
         )
         else -> ui.widget(id, modifier)
     }
@@ -208,6 +232,22 @@ private fun Member(id: Int, ui: HomeUi, modifier: Modifier) {
 object WidgetLongPress {
     var handler: (Int) -> Unit = {}
     fun fire(id: Int) = handler(id)
+}
+
+/**
+ * Drag and drop of a widget: hold it, then move the finger (the menu that opened goes away).
+ * The page that shows it follows the finger and, on release, puts it in the nearest free spot.
+ */
+object WidgetDrag {
+    var id by androidx.compose.runtime.mutableStateOf<Int?>(null); private set
+    var offset by androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero); private set
+    /** Called once the drag starts (the activity closes the long-press menu). */
+    var onStart: () -> Unit = {}
+    /** Set by the page that shows the dragged widget: where to put it for a given finger offset. */
+    var onDrop: ((Int, androidx.compose.ui.geometry.Offset) -> Unit)? = null
+    fun start(member: Int) { id = member; offset = androidx.compose.ui.geometry.Offset.Zero; onStart() }
+    fun move(dx: Float, dy: Float) { if (id != null) offset += androidx.compose.ui.geometry.Offset(dx, dy) }
+    fun end() { val m = id ?: return; onDrop?.invoke(m, offset); id = null; offset = androidx.compose.ui.geometry.Offset.Zero }
 }
 
 /**
