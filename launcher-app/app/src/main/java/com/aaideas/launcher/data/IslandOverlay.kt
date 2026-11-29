@@ -60,6 +60,7 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
                         }
                     },
                     floating = true,
+                    onBigWindow = { big -> resize(big) },
                 )
             }
             // A tap anywhere outside the island closes it.
@@ -83,7 +84,18 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
             lp.y = (cut.top - 4 * context.resources.displayMetrics.density).toInt().coerceAtLeast(0)
             lp.x = (cut.exactCenterX() - context.resources.displayMetrics.widthPixels / 2f).toInt()
         } else lp.y = (8 * context.resources.displayMetrics.density).toInt()
-        runCatching { wm.addView(v, lp); view = v }
+        runCatching { wm.addView(v, lp); view = v; params = lp }
+    }
+
+    private var params: WindowManager.LayoutParams? = null
+
+    /** Open: the whole width and room for the big card; closed: just the pill. */
+    private fun resize(big: Boolean) {
+        val v = view ?: return
+        val lp = params ?: return
+        lp.width = if (big) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT
+        lp.height = if (big) (320 * context.resources.displayMetrics.density).toInt() else WindowManager.LayoutParams.WRAP_CONTENT
+        runCatching { wm.updateViewLayout(v, lp) }
     }
 
     fun hide() {

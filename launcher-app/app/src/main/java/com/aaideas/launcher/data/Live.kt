@@ -139,7 +139,13 @@ object Live {
         val m = c.metadata
         val title = m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         if (title.isEmpty()) { media = last; return }
-        val art = m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        // Covers can be 1000+ px; the island and widget show them at most ~100 dp. A small copy
+        // keeps every frame of the island's animation light.
+        val art = (m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART))?.let { b ->
+            val side = 320
+            if (b.width <= side && b.height <= side) b
+            else { val k = side / maxOf(b.width, b.height).toFloat(); android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) }
+        }
         val now = Media(
             title = title,
             artist = m?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty(),

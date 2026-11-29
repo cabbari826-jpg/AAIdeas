@@ -108,6 +108,8 @@ fun DynamicIsland(
     floating: Boolean = false,
     /** Whether the island shows something now (the home screen then hands it the status bar's place). */
     onShown: (Boolean) -> Unit = {},
+    /** Floating only: the window must be big (open, or closing) or may wrap the pill again. */
+    onBigWindow: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -172,7 +174,7 @@ fun DynamicIsland(
     LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis() } }
 
     var expanded by remember { mutableStateOf(false) }
-    val content: IslandContent? = demo?.content ?: when {
+    val live: IslandContent? = demo?.content ?: when {
         // Over other apps the launcher's own island takes over on the home screen.
         floating && Live.launcherVisible -> null
         Live.call != null -> IslandContent.Call(Live.call!!)
@@ -184,6 +186,15 @@ fun DynamicIsland(
         tick < chargingShownUntil -> IslandContent.Charging(level)
         else -> null
     }
+    // A gap of a moment (the next track loading, a seek) keeps the island as it is instead of
+    // closing it and growing it again (owner, 29.11: «при смене песни… с очень маленького размера»).
+    var held by remember { mutableStateOf<IslandContent?>(null) }
+    LaunchedEffect(live) { if (live != null) held = live else { if (held is IslandContent.Music) delay(2500); held = null } }
+    val kept = held
+    val content: IslandContent? = live ?: when {
+        kept is IslandContent.Music -> Live.media?.let { IslandContent.Music(it) } ?: kept
+        else -> kept
+    }
     val shown = content != null
     LaunchedEffect(shown) { onShown(shown) }
     val open = demo?.expanded ?: expanded
@@ -192,14 +203,25 @@ fun DynamicIsland(
         // A tap outside the island window closes it; so does leaving it alone for a while.
         LaunchedEffect(Live.outsideTaps) { expanded = false }
         LaunchedEffect(expanded, IslandPoke.at) { if (expanded) { delay(8000); expanded = false } }
-        Box {
-            AnimatedVisibility(visible = content != null, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
+        // The window keeps one size while the island opens or closes: resizing a window on every
+        // frame of the animation made it stutter (owner, 29.11: «скрипучая»). It grows before
+        // opening and wraps the pill again once closing has finished.
+        var big by remember { mutableStateOf(false) }
+        LaunchedEffect(expanded) {
+            if (expanded) { big = true; onBigWindow(true) } else if (big) { delay(450); big = false; onBigWindow(false) }
+        }
+        Box(
+            // Around the open card the window is still ours: a tap there closes it, as a tap outside does.
+            if (big) Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false } else Modifier,
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            AnimatedVisibility(visible = content != null, enter = IslandEnter, exit = IslandExit) {
                 val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp
                 val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
                 Box(Modifier.clickable(MutableInteractionSource(), null) { expanded = !expanded }.padding(bottom = if (open) 0.dp else TouchBelow)) {
                 Box(
                     Modifier
-                        .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                        .animateContentSize(IslandSpring)
                         .then(if (open) Modifier.width(width) else Modifier)
                         .clip(shape)
                         .background(IslandBlack)
@@ -222,8 +244,8 @@ fun DynamicIsland(
         val align = if (centerX == null) Modifier.align(Alignment.TopCenter) else Modifier
         AnimatedVisibility(
             visible = content != null,
-            enter = fadeIn() + scaleIn(initialScale = 0.6f),
-            exit = fadeOut() + scaleOut(targetScale = 0.6f),
+            enter = IslandEnter,
+            exit = IslandExit,
             modifier = align.then(if (centerX != null) Modifier.fillMaxWidth() else Modifier),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -246,7 +268,7 @@ fun DynamicIsland(
                 ) {
                 Box(
                     Modifier
-                        .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                        .animateContentSize(IslandSpring)
                         .then(if (open) Modifier.padding(horizontal = 12.dp).fillMaxWidth() else Modifier)
                         .clip(shape)
                         .background(IslandBlack)
@@ -262,6 +284,16 @@ fun DynamicIsland(
         }
     }
 }
+
+/**
+ * The island's motion, quick and springy like the system's own (owner, 29.11: it grew «очень
+ * медленно… смешно»): about 250–300 ms, a slight overshoot, out of and back into the camera.
+ */
+private val IslandSpring = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 0.82f, stiffness = 1400f)
+private val IslandEnter = fadeIn(androidx.compose.animation.core.tween(120)) +
+    scaleIn(spring(dampingRatio = 0.7f, stiffness = 1400f), initialScale = 0.3f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f))
+private val IslandExit = fadeOut(androidx.compose.animation.core.tween(140)) +
+    scaleOut(spring(stiffness = 1800f), targetScale = 0.3f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f))
 
 /** The last touch inside the open island: it stays open while it is being used. */
 private object IslandPoke { var at by mutableLongStateOf(0L) }
@@ -333,8 +365,11 @@ private fun Dot(color: Color, glyph: androidx.compose.ui.graphics.vector.ImageVe
 @Composable
 private fun Art(img: ImageBitmap?, size: Dp) {
     Box(Modifier.size(size).clip(CircleShape).background(Color.White.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-        if (img != null) Image(img, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        else GlyphIcon(Glyphs.Music, IslandInk, size * 0.6f)
+        // A new cover fades in over the old one; the island itself keeps its size.
+        androidx.compose.animation.Crossfade(img, label = "art") { a ->
+            if (a != null) Image(a, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GlyphIcon(Glyphs.Music, IslandInk, size * 0.6f) }
+        }
     }
 }
 
