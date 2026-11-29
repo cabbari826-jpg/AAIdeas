@@ -78,6 +78,8 @@ class Prefs(context: Context) {
         changeClockDesign(com.aaideas.launcher.ui.ClockDesign.ANALOG)
     }
     var clockShadow by mutableStateOf(sp.getInt("clockShadow", 45)); private set
+    var clockClear by mutableStateOf(sp.getInt("clockClear", 100)); private set
+    fun changeClockClear(v: Int) { clockClear = v; sp.edit().putInt("clockClear", v).apply() }
     fun changeClockShadow(v: Int) { clockShadow = v; sp.edit().putInt("clockShadow", v).apply() }
     /** A new design starts with the font and weight it was made with. */
     fun changeClockDesign(v: com.aaideas.launcher.ui.ClockDesign) {

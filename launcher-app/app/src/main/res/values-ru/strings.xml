@@ -216,4 +216,9 @@
     <string name="wo_progress">Прогресс трека</string>
     <string name="wo_fill">Заливка</string>
     <string name="wo_edge">По краю</string>
+    <string name="design_tall">Высокие</string>
+    <string name="design_bold">Объём</string>
+    <string name="clock_clear">Стекло</string>
+    <string name="clock_solid">Сплошное</string>
+    <string name="clock_clear_full">Прозрачное</string>
 </resources>

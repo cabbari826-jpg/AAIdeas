@@ -411,6 +411,7 @@ class MainActivity : ComponentActivity() {
                 photoVersion = widgetPhotoVersion,
                 openOutput = { pkg -> com.aaideas.launcher.data.MediaOutput.open(context, pkg) },
                 pickSource = { overlay = Overlay.MediaSources },
+                openApp = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
                 resume = { pkg -> if (!Live.switchTo(context, pkg)) packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
             )
         }
@@ -445,7 +446,12 @@ class MainActivity : ComponentActivity() {
         val ink = if (darkText) Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)) else Ink(Color.White, Color(0x73000000))
         // Status bar: shown or hidden, transparent, icons white / black / matched to the wallpaper top.
         val wallTopIsLight = remember(wallpaper) { wallpaper?.let { isLight(it, top = true) } ?: darkText }
-        LaunchedEffect(prefs.statusIcons, prefs.statusHidden, prefs.statusShade, wallTopIsLight) {
+        // Android's status bar takes every tap over the camera, so the island there could never be
+        // touched (owner, 29.11: «вообще не реагирует»). While the island shows something on the home
+        // screen it takes the status bar's place, with the time and battery drawn beside it.
+        var islandShown by remember { mutableStateOf(false) }
+        val islandHasBar = islandShown && prefs.island && !prefs.statusHidden
+        LaunchedEffect(prefs.statusIcons, prefs.statusHidden, prefs.statusShade, wallTopIsLight, islandHasBar) {
             val w = this@MainActivity.window
             val c = WindowCompat.getInsetsController(w, w.decorView)
             c.isAppearanceLightStatusBars = when (prefs.statusIcons) {
@@ -457,7 +463,7 @@ class MainActivity : ComponentActivity() {
             w.statusBarColor = android.graphics.Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= 29) w.isStatusBarContrastEnforced = false
             c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (prefs.statusHidden) c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+            if (prefs.statusHidden || islandHasBar) c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
             else c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
         }
         val iconSize = (60 * prefs.iconScale / 100f).dp
@@ -636,10 +642,14 @@ class MainActivity : ComponentActivity() {
                     pager = pager,
                     modifier = if (blurHome) Modifier.graphicsLayer { renderEffect = BlurEffect(36f, 36f, TileMode.Clamp) } else Modifier,
                 )
+                if (islandHasBar && overlay == Overlay.None) com.aaideas.launcher.ui.IslandStatus(
+                    now, darkText = when (prefs.statusIcons) { StatusIcons.DARK -> true; StatusIcons.LIGHT -> false; StatusIcons.AUTO -> wallTopIsLight },
+                )
                 if (prefs.island && overlay == Overlay.None && bench == null) DynamicIsland(
                     onOpen = { pi -> runCatching { pi?.send() } },
                     onOpenApp = { pkg -> packageManager.getLaunchIntentForPackage(pkg)?.let { safeStart(it) } },
-                )
+                    onShown = { islandShown = it },
+                ) else SideEffect { islandShown = false }
                 // Menus and windows open with a soft fade and a slight grow, and close the same way
                 // (owner, 29.11); Settings → Плавность can turn it off.
                 androidx.compose.animation.AnimatedContent(

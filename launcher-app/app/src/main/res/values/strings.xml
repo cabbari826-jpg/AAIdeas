@@ -217,4 +217,9 @@
     <string name="wo_progress">Track progress</string>
     <string name="wo_fill">Fill</string>
     <string name="wo_edge">Along the edge</string>
+    <string name="design_tall">Tall</string>
+    <string name="design_bold">Volume</string>
+    <string name="clock_clear">Glass</string>
+    <string name="clock_solid">Solid</string>
+    <string name="clock_clear_full">Clear</string>
 </resources>

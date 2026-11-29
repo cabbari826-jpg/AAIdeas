@@ -117,7 +117,14 @@ private fun StylePage(ui: StyleUi) {
             LabeledSlider(stringResource(R.string.clock_size), p.clockScale, 80..130, "${p.clockScale}%", { p.changeClockScale((it + 2) / 5 * 5) })
             LabeledSlider(stringResource(R.string.clock_shadow), p.clockShadow, 0..100, if (p.clockShadow == 0) stringResource(R.string.off) else "${p.clockShadow}%", { p.changeClockShadow((it + 2) / 5 * 5) })
             if (!analog) Sep()
-            if (!analog) ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
+            val glassy = p.clockDesign == ClockDesign.TALL || p.clockDesign == ClockDesign.BOLD
+            if (!analog && !glassy) ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
+            // Glass ↔ solid: how clear the glass digits are.
+            if (!analog && p.clockLook().isGlass) LabeledSlider(
+                stringResource(R.string.clock_clear), p.clockClear, 0..100,
+                when (p.clockClear) { 0 -> stringResource(R.string.clock_solid); 100 -> stringResource(R.string.clock_clear_full); else -> "${p.clockClear}%" },
+                { p.changeClockClear((it + 2) / 5 * 5) },
+            )
             if (!analog) Sep()
             if (!analog) ToneRow(p)
             if (!analog && p.clockTone == ClockTone.OWN) LabeledSlider(stringResource(R.string.clock_intensity), p.clockIntensity, 0..100, "${p.clockIntensity}%", p::changeClockIntensity)

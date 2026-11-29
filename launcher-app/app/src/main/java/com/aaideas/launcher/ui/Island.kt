@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.aaideas.launcher.ui
 
 import android.content.BroadcastReceiver
@@ -45,6 +47,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -83,7 +87,7 @@ sealed interface IslandContent {
 
 /** For screenshot tests: what to show instead of the live state. */
 /** For screenshot tests: what to show instead of the live state, and a pretend camera cutout (left, top, right, bottom in dp). */
-class IslandDemo(val content: IslandContent?, val expanded: Boolean, val art: ImageBitmap? = null, val cutoutDp: List<Float>? = null)
+class IslandDemo(val content: IslandContent?, val expanded: Boolean?, val art: ImageBitmap? = null, val cutoutDp: List<Float>? = null)
 
 private val IslandInk = Color.White
 /** Extra tap area under the closed pill. */
@@ -102,6 +106,8 @@ fun DynamicIsland(
     demo: IslandDemo? = null,
     /** Drawn in its own small window over other apps (premium): the window sits at the camera. */
     floating: Boolean = false,
+    /** Whether the island shows something now (the home screen then hands it the status bar's place). */
+    onShown: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -163,6 +169,8 @@ fun DynamicIsland(
         tick < chargingShownUntil -> IslandContent.Charging(level)
         else -> null
     }
+    val shown = content != null
+    LaunchedEffect(shown) { onShown(shown) }
     var expanded by remember { mutableStateOf(false) }
     val open = demo?.expanded ?: expanded
     if (content == null && expanded) expanded = false
@@ -194,7 +202,7 @@ fun DynamicIsland(
         return
     }
 
-    if (open && demo == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
+    if (open && demo?.expanded == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
 
     Box(Modifier.fillMaxWidth().padding(top = (camTop - (if (open) 0.dp else 4.dp)).coerceAtLeast(0.dp))) {
         val align = if (centerX == null) Modifier.align(Alignment.TopCenter) else Modifier
@@ -219,7 +227,7 @@ fun DynamicIsland(
                                 else -> Modifier.offset(x = centerX - screenW / 2)
                             },
                         )
-                        .clickable(MutableInteractionSource(), null) { if (demo == null) expanded = !expanded }
+                        .clickable(MutableInteractionSource(), null) { if (demo?.expanded == null) expanded = !expanded }
                         .padding(bottom = if (open) 0.dp else TouchBelow),
                 ) {
                 Box(
@@ -447,4 +455,28 @@ private fun IslandButton(glyph: androidx.compose.ui.graphics.vector.ImageVector,
         Modifier.size(sizeDp.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)).clickable(MutableInteractionSource(), null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, IslandInk, (sizeDp * 0.45f).dp) }
+}
+
+/**
+ * The time and the battery beside the island, while the island takes the status bar's place on
+ * the home screen (Android's own status bar would swallow every tap on the island).
+ */
+@Composable
+fun IslandStatus(now: Long, darkText: Boolean) {
+    val context = LocalContext.current
+    val color = if (darkText) Color(0xFF1B1F24) else Color.White
+    var battery by remember { mutableStateOf(com.aaideas.launcher.data.Batteries.phone(context, "")) }
+    LaunchedEffect(now / 60_000) { battery = com.aaideas.launcher.data.Batteries.phone(context, "") }
+    val time = remember(now / 60_000) { java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(now)) }
+    Row(
+        Modifier.fillMaxWidth()
+            .windowInsetsTopHeight(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility)
+            .padding(horizontal = 26.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(time, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        if (battery.charging) GlyphIcon(Glyphs.Bolt, color, 14.dp)
+        Text("${battery.level}%", color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
 }

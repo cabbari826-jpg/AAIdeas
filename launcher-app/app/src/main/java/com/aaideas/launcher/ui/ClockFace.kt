@@ -22,6 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.asAndroidPath
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clipToBounds
@@ -40,6 +44,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
@@ -127,12 +132,17 @@ enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: 
  *  - [LINE]    calm: thin numerals across the screen, the date spaced out above.
  *  - [STACK]   bold: hours over minutes, very large, the minutes in the second colour.
  *  - [CARDS]   each digit on its own glass card, like a flip clock.
+ *  - [TALL], [BOLD] always glass: the owner sets how clear it is ([ClockLook.clear]).
  */
 enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
     CLASSIC(2, ClockFont.INTER, 500),
     LINE(2, ClockFont.INTER, 200),
     STACK(4, ClockFont.INTER, 800),
     CARDS(2, ClockFont.INTER, 500),
+    /** Tall narrow numerals of glass that fill the clock's height, the date above. */
+    TALL(4, ClockFont.BIG_SHOULDERS, 800),
+    /** Big heavy numerals of thick glass with light on their edges, the date above. */
+    BOLD(3, ClockFont.INTER, 800),
     /** A face with hands; which one is [ClockLook.analog]. */
     ANALOG(4, ClockFont.ONEST, 500),
 }
@@ -155,7 +165,11 @@ data class ClockLook(
     /** Shadow strength, 0..100 (0 = none). */
     val shadow: Int = 45,
     val analog: AnalogFace = AnalogFace.MARKS,
+    /** Glass ↔ solid, 0..100: 100 = clear glass, 0 = solid colour (glass clocks only). */
+    val clear: Int = 100,
 ) {
+    /** Drawn as glass: the material chosen, or a design made of it. */
+    val isGlass get() = glass || design == ClockDesign.TALL || design == ClockDesign.BOLD
     val face get() = font ?: design.font
     val wght get() = face.clamp(weight ?: design.weight)
     /** Home grid rows (80 dp each) this clock takes. */
@@ -164,7 +178,7 @@ data class ClockLook(
 
 val LocalClockLook = staticCompositionLocalOf { ClockLook() }
 
-fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity, clockShadow, clockAnalog)
+fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity, clockShadow, clockAnalog, clockClear)
 
 /** How the clock's text is painted: one colour, or two colours top to bottom (the studio's blend). */
 private class Paint(val first: Color, val second: Color, val shadow: Shadow?) {
@@ -280,6 +294,16 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
                 }
                 Text(dayText, style = dateStyle)
             }
+            ClockDesign.TALL -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
+                Spacer(Modifier.height(dateDp * 0.5f))
+                TallDigits(time, w * 0.9f * min(k, 1f), (h - dateH * 1.6f) * 0.92f, look, p)
+            }
+            ClockDesign.BOLD -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
+                val size = min(w.value * 0.34f * k, avail * 0.9f).dp
+                Fit { ClockDigits(time, size, look, p) }
+            }
             ClockDesign.ANALOG -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val d = min(w.value * 0.8f * k, h.value - dateH.value - 6f).dp
                 AnalogClock(look.analog, d, look.shadow)
@@ -314,7 +338,7 @@ private fun ClockDigits(text: String, size: Dp, look: ClockLook, p: Paint, part:
         fontFamily = fam, fontWeight = FontWeight(look.wght), fontSize = sp, lineHeight = sp, fontFeatureSettings = "tnum",
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
     )
-    if (look.glass) { GlassText(text, base, look); return }
+    if (look.isGlass) { GlassText(text, base, look, p); return }
     val style = when {
         look.design == ClockDesign.STACK && part == 0 -> base.copy(color = p.first)
         look.design == ClockDesign.STACK -> base.copy(color = if (p.first == p.second) p.first.copy(alpha = 0.72f) else p.second)
@@ -371,67 +395,156 @@ private fun Colon(w: Dp, h: Dp, p: Paint) {
     }
 }
 
+@Composable
+private fun GlassText(text: String, base: TextStyle, look: ClockLook, p: Paint) {
+    val density = LocalDensity.current
+    val px = with(density) { base.fontSize.toPx() }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val layout = remember(text, base) { measurer.measure(text, base) }
+    val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    // One outline for all the digits, with the overlaps inside each glyph merged away.
+    val outline = remember(layout) {
+        val paint = glyphPaint(resolver, base, px)
+        val raw = android.graphics.Path()
+        paint.getTextPath(text, 0, text.length, 0f, layout.firstBaseline, raw)
+        // Centred the way the measured line is (the glyph run's advance may differ by a pixel).
+        val adv = paint.measureText(text)
+        if (adv > 0f) raw.offset((layout.size.width - adv) / 2f, 0f)
+        merge(raw)
+    }
+    GlassBody(outline, with(density) { layout.size.width.toDp() }, with(density) { layout.size.height.toDp() }, px, look, p)
+}
+
 /**
- * Text cut from liquid glass: the wallpaper behind, magnified as through a lens, a frost that is
- * lighter at the top, a thin bright rim where light catches the edge (brighter at the top-left),
- * and a soft shadow under it. No offset copies of the digits (owner, 29.11: those looked cheap).
+ * Tall narrow numerals that fill [h]: the digits' own outline stretched to the height, then made
+ * narrower only if the time would be wider than [w] (a tall glass lock-screen clock).
  */
 @Composable
-private fun GlassText(text: String, base: TextStyle, look: ClockLook) {
+private fun TallDigits(text: String, w: Dp, h: Dp, look: ClockLook, p: Paint) {
+    val density = LocalDensity.current
+    val fam = remember(look.face, look.wght) { look.face.family(look.wght) }
+    val resolver = androidx.compose.ui.platform.LocalFontFamilyResolver.current
+    val wPx = with(density) { w.toPx() }; val hPx = with(density) { h.toPx() }
+    val base = TextStyle(fontFamily = fam, fontWeight = FontWeight(look.wght), fontFeatureSettings = "tnum")
+    val fitted = remember(text, look.face, look.wght, wPx, hPx) {
+        val paint = glyphPaint(resolver, base, 400f)
+        val raw = android.graphics.Path()
+        paint.getTextPath(text, 0, text.length, 0f, 0f, raw)
+        val b = android.graphics.RectF(); raw.computeBounds(b, true)
+        if (b.isEmpty) return@remember raw to android.graphics.RectF(0f, 0f, 1f, 1f)
+        val sy = hPx / b.height()
+        val sx = min(sy, wPx / b.width())
+        raw.transform(android.graphics.Matrix().apply { setTranslate(-b.left, -b.top); postScale(sx, sy) })
+        merge(raw) to android.graphics.RectF(0f, 0f, b.width() * sx, hPx)
+    }
+    val (outline, box) = fitted
+    // Effects scale with the strokes, which stay thin however tall the digits grow.
+    GlassBody(outline, with(density) { box.width().toDp() }, h, min(hPx * 0.4f, box.width() / text.length * 1.1f), look, p)
+}
+
+private fun glyphPaint(resolver: androidx.compose.ui.text.font.FontFamily.Resolver, base: TextStyle, px: Float): android.graphics.Paint {
+    val tf = runCatching { resolver.resolve(base.fontFamily, base.fontWeight ?: FontWeight.Normal).value as android.graphics.Typeface }.getOrNull()
+    return android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = tf; textSize = px
+        base.fontFeatureSettings?.let { fontFeatureSettings = it }
+    }
+}
+
+/** Variable fonts build some digits from overlapping pieces (the bar of a 4 over its stem): one outline, no inner edges. */
+private fun merge(raw: android.graphics.Path): android.graphics.Path {
+    val merged = android.graphics.Path()
+    return if (merged.op(raw, android.graphics.Path(), android.graphics.Path.Op.UNION)) merged.apply { fillType = android.graphics.Path.FillType.WINDING } else raw
+}
+
+/**
+ * A shape of thick liquid glass over the wallpaper ([px] is the type size the effects scale with):
+ *  - the wallpaper behind, magnified as through a lens, and bent more near the edges, as light is
+ *    where thick glass curves away;
+ *  - light caught on the inner top-left edges and a deeper tone on the bottom-right ones (volume);
+ *  - a frost tinted by the clock's tone, and a thin bright rim just outside;
+ *  - [ClockLook.clear] blends it toward the clock's solid colour (100 = clear glass, 0 = solid).
+ * No offset copies of the digits (owner, 29.11: those looked cheap).
+ */
+@Composable
+private fun GlassBody(outline: android.graphics.Path, w: Dp, h: Dp, px: Float, look: ClockLook, p: Paint) {
     val density = LocalDensity.current
     val backdrop = LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
     var pos by remember { mutableStateOf(Offset.Zero) }
-    val px = with(density) { base.fontSize.toPx() }
-    val rim = (px * 0.018f).coerceAtLeast(with(density) { 1.2.dp.toPx() })
+    val rim = (px * 0.016f).coerceAtLeast(with(density) { 1.2.dp.toPx() })
+    val edge = px * 0.05f
     val lightInk = LocalInk.current.text.luminance() > 0.5f
     val wall = remember(backdrop.blurred, lightInk) { wallColors(backdrop.blurred, lightInk) }
+    val clear = look.clear / 100f
     // The glass takes the tone as its tint: clear, the wallpaper's colours, frosted white, smoked, or the owner's colour.
     val frost = when (look.tone) {
-        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.5f))
-        ClockTone.WALL -> listOf(wall.first.copy(alpha = 0.5f), wall.second.copy(alpha = 0.4f))
-        ClockTone.WHITE -> listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.6f))
-        ClockTone.BLACK -> listOf(Color.Black.copy(alpha = 0.32f), Color.Black.copy(alpha = 0.48f), Color.Black.copy(alpha = 0.42f))
-        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> listOf(a.copy(alpha = 0.55f), b.copy(alpha = 0.45f)) }
+        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.14f))
+        ClockTone.WALL -> listOf(wall.first.copy(alpha = 0.45f), wall.second.copy(alpha = 0.32f))
+        ClockTone.WHITE -> listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.44f), Color.White.copy(alpha = 0.54f))
+        ClockTone.BLACK -> listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.46f), Color.Black.copy(alpha = 0.4f))
+        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> listOf(a.copy(alpha = 0.5f), b.copy(alpha = 0.4f)) }
+    }
+    val shadow = softShadow(true, px, look.shadow)
+    val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.16f)), Offset.Zero, Offset.Infinite)
+    val shape = remember(outline) { outline.asComposePath() }
+    // Light and depth on the inner edges: the outline's stroke, blurred, shifted, kept inside the glass.
+    val bevel = remember(outline, edge) {
+        fun soft(c: Int) = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = edge * 0.9f; color = c
+            maskFilter = android.graphics.BlurMaskFilter(edge * 0.5f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        soft(android.graphics.Color.argb(190, 255, 255, 255)) to soft(android.graphics.Color.argb(36, 8, 30, 46))
     }
     Box(Modifier.onGloballyPositioned { pos = it.positionInWindow() }) {
-        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-        val layout = remember(text, base) { measurer.measure(text, base) }
-        val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.12f)), Offset.Zero, Offset.Infinite)
-        Canvas(Modifier.size(with(density) { layout.size.width.toDp() }, with(density) { layout.size.height.toDp() })) {
+        Canvas(Modifier.size(w, h)) {
             // Made while drawing: the position changes every frame of a page turn, and reading it
             // here only redraws (reading it in composition rebuilt the whole clock each frame).
             val at = pos
-            val lens = run {
-                object : ShaderBrush() {
-                    override fun createShader(size: Size): Shader {
-                        if (img == null || backdrop.window.width == 0) return android.graphics.LinearGradient(0f, 0f, 1f, 1f, 0x55FFFFFF, 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
-                        val s = ImageShader(img, TileMode.Clamp, TileMode.Clamp)
-                        val scale = backdrop.window.width / img.width.toFloat()
-                        val mag = 1.18f
-                        val cx = size.width / 2f; val cy = size.height / 2f
-                        s.setLocalMatrix(Matrix().apply {
-                            setScale(scale, scale)
-                            postTranslate(-at.x, -at.y)
-                            postScale(mag, mag, cx, cy + size.height * 0.08f)
-                        })
-                        return s
-                    }
+            fun lens(mag: Float, lift: Float) = object : ShaderBrush() {
+                override fun createShader(size: Size): Shader {
+                    if (img == null || backdrop.window.width == 0) return android.graphics.LinearGradient(0f, 0f, 1f, 1f, 0x55FFFFFF, 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+                    val s = ImageShader(img, TileMode.Clamp, TileMode.Clamp)
+                    val scale = backdrop.window.width / img.width.toFloat()
+                    s.setLocalMatrix(Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate(-at.x, -at.y)
+                        postScale(mag, mag, size.width / 2f, size.height / 2f + size.height * lift)
+                    })
+                    return s
                 }
             }
-            // The glass body with its soft shadow on the wallpaper.
-            drawText(layout, brush = lens, shadow = softShadow(true, px, look.shadow))
-            // Frost and light: whiter at the top, as light falls on glass.
-            drawText(layout, brush = Brush.verticalGradient(frost))
-            // Volume: the lower part of each digit a touch deeper, as thick glass is.
-            drawText(layout, brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xFF0B2A3A).copy(alpha = 0.16f))))
-            // The rim: a thin bright line just outside the glyph's edge, brightest where the light
-            // comes from. Drawn as a stroke with the glyph itself cut away, so the inner overlaps of
-            // variable-font outlines never show.
+            if (shadow != null) drawIntoCanvas { c ->
+                // The shadow only, outside the glass: the body is cut out of it.
+                val sp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.BLACK
+                    setShadowLayer(shadow.blurRadius, shadow.offset.x, shadow.offset.y, shadow.color.toArgb())
+                }
+                c.saveLayer(androidx.compose.ui.geometry.Rect(Offset(-size.width, -size.height), Size(size.width * 3, size.height * 3)), androidx.compose.ui.graphics.Paint())
+                c.nativeCanvas.drawPath(outline, sp)
+                drawPath(shape, Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                c.restore()
+            }
+            clipPath(shape) {
+                // The body: the wallpaper behind, magnified a little.
+                drawPath(shape, brush = lens(1.12f, 0.06f))
+                // Near the edges the glass curves away and bends the light more.
+                drawPath(shape, brush = lens(1.45f, 0.1f), style = Stroke(edge * 1.6f), alpha = 0.9f)
+                // Frost, whiter at the top as light falls on glass.
+                drawPath(shape, brush = Brush.verticalGradient(frost))
+                // Volume: light caught on the top-left inner edges, depth on the bottom-right.
+                drawIntoCanvas { c ->
+                    val n = c.nativeCanvas
+                    n.save(); n.translate(-edge * 0.35f, -edge * 0.35f); n.drawPath(outline, bevel.second); n.restore()
+                    n.save(); n.translate(edge * 0.3f, edge * 0.3f); n.drawPath(outline, bevel.first); n.restore()
+                }
+                // Toward solid: the clock's own colour over the glass.
+                if (clear < 1f) drawPath(shape, brush = p.brush, alpha = 1f - clear)
+            }
+            // The rim: a thin bright line just outside the outline, brightest where the light comes from.
             drawIntoCanvas { c ->
                 c.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
-                drawText(layout, brush = rimBrush, drawStyle = Stroke(rim * 2f))
-                drawText(layout, color = Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                drawPath(shape, brush = rimBrush, style = Stroke(rim * 2f), alpha = 0.6f + 0.4f * clear)
+                drawPath(shape, Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
                 c.restore()
             }
         }
@@ -445,6 +558,8 @@ fun ClockDesign.title(): String = stringResource(
         ClockDesign.LINE -> R.string.design_line
         ClockDesign.STACK -> R.string.design_stack
         ClockDesign.CARDS -> R.string.design_cards
+        ClockDesign.TALL -> R.string.design_tall
+        ClockDesign.BOLD -> R.string.design_bold
         ClockDesign.ANALOG -> R.string.design_analog
     },
 )

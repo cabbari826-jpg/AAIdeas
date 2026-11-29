@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.aaideas.launcher.ui
 
 import androidx.compose.foundation.clickable
@@ -28,6 +30,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -108,7 +112,8 @@ const val HOME_PAGE = 0
 @Composable
 fun HomeScreen(ui: HomeUi, pager: PagerState, modifier: Modifier = Modifier) {
     val pages = ui.pages ?: remember(ui.layout) { HomeGrid.pack(ui.layout.favourites + ui.layout.rest, emptyList()) }
-    Column(modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    // The status bar's room is kept even while it is hidden for the island, so nothing jumps.
+    Column(modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility).navigationBarsPadding()) {
         HorizontalPager(
             state = pager,
             modifier = Modifier.weight(1f).fillMaxWidth(),

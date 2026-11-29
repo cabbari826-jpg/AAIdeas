@@ -2,6 +2,7 @@ package com.aaideas.launcher
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import android.content.ComponentName
 import android.graphics.Bitmap
@@ -150,10 +151,10 @@ class ScreenshotTest {
     private val layout = HomeLayout.arrange(apps, listOf("p.phone", "p.msg", "p.web", "p.cam"), listOf("p.photo", "p.mail", "p.map", "p.music"), emptySet())
 
     @Composable
-    private fun Frame(content: @Composable () -> Unit) {
+    private fun Frame(kind: WallpaperKind = WallpaperKind.SEA, content: @Composable () -> Unit) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val w = 1236; val h = 2676
-        val wall = Wallpaper.render(ctx, WallpaperKind.SEA, w, h)
+        val wall = Wallpaper.render(ctx, kind, w, h)
         val blurred = Wallpaper.blurred(wall, 11, 3f)
         val frosted = remember { Wallpaper.blurred(wall, 70, 3f).asImageBitmap() }
         Box(Modifier.fillMaxSize()) {
@@ -161,7 +162,7 @@ class ScreenshotTest {
             CompositionLocalProvider(
                 LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap(), frosted = frosted),
                 LocalGlass provides GlassStyle(0.11f, 0.9f),
-                LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
+                LocalInk provides if (kind == WallpaperKind.NIGHT) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
             ) { content() }
         }
     }
@@ -297,8 +298,30 @@ class ScreenshotTest {
     @Test fun clockCardsGlass() = homeClock("cards-glass", L(D.CARDS, T.WHITE, glass = true, font = F.TEKO))
     @Test fun clockStackDoto() = homeClock("stack-doto", L(D.STACK, T.WHITE, font = F.DOTO, weight = 900))
 
-    private fun homeClock(tag: String, look: L) {
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
+    @Test fun clockGlassInter() = homeClock("glass-inter", L(D.CLASSIC, glass = true, font = F.INTER, weight = 400))
+    @Test fun clockGlassOutfit() = homeClock("glass-outfit", L(D.CLASSIC, glass = true, font = F.OUTFIT, weight = 300))
+
+    @Test fun clockTall() = homeClock("tall", L(D.TALL))
+    @Test fun clockTallNight() = homeClock("tall-night", L(D.TALL), WallpaperKind.NIGHT)
+    @Test fun clockTallSolid() = homeClock("tall-solid", L(D.TALL, clear = 20), WallpaperKind.NIGHT)
+    @Test fun clockBold() = homeClock("bold", L(D.BOLD))
+    @Test fun clockBoldNight() = homeClock("bold-night", L(D.BOLD), WallpaperKind.NIGHT)
+    @Test fun clockBoldSand() = homeClock("bold-sand", L(D.BOLD, tone = com.aaideas.launcher.ui.ClockTone.WALL), WallpaperKind.SAND)
+
+    /** The clock editor on a glass design: the material row gives way to the glass ↔ solid slider. */
+    @Test fun clockEditGlass() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx)
+        prefs.changeClockDesign(D.TALL)
+        val previews = listOf(WallpaperKind.SEA).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
+        rule.setContent { Frame { com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, now = clockNow, clockOnly = true)) } }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("screenshots/clock-edit-glass.png")
+        prefs.changeClockDesign(D.CLASSIC)
+    }
+
+    private fun homeClock(tag: String, look: L, kind: WallpaperKind = WallpaperKind.SEA) {
+        rule.setContent { Frame(kind) { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
         rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
     }
 
@@ -495,6 +518,24 @@ class ScreenshotTest {
         rule.setContent { Frame { HomeContent(); DynamicIsland({}, {}, IslandDemo(m, true, art())) } }
         rule.mainClock.advanceTimeBy(1500)
         rule.onRoot().captureRoboImage("screenshots/island-seek.png")
+    }
+
+    /** A tap just under the closed pill opens it (the status bar takes taps over the camera). */
+    @Test fun islandTapBelow() {
+        val m = IslandContent.Music(com.aaideas.launcher.data.Live.Media("Bayati Shiraz", "Alim Qasımov", null, true, "p.music", null, duration = 215_000, position = 84_000))
+        rule.setContent { Frame { HomeContent(); DynamicIsland({}, {}, IslandDemo(m, null, art(), cutoutDp = listOf(190f, 8f, 222f, 40f))) } }
+        rule.mainClock.advanceTimeBy(1500)
+        // 206 dp is the camera's centre; 40 dp its bottom; the pill ends ~4 dp lower; tap 15 dp under it.
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(206.dp.toPx(), 60.dp.toPx())) }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("screenshots/island-tap-below.png")
+    }
+
+    /** While the island shows something, it takes the status bar's place: time and battery beside it. */
+    @Test fun islandStatus() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.IslandStatus(1795711200000L, darkText = true); DynamicIsland({}, {}, IslandDemo(demoMusic, false, art(), cutoutDp = listOf(190f, 8f, 222f, 40f))) } }
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onRoot().captureRoboImage("screenshots/island-status.png")
     }
 
     /** Long press on the clock: only the clock's settings. */

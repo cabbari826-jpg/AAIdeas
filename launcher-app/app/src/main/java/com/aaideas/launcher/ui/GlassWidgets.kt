@@ -104,6 +104,8 @@ class GlassActions(
     val pickSource: () -> Unit = {},
     /** Play again from the app that played last (its session is gone): no question asked. */
     val resume: (String) -> Unit = {},
+    /** Opens an app by package (a tap on the player opens the app that plays). */
+    val openApp: (String) -> Unit = {},
     /** Screenshot tests: fixed content instead of live data. */
     val demo: Boolean = false,
 )
@@ -359,6 +361,7 @@ private fun PlayerWidget(actions: GlassActions) {
     val time = if (duration > 0) "${clock(position)} / ${clock(duration)}" else null
     CompositionLocalProvider(LocalInk provides ink.copy(text = text)) {
         Card(
+            onClick = pkg?.takeIf { it.isNotEmpty() }?.let { p -> { actions.openApp(p) } } ?: actions.pickSource,
             palette = palette, tint = Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f,
             // Fill: the played part takes the app's colours more strongly (plain glass: a little lighter).
             fill = progress.takeIf { style == PlayerProgress.FILL },

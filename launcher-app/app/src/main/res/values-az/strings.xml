@@ -216,4 +216,9 @@
     <string name="wo_progress">Mahnının gedişi</string>
     <string name="wo_fill">Doldurma</string>
     <string name="wo_edge">Kənar boyu</string>
+    <string name="design_tall">Hündür</string>
+    <string name="design_bold">Həcm</string>
+    <string name="clock_clear">Şüşə</string>
+    <string name="clock_solid">Bütöv</string>
+    <string name="clock_clear_full">Şəffaf</string>
 </resources>
