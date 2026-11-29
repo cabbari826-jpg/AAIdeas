@@ -1,5 +1,8 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
 import com.aaideas.launcher.R
@@ -79,13 +82,7 @@ fun StyleOverlay(ui: StyleUi) {
             Text(stringResource(R.string.style), color = ink.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
 
-        ClockPreview(ui)
-
-        Card(stringResource(R.string.sec_clock)) {
-            DesignGrid(ui)
-            Sep()
-            ToneRow(p)
-        }
+        ClockPager(ui)
 
         Card(stringResource(R.string.sec_wallpaper)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -107,6 +104,17 @@ fun StyleOverlay(ui: StyleUi) {
                     }
                 }
             }
+        }
+
+        Card(stringResource(R.string.sec_clock)) {
+            FontRow(p)
+            if (p.clockLook().face.variable) LabeledSlider(stringResource(R.string.clock_weight), p.clockLook().wght, p.clockLook().face.min..p.clockLook().face.max, "${p.clockLook().wght}", { p.changeClockWeight((it + 50) / 100 * 100) })
+            LabeledSlider(stringResource(R.string.clock_size), p.clockScale, 80..130, "${p.clockScale}%", { p.changeClockScale((it + 2) / 5 * 5) })
+            Sep()
+            ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
+            Sep()
+            ToneRow(p)
+            if (p.clockTone == ClockTone.OWN) LabeledSlider(stringResource(R.string.clock_intensity), p.clockIntensity, 0..100, "${p.clockIntensity}%", p::changeClockIntensity)
         }
 
         Card(stringResource(R.string.sec_depth)) {
@@ -147,66 +155,123 @@ fun StyleOverlay(ui: StyleUi) {
     }
 }
 
-/** The wallpaper's top with the clock exactly as it will be on the home screen (same width, same rows). */
+/**
+ * The clock designs as a pager over the wallpaper, like a phone's home-screen editor: swipe to
+ * try the next design, it is kept where you stop. Each page shows the home screen's top as it will be.
+ */
 @Composable
-private fun ClockPreview(ui: StyleUi) {
+private fun ClockPager(ui: StyleUi) {
     val p = ui.prefs
+    val ink = LocalInk.current
     val backdrop = LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
-    val shape = RoundedCornerShape(30.dp)
-    Box(
-        Modifier.fillMaxWidth().height((p.clockDesign.rows * 80 + 24).dp).clip(shape)
-            .border(1.dp, Color.White.copy(alpha = 0.5f), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-        HomeClock(ui.now, Modifier.fillMaxSize().padding(vertical = 12.dp), p.clockLook())
-    }
-}
-
-/** The clock's colour, two by two (four words do not fit one row on a small phone). */
-@Composable
-private fun ToneRow(p: com.aaideas.launcher.data.Prefs) {
-    val ink = LocalInk.current
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.clock_color), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        val options = listOf(ClockTone.AUTO to stringResource(R.string.auto), ClockTone.WALL to stringResource(R.string.tone_wall), ClockTone.WHITE to stringResource(R.string.white_pl), ClockTone.BLACK to stringResource(R.string.black_pl))
-        for (row in options.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for ((t, name) in row) GlassButton(name, { p.changeClockTone(t) }, Modifier.weight(1f), strong = p.clockTone == t)
+    val designs = ClockDesign.entries
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = designs.indexOf(p.clockDesign)) { designs.size }
+    androidx.compose.runtime.LaunchedEffect(pager.settledPage) { p.changeClockDesign(designs[pager.settledPage]) }
+    val look = p.clockLook()
+    val showing = designs[pager.currentPage]
+    val boxRows = (if (showing == look.design) look else look.copy(design = showing)).rows
+    val boxH by androidx.compose.animation.core.animateDpAsState((boxRows * 80 + 32).dp, label = "preview")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { i ->
+            val d = designs[i]
+            val shape = RoundedCornerShape(30.dp)
+            Box(
+                Modifier.fillMaxWidth().height(boxH).clip(shape).border(1.dp, Color.White.copy(alpha = 0.5f), shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
+                val shown = if (d == look.design) look else look.copy(design = d, font = null, weight = null)
+                HomeClock(ui.now, Modifier.fillMaxWidth().height((shown.rows * 80).dp), shown)
+            }
+        }
+        Text(designs[pager.currentPage].title(), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (i in designs.indices) Box(Modifier.size(if (i == pager.currentPage) 9.dp else 7.dp).clip(CircleShape).background(ink.text.copy(alpha = if (i == pager.currentPage) 0.9f else 0.35f)))
         }
     }
 }
 
-/** Width of the clock on a typical phone's home screen (360 dp less the side margins). */
-private val SIDE_W = 316.dp
-
-/** The four clock designs as small live previews, two by two; the chosen one is outlined. */
+/** All clock fonts in a row that scrolls sideways: the time in each, its name under it; the chosen one outlined. */
 @Composable
-private fun DesignGrid(ui: StyleUi) {
+private fun FontRow(p: Prefs) {
     val ink = LocalInk.current
-    val p = ui.prefs
-    val backdrop = LocalBackdrop.current
-    val img = backdrop.sharp ?: backdrop.blurred
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.clock_look), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        for (row in ClockDesign.entries.chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (d in row) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                val chosen = d == p.clockDesign
+    val look = p.clockLook()
+    val state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (ClockFont.entries.indexOf(look.face) - 1).coerceAtLeast(0))
+    Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.clock_font), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 18.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            state = state,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(ClockFont.entries.size) { i ->
+                val f = ClockFont.entries[i]
+                val chosen = f == look.face
                 val shape = RoundedCornerShape(20.dp)
+                Column(
+                    Modifier.size(width = 96.dp, height = 84.dp).glass(shape, extraWhite = if (chosen) 0.4f else 0.08f)
+                        .border(if (chosen) 2.dp else 0.dp, if (chosen) ink.text else Color.Transparent, shape)
+                        .clickable(MutableInteractionSource(), null) { p.changeClockFont(f) },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    val w = f.clamp(look.weight ?: look.design.weight)
+                    val fam = androidx.compose.runtime.remember(f, w) { f.family(w) }
+                    Box(Modifier.padding(horizontal = 8.dp)) { Fit { Text("12:30", color = ink.text, maxLines = 1, softWrap = false, style = androidx.compose.ui.text.TextStyle(fontSize = 24.sp, fontFamily = fam, fontWeight = FontWeight(w))) } }
+                    Text(f.label, color = ink.text.copy(alpha = 0.75f), fontSize = 10.sp, maxLines = 1, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The clock's colour as round swatches in one row: as the text, from the wallpaper (its two
+ * colours), white, black, then the owner's colours (each a blend of two neighbouring hues).
+ */
+@Composable
+private fun ToneRow(p: Prefs) {
+    val ink = LocalInk.current
+    val backdrop = LocalBackdrop.current
+    val lightInk = ink.text.luminance() > 0.5f
+    val wall = androidx.compose.runtime.remember(backdrop.blurred, lightInk) { wallColors(backdrop.blurred, lightInk) }
+    data class Sw(val tone: ClockTone, val hue: Int, val a: Color, val b: Color)
+    val hues = listOf(0, 25, 45, 140, 170, 200, 225, 260, 290, 330)
+    val swatches = listOf(
+        Sw(ClockTone.AUTO, -1, ink.text, ink.text.copy(alpha = 0.6f)),
+        Sw(ClockTone.WALL, -1, wall.first, wall.second),
+        Sw(ClockTone.WHITE, -1, Color.White, Color.White),
+        Sw(ClockTone.BLACK, -1, Color(0xFF15181C), Color(0xFF15181C)),
+    ) + hues.map { h -> ownColors(h, 70).let { (a, b) -> Sw(ClockTone.OWN, h, a, b) } }
+    val label = when (p.clockTone) {
+        ClockTone.AUTO -> stringResource(R.string.auto)
+        ClockTone.WALL -> stringResource(R.string.tone_wall)
+        ClockTone.WHITE -> stringResource(R.string.white_pl)
+        ClockTone.BLACK -> stringResource(R.string.black_pl)
+        ClockTone.OWN -> stringResource(R.string.clock_own)
+    }
+    Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+            Text(stringResource(R.string.clock_color), color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(label, color = ink.text.copy(alpha = 0.7f), fontSize = 14.sp)
+        }
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(swatches.size) { i ->
+                val sw = swatches[i]
+                val chosen = sw.tone == p.clockTone && (sw.tone != ClockTone.OWN || sw.hue == p.clockHue)
                 Box(
-                    Modifier.fillMaxWidth().height(118.dp).clip(shape)
-                        .border(if (chosen) 3.dp else 1.dp, if (chosen) ink.text else Color.White.copy(alpha = 0.5f), shape)
-                        .clickable { p.changeClockDesign(d) },
+                    Modifier.size(44.dp).clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(sw.a, sw.b)))
+                        .border(if (chosen) 3.dp else 1.dp, if (chosen) ink.text else Color.White.copy(alpha = 0.6f), CircleShape)
+                        .clickable { p.changeClockTone(sw.tone); if (sw.tone == ClockTone.OWN) p.changeClockHue(sw.hue) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                    // The home rows of this design, scaled to the tile and centred in it (same proportions as on the home screen).
-                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        val k = maxWidth / (SIDE_W)
-                        HomeClock(ui.now, Modifier.fillMaxWidth().height((d.rows * 80).dp * k).heightIn(max = maxHeight), ClockLook(d, p.clockTone))
-                    }
+                    if (sw.tone == ClockTone.AUTO) Text("A", color = if (ink.text.luminance() > 0.5f) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (sw.tone == ClockTone.WALL) GlyphIcon(Glyphs.Image, Color.White.copy(alpha = 0.9f), 18.dp)
                 }
-                Text(d.title(), color = ink.text, fontSize = 13.sp, fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal)
             }
         }
     }

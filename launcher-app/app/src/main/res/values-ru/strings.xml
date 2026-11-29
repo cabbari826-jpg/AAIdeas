@@ -145,7 +145,7 @@
     <string name="clock_look">Вид</string>
     <string name="clock_glass">Жидкое стекло</string>
     <string name="sec_about">О ПРИЛОЖЕНИИ</string>
-    <string name="about_fonts">Шрифты часов: Manrope (The Manrope Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Syne (The Syne Project Authors), Onest (The Onest Project Authors). Лицензия SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Шрифты часов: Inter (The Inter Project Authors), Manrope (The Manrope Project Authors), Onest (The Onest Project Authors), Outfit (The Outfit Project Authors), Urbanist (The Urbanist Project Authors), Jost (The Jost Project Authors), Sora (The Sora Project Authors), Geologica (The Geologisk Project Authors), Montserrat (The Montserrat Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Unbounded (The Unbounded Project Authors), Space Grotesk (The Space Grotesk Project Authors), Anybody (The Anybody Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Oswald (The Oswald Project Authors), Bebas Neue (Dharma Type), Climate Crisis (The Climate Crisis Project Authors), Tektur (The Tektur Project Authors), Fraunces (The Fraunces Project Authors), Newsreader (The Newsreader Project Authors), Instrument Serif (The Instrument Serif Project Authors), Gloock (The Gloock Project Authors), JetBrains Mono (The JetBrains Mono Project Authors), Doto (The Doto Project Authors), Sixtyfour (The Sixtyfour Project Authors). Лицензия SIL Open Font License 1.1.</string>
     <string name="sec_depth">ОБЪЁМНЫЕ ОБОИ</string>
     <string name="depth_on">Объект перед часами</string>
     <string name="depth_note">Гора, питомец или люди на фото встают перед временем. Всё делается на телефоне.</string>
@@ -170,4 +170,12 @@
     <string name="design_stack">Стопка</string>
     <string name="design_cards">Карточки</string>
     <string name="tone_wall">Из обоев</string>
+    <string name="design_classic">Классика</string>
+    <string name="clock_material">Материал</string>
+    <string name="clock_font">Шрифт</string>
+    <string name="clock_weight">Толщина</string>
+    <string name="clock_size">Размер</string>
+    <string name="clock_plain">Обычные</string>
+    <string name="clock_own">Свой</string>
+    <string name="clock_intensity">Интенсивность</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.aaideas.launcher.ui
 
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.text.drawText
 import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
@@ -58,52 +60,136 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The home clock as a few finished designs instead of a box of sliders (owner, 29.11: «сделай
- * по-своему»). Each design is drawn to the space it is given, so the same code makes the home
- * clock and its small preview, and every design is symmetric about the centre.
- *
- *  - [LINE]  calm: thin numerals across the screen, the date spaced out above.
- *  - [STACK] bold: hours over minutes, very large, the minutes in the second colour.
- *  - [GLASS] the time cut from liquid glass, the wallpaper bent through it.
- *  - [CARDS] each digit on its own glass card, like a flip clock.
+ * Clock fonts: 26 open fonts (SIL OFL 1.1, none with a Reserved Font Name; credited in
+ * Settings → About), cut down to the digits and the colon (6–40 KB each), and Android's own four.
+ * [min]..[max] is the weight range; a font with one weight has min == max.
  */
-enum class ClockDesign(val rows: Int) { LINE(2), STACK(4), GLASS(2), CARDS(2) }
+enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: Int, val label: String) {
+    ROBOTO(null, "sans-serif", 100, 900, "Roboto"),
+    ROBOTO_CONDENSED(null, "sans-serif-condensed", 300, 700, "Roboto Condensed"),
+    NOTO_SERIF(null, "serif", 400, 700, "Noto Serif"),
+    MONO(null, "monospace", 400, 400, "Mono"),
+    INTER(R.font.clock_inter, null, 100, 900, "Inter"),
+    MANROPE(R.font.clock_manrope, null, 200, 800, "Manrope"),
+    ONEST(R.font.clock_onest, null, 100, 900, "Onest"),
+    OUTFIT(R.font.clock_outfit, null, 100, 900, "Outfit"),
+    URBANIST(R.font.clock_urbanist, null, 100, 900, "Urbanist"),
+    JOST(R.font.clock_jost, null, 100, 900, "Jost"),
+    SORA(R.font.clock_sora, null, 100, 800, "Sora"),
+    GEOLOGICA(R.font.clock_geologica, null, 100, 900, "Geologica"),
+    MONTSERRAT(R.font.clock_montserrat, null, 100, 900, "Montserrat"),
+    SYNE(R.font.clock_syne, null, 400, 800, "Syne"),
+    BRICOLAGE(R.font.clock_bricolage, null, 200, 800, "Bricolage"),
+    UNBOUNDED(R.font.clock_unbounded, null, 200, 900, "Unbounded"),
+    SPACE_GROTESK(R.font.clock_spacegrotesk, null, 300, 700, "Space Grotesk"),
+    ANYBODY(R.font.clock_anybody, null, 100, 900, "Anybody"),
+    BIG_SHOULDERS(R.font.clock_bigshoulders, null, 100, 900, "Big Shoulders"),
+    OSWALD(R.font.clock_oswald, null, 200, 700, "Oswald"),
+    BEBAS(R.font.clock_bebasneue, null, 400, 400, "Bebas Neue"),
+    CLIMATE(R.font.clock_climate, null, 400, 400, "Climate Crisis"),
+    TEKTUR(R.font.clock_tektur, null, 400, 900, "Tektur"),
+    FRAUNCES(R.font.clock_fraunces, null, 100, 900, "Fraunces"),
+    NEWSREADER(R.font.clock_newsreader, null, 200, 800, "Newsreader"),
+    INSTRUMENT(R.font.clock_instrument, null, 400, 400, "Instrument Serif"),
+    GLOOCK(R.font.clock_gloock, null, 400, 400, "Gloock"),
+    JETBRAINS(R.font.clock_jetbrains, null, 100, 800, "JetBrains Mono"),
+    DOTO(R.font.clock_doto, null, 100, 900, "Doto"),
+    SIXTYFOUR(R.font.clock_sixtyfour, null, 400, 400, "Sixtyfour");
 
-/** The clock's colour: as the other text, two colours taken from the wallpaper, white or black. */
-enum class ClockTone { AUTO, WALL, WHITE, BLACK }
+    val variable get() = min < max
+    fun clamp(w: Int) = w.coerceIn(min, max)
 
-data class ClockLook(val design: ClockDesign = ClockDesign.LINE, val tone: ClockTone = ClockTone.AUTO)
+    /** The family at this weight: bundled variable fonts get the exact weight, Android's own the nearest cut. */
+    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    fun family(weight: Int): FontFamily {
+        val w = clamp(weight)
+        res?.let { return if (variable) FontFamily(Font(it, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))) else FontFamily(Font(it)) }
+        return when (system) {
+            "serif" -> FontFamily.Serif
+            "monospace" -> FontFamily.Monospace
+            "sans-serif" -> FontFamily.SansSerif
+            else -> FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create(system, android.graphics.Typeface.NORMAL)))
+        }
+    }
+}
+
+/**
+ * The clock's layout. Each comes with its own font and weight (what it was designed with);
+ * the owner can then change the font, weight, size, colour and material of any of them.
+ *
+ *  - [CLASSIC] the time, the date under it.
+ *  - [LINE]    calm: thin numerals across the screen, the date spaced out above.
+ *  - [STACK]   bold: hours over minutes, very large, the minutes in the second colour.
+ *  - [CARDS]   each digit on its own glass card, like a flip clock.
+ */
+enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
+    CLASSIC(2, ClockFont.INTER, 500),
+    LINE(2, ClockFont.MANROPE, 200),
+    STACK(4, ClockFont.BRICOLAGE, 800),
+    CARDS(2, ClockFont.ONEST, 500),
+}
+
+/** The clock's colour: as the other text, two colours from the wallpaper, white, black, or a colour of the owner's. */
+enum class ClockTone { AUTO, WALL, WHITE, BLACK, OWN }
+
+data class ClockLook(
+    val design: ClockDesign = ClockDesign.CLASSIC,
+    val tone: ClockTone = ClockTone.AUTO,
+    /** Null = the design's own font and weight. */
+    val font: ClockFont? = null,
+    val weight: Int? = null,
+    /** Size in % of the design's size (80..130). */
+    val scale: Int = 100,
+    /** Liquid glass instead of colour. */
+    val glass: Boolean = false,
+    val hue: Int = 210,
+    val intensity: Int = 60,
+) {
+    val face get() = font ?: design.font
+    val wght get() = face.clamp(weight ?: design.weight)
+    /** Home grid rows (80 dp each) this clock takes. */
+    val rows get() = ceil(design.rows * scale / 100f - 0.15f).toInt().coerceIn(design.rows, design.rows + 1)
+}
 
 val LocalClockLook = staticCompositionLocalOf { ClockLook() }
 
-fun Prefs.clockLook() = ClockLook(clockDesign, clockTone)
+fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity)
 
-/** The bundled clock fonts are digits-only cuts of open fonts (SIL OFL 1.1, credited in Settings → About). */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun font(res: Int, weight: Int) = FontFamily(Font(res, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight))))
-
-/** How the clock's text is painted: a solid colour, or the wallpaper's two colours top to bottom. */
+/** How the clock's text is painted: one colour, or two colours top to bottom (the studio's blend). */
 private class Paint(val first: Color, val second: Color, val shadow: Shadow?) {
     val brush: Brush get() = if (first == second) SolidColor(first) else Brush.verticalGradient(listOf(first, second))
 }
 
+/** The owner's colour as a two-colour blend: the hue and a neighbour 28° on, at the chosen strength. */
+fun ownColors(hue: Int, intensity: Int, light: Boolean = true): Pair<Color, Color> {
+    val s = 0.15f + 0.7f * intensity / 100f
+    val v = 0.97f - 0.4f * intensity / 100f
+    return Color.hsv(hue.toFloat().coerceIn(0f, 359f), s, v) to Color.hsv(((hue + 28) % 360).toFloat(), (s * 1.1f).coerceAtMost(1f), v * 0.9f)
+}
+
+/** A soft shadow: far, blurred and faint, like a real one, so it never reads as a second copy of the digits. */
+private fun softShadow(dark: Boolean, px: Float) =
+    Shadow(if (dark) Color.Black.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.25f), Offset(0f, px * 0.025f), blurRadius = px * 0.14f)
+
 @Composable
-private fun paint(tone: ClockTone): Paint {
+private fun paint(look: ClockLook, px: Float): Paint {
     val ink = LocalInk.current
-    return when (tone) {
-        ClockTone.AUTO -> Paint(ink.text, ink.text, Shadow(ink.shadow, blurRadius = 8f))
-        ClockTone.WHITE -> Paint(Color.White, Color.White, Shadow(Color.Black.copy(alpha = 0.22f), blurRadius = 10f))
-        ClockTone.BLACK -> Paint(Color(0xFF15181C), Color(0xFF15181C), Shadow(Color.White.copy(alpha = 0.22f), blurRadius = 10f))
+    val lightInk = ink.text.luminance() > 0.5f
+    return when (look.tone) {
+        ClockTone.AUTO -> Paint(ink.text, ink.text, softShadow(lightInk, px))
+        ClockTone.WHITE -> Paint(Color.White, Color.White, softShadow(true, px))
+        ClockTone.BLACK -> Paint(Color(0xFF15181C), Color(0xFF15181C), softShadow(false, px))
         ClockTone.WALL -> {
             val img = LocalBackdrop.current.blurred
-            val light = ink.text.luminance() > 0.5f
-            val (a, b) = remember(img, light) { wallColors(img, light) }
-            Paint(a, b, Shadow(if (light) Color.Black.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.18f), blurRadius = 10f))
+            val (a, b) = remember(img, lightInk) { wallColors(img, lightInk) }
+            Paint(a, b, softShadow(lightInk, px))
         }
+        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> Paint(a, b, softShadow(a.luminance() > 0.45f, px)) }
     }
 }
 
@@ -134,59 +220,61 @@ fun wallColors(img: ImageBitmap?, light: Boolean): Pair<Color, Color> {
 
 /**
  * The home clock: time and date in the chosen design, drawn to fit the space it is given
- * (the clock rows on the home screen, or a small tile in «Оформление»).
+ * (the clock rows on the home screen, or a preview in «Оформление»).
  */
 @Composable
 fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalClockLook.current) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
         val w = maxWidth
         val h = if (maxHeight == Dp.Infinity) w else maxHeight
+        val k = look.scale / 100f
+        val density = LocalDensity.current
         val date = Date(now)
         val locale = Locale.getDefault()
-        val p = paint(look.tone)
+        val p = paint(look, with(density) { (w * 0.3f).toPx() })
         val ink = LocalInk.current
-        val density = LocalDensity.current
         val dateColor = when (look.tone) { ClockTone.WHITE -> Color.White; ClockTone.BLACK -> Color(0xFF15181C); else -> ink.text }
         val dateDp = (w * 0.045f).coerceIn(9.dp, 17.dp)
         val dateSize = with(density) { dateDp.toSp() }
-        val dateStyle = TextStyle(color = dateColor, fontSize = dateSize, fontWeight = FontWeight.Medium, shadow = p.shadow)
+        val dateStyle = TextStyle(color = dateColor, fontSize = dateSize, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 6f))
         val dayText = SimpleDateFormat("EEEE, d MMMM", locale).format(date).replaceFirstChar { it.titlecase(locale) }
         val hh = SimpleDateFormat("HH", locale).format(date)
         val mm = SimpleDateFormat("mm", locale).format(date)
         val time = SimpleDateFormat("H:mm", locale).format(date)
         val dateH = dateDp * 1.7f
+        val avail = h.value - dateH.value
         when (look.design) {
-            ClockDesign.LINE -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(Modifier.height(h * 0.05f))
-                Text(dayText.uppercase(locale), style = dateStyle.copy(fontSize = dateSize * 0.86f, letterSpacing = dateSize * 0.2f, fontWeight = FontWeight.SemiBold))
-                val size = min(w.value * 0.36f, (h.value * 0.95f - dateH.value) * 0.8f).dp
-                Fit { Text(time, style = digits(R.font.clock_manrope, 200, size, p)) }
-            }
-            ClockDesign.STACK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val size = min(w.value * 0.5f, (h.value - dateH.value) / 2.2f).dp
-                Stack(size) {
-                    Text(hh, style = digits(R.font.clock_bricolage, 800, size, p, solid = p.first))
-                    Text(mm, style = digits(R.font.clock_bricolage, 800, size, p, solid = if (look.tone == ClockTone.WALL) p.second else p.first.copy(alpha = 0.72f)))
-                }
+            ClockDesign.CLASSIC -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val size = min(w.value * 0.3f * k, avail * 0.8f).dp
+                Fit { ClockDigits(time, size, look, p) }
                 Text(dayText, style = dateStyle)
             }
-            ClockDesign.GLASS -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val size = min(w.value * 0.36f, (h.value - dateH.value) * 0.86f).dp
-                Fit { GlassText(time, digits(R.font.clock_onest, 800, size, p), look.tone) }
+            ClockDesign.LINE -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(h * 0.04f))
+                Text(dayText.uppercase(locale), style = dateStyle.copy(fontSize = dateSize * 0.86f, letterSpacing = dateSize * 0.2f, fontWeight = FontWeight.SemiBold))
+                val size = min(w.value * 0.36f * k, (h.value * 0.95f - dateH.value) * 0.8f).dp
+                Fit { ClockDigits(time, size, look, p) }
+            }
+            ClockDesign.STACK -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val size = min(w.value * 0.5f * k, avail / 2.2f).dp
+                Stack(size) {
+                    ClockDigits(hh, size, look, p, part = 0)
+                    ClockDigits(mm, size, look, p, part = 1)
+                }
                 Text(dayText, style = dateStyle)
             }
             ClockDesign.CARDS -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val gap = w * 0.03f
                 val colon = w * 0.07f
-                var cardW = (w - gap * 2 - colon) / 4
-                var cardH = cardW * 1.3f
+                var cardW = (w - gap * 2 - colon) / 4 * min(k, 1f)
+                var cardH = cardW * 1.3f * (if (k > 1f) k else 1f)
                 val room = (h - dateH) * 0.9f
-                if (cardH > room) { cardH = room; cardW = cardH / 1.3f }
+                if (cardH > room) { cardH = room; cardW = min(cardW.value, (cardH / 1.3f).value).dp }
                 Spacer(Modifier.height(h * 0.03f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DigitCard(hh[0], cardW, cardH, p); Spacer(Modifier.width(gap)); DigitCard(hh[1], cardW, cardH, p)
+                    DigitCard(hh[0], cardW, cardH, look, p); Spacer(Modifier.width(gap)); DigitCard(hh[1], cardW, cardH, look, p)
                     Colon(colon, cardH, p)
-                    DigitCard(mm[0], cardW, cardH, p); Spacer(Modifier.width(gap)); DigitCard(mm[1], cardW, cardH, p)
+                    DigitCard(mm[0], cardW, cardH, look, p); Spacer(Modifier.width(gap)); DigitCard(mm[1], cardW, cardH, look, p)
                 }
                 Spacer(Modifier.height(h * 0.04f))
                 Text(dayText, style = dateStyle)
@@ -195,20 +283,27 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
     }
 }
 
+/** The digits in the clock's font and colour, or cut from liquid glass. [part] 1 = the minutes of a stack (second colour). */
 @Composable
-private fun digits(res: Int, weight: Int, size: Dp, p: Paint, solid: Color? = null): TextStyle {
-    val fam = remember(res, weight) { font(res, weight) }
+private fun ClockDigits(text: String, size: Dp, look: ClockLook, p: Paint, part: Int = 0) {
+    val fam = remember(look.face, look.wght) { look.face.family(look.wght) }
     val sp = with(LocalDensity.current) { size.toSp() }
-    return TextStyle(
-        fontFamily = fam, fontWeight = FontWeight(weight), fontSize = sp, lineHeight = sp, fontFeatureSettings = "tnum",
-        shadow = p.shadow,
+    val base = TextStyle(
+        fontFamily = fam, fontWeight = FontWeight(look.wght), fontSize = sp, lineHeight = sp, fontFeatureSettings = "tnum",
         platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
-    ).let { if (solid != null) it.copy(color = solid) else it.copy(brush = p.brush) }
+    )
+    if (look.glass) { GlassText(text, base, look); return }
+    val style = when {
+        look.design == ClockDesign.STACK && part == 0 -> base.copy(color = p.first)
+        look.design == ClockDesign.STACK -> base.copy(color = if (p.first == p.second) p.first.copy(alpha = 0.72f) else p.second)
+        else -> base.copy(brush = p.brush)
+    }
+    Text(text, style = style.copy(shadow = p.shadow))
 }
 
 /** Shrinks its content to the width there is (a long time in a wide font never runs off the screen). */
 @Composable
-private fun Fit(content: @Composable () -> Unit) {
+internal fun Fit(content: @Composable () -> Unit) {
     Layout(content) { ms, c ->
         val pl = ms.first().measure(c.copy(minWidth = 0, maxWidth = androidx.compose.ui.unit.Constraints.Infinity))
         val f = if (c.hasBoundedWidth && pl.width > c.maxWidth) c.maxWidth / pl.width.toFloat() else 1f
@@ -232,7 +327,7 @@ private fun Stack(size: Dp, content: @Composable () -> Unit) {
 
 /** One digit on a glass card, with the faint seam of a flip clock across the middle. */
 @Composable
-private fun DigitCard(d: Char, w: Dp, h: Dp, p: Paint) {
+private fun DigitCard(d: Char, w: Dp, h: Dp, look: ClockLook, p: Paint) {
     val shape = RoundedCornerShape(w * 0.2f)
     Box(
         Modifier.size(w, h).glass(shape, extraWhite = 0.1f).drawBehind {
@@ -241,7 +336,7 @@ private fun DigitCard(d: Char, w: Dp, h: Dp, p: Paint) {
             drawLine(Color.White.copy(alpha = 0.18f), Offset(0f, y + 1.5f), Offset(size.width, y + 1.5f), 1.5f)
         },
         contentAlignment = Alignment.Center,
-    ) { Text(d.toString(), style = digits(R.font.clock_onest, 500, h * 0.62f, p)) }
+    ) { Fit { ClockDigits(d.toString(), h * 0.62f, look, p) } }
 }
 
 /** The colon between the card pairs: two round dots, one in each of the clock's colours. */
@@ -254,23 +349,29 @@ private fun Colon(w: Dp, h: Dp, p: Paint) {
     }
 }
 
-/** Text cut from liquid glass: the wallpaper behind bent through it, lit at the top-left edge. */
+/**
+ * Text cut from liquid glass: the wallpaper behind, magnified as through a lens, a frost that is
+ * lighter at the top, a thin bright rim where light catches the edge (brighter at the top-left),
+ * and a soft shadow under it. No offset copies of the digits (owner, 29.11: those looked cheap).
+ */
 @Composable
-private fun GlassText(text: String, base: TextStyle, tone: ClockTone) {
+private fun GlassText(text: String, base: TextStyle, look: ClockLook) {
     val density = LocalDensity.current
     val backdrop = LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
     var pos by remember { mutableStateOf(Offset.Zero) }
-    val edge = with(density) { 2.2.dp.toPx() * (base.fontSize.value / 84f).coerceAtLeast(1f) }
-    val wall = paint(ClockTone.WALL)
-    // Glass takes the tone as its tint: clear, the wallpaper's colours, frosted white or smoked.
-    val frost = when (tone) {
-        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.26f))
-        ClockTone.WALL -> listOf(wall.first.copy(alpha = 0.55f), wall.second.copy(alpha = 0.45f))
-        ClockTone.WHITE -> listOf(Color.White.copy(alpha = 0.75f), Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.62f))
-        ClockTone.BLACK -> listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.45f))
+    val px = with(density) { base.fontSize.toPx() }
+    val rim = (px * 0.018f).coerceAtLeast(with(density) { 1.2.dp.toPx() })
+    val lightInk = LocalInk.current.text.luminance() > 0.5f
+    val wall = remember(backdrop.blurred, lightInk) { wallColors(backdrop.blurred, lightInk) }
+    // The glass takes the tone as its tint: clear, the wallpaper's colours, frosted white, smoked, or the owner's colour.
+    val frost = when (look.tone) {
+        ClockTone.AUTO -> listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.5f))
+        ClockTone.WALL -> listOf(wall.first.copy(alpha = 0.5f), wall.second.copy(alpha = 0.4f))
+        ClockTone.WHITE -> listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.52f), Color.White.copy(alpha = 0.6f))
+        ClockTone.BLACK -> listOf(Color.Black.copy(alpha = 0.32f), Color.Black.copy(alpha = 0.48f), Color.Black.copy(alpha = 0.42f))
+        ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> listOf(a.copy(alpha = 0.55f), b.copy(alpha = 0.45f)) }
     }
-    val plain = TextStyle(fontFamily = base.fontFamily, fontWeight = base.fontWeight, fontSize = base.fontSize, lineHeight = base.lineHeight, fontFeatureSettings = base.fontFeatureSettings, platformStyle = base.platformStyle)
     Box(Modifier.onGloballyPositioned { pos = it.positionInWindow() }) {
         val lens = remember(img, pos, backdrop.window) {
             object : ShaderBrush() {
@@ -289,22 +390,35 @@ private fun GlassText(text: String, base: TextStyle, tone: ClockTone) {
                 }
             }
         }
-        // Edges first, as offset copies: light catches the top-left edge, a soft shade the bottom-right one.
-        Text(text, style = plain.copy(color = Color.Black.copy(alpha = 0.18f), shadow = Shadow(Color.Black.copy(alpha = 0.25f), Offset(0f, 8f), blurRadius = 22f)), modifier = Modifier.offset { IntOffset(edge.roundToInt(), edge.roundToInt()) })
-        Text(text, style = plain.copy(color = Color.White.copy(alpha = 0.92f)), modifier = Modifier.offset { IntOffset(-edge.roundToInt(), -edge.roundToInt()) })
-        // The glass body: the wallpaper behind, magnified a little, as a lens would.
-        Text(text, style = plain.copy(brush = lens))
-        // Frost and light: whiter at the top, as light falls on glass.
-        Text(text, style = plain.copy(brush = Brush.verticalGradient(frost)))
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val layout = remember(text, base) { measurer.measure(text, base) }
+        val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.12f)), Offset.Zero, Offset.Infinite)
+        Canvas(Modifier.size(with(density) { layout.size.width.toDp() }, with(density) { layout.size.height.toDp() })) {
+            // The glass body with its soft shadow on the wallpaper.
+            drawText(layout, brush = lens, shadow = Shadow(Color.Black.copy(alpha = 0.28f), Offset(0f, px * 0.03f), blurRadius = px * 0.16f))
+            // Frost and light: whiter at the top, as light falls on glass.
+            drawText(layout, brush = Brush.verticalGradient(frost))
+            // Volume: the lower part of each digit a touch deeper, as thick glass is.
+            drawText(layout, brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xFF0B2A3A).copy(alpha = 0.16f))))
+            // The rim: a thin bright line just outside the glyph's edge, brightest where the light
+            // comes from. Drawn as a stroke with the glyph itself cut away, so the inner overlaps of
+            // variable-font outlines never show.
+            drawIntoCanvas { c ->
+                c.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), androidx.compose.ui.graphics.Paint())
+                drawText(layout, brush = rimBrush, drawStyle = Stroke(rim * 2f))
+                drawText(layout, color = Color.Black, blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+                c.restore()
+            }
+        }
     }
 }
 
 @Composable
 fun ClockDesign.title(): String = stringResource(
     when (this) {
+        ClockDesign.CLASSIC -> R.string.design_classic
         ClockDesign.LINE -> R.string.design_line
         ClockDesign.STACK -> R.string.design_stack
-        ClockDesign.GLASS -> R.string.clock_glass
         ClockDesign.CARDS -> R.string.design_cards
     },
 )

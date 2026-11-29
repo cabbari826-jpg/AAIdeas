@@ -382,7 +382,7 @@ class MainActivity : ComponentActivity() {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
         val placedNow = widgets.placed.toList()
-        val homePages = remember(layoutForPages, placedNow, prefs.clockDesign) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockDesign.rows) }
+        val homePages = remember(layoutForPages, placedNow, prefs.clockDesign, prefs.clockScale) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockLook().rows) }
         SideEffect { WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) } }
         val pager = rememberPagerState(initialPage = HOME_PAGE) { homePages.size }
         LaunchedEffect(Unit) {

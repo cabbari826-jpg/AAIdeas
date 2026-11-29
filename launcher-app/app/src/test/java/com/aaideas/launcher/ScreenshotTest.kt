@@ -87,6 +87,11 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Screenshots for the owner (no emulator here): ./gradlew testDebugUnitTest -Proborazzi.test.record=true */
+private typealias L = com.aaideas.launcher.ui.ClockLook
+private typealias D = com.aaideas.launcher.ui.ClockDesign
+private typealias T = com.aaideas.launcher.ui.ClockTone
+private typealias F = com.aaideas.launcher.ui.ClockFont
+
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "ru-w412dp-h892dp-xxhdpi", sdk = [35])
@@ -267,12 +272,12 @@ class ScreenshotTest {
 
     private fun style(scrolled: Boolean) {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val prefs = Prefs(ctx).apply { changeClockDesign(com.aaideas.launcher.ui.ClockDesign.STACK); changeClockTone(com.aaideas.launcher.ui.ClockTone.WALL) }
+        val prefs = Prefs(ctx).apply { changeClockDesign(com.aaideas.launcher.ui.ClockDesign.CLASSIC); changeClockGlass(true); changeClockFont(com.aaideas.launcher.ui.ClockFont.SYNE); changeClockWeight(800) }
         val previews = listOf(WallpaperKind.SEA, WallpaperKind.SAND, WallpaperKind.NIGHT).associateWith { Wallpaper.render(ctx, it, 124, 220).asImageBitmap() }
         rule.setContent { Frame {
             com.aaideas.launcher.ui.StyleOverlay(com.aaideas.launcher.ui.StyleUi(prefs, previews, true, {}, {}, listOf("pack.a" to "Delta Icons", "pack.b" to "Lines Free"), now = clockNow))
         } }
-        if (scrolled) rule.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput { swipeUp(durationMillis = 400) }
+        if (scrolled) rule.onAllNodes(androidx.compose.ui.test.hasScrollAction())[0].performTouchInput { swipeUp(startY = bottom * 0.9f, endY = top + bottom * 0.1f, durationMillis = 600) }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("screenshots/style-${if (scrolled) "scrolled" else "top"}.png")
     }
@@ -280,19 +285,34 @@ class ScreenshotTest {
     private val clockNow = 1795970400000L // 29.11.2026, 20:40 in Baku
 
     /** Each clock design on the home screen, in each colour. */
-    @Test fun clockLineAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.LINE, com.aaideas.launcher.ui.ClockTone.AUTO)
-    @Test fun clockLineWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.LINE, com.aaideas.launcher.ui.ClockTone.WALL)
-    @Test fun clockStackWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.WALL)
-    @Test fun clockStackWhite() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.WHITE)
-    @Test fun clockGlassAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.GLASS, com.aaideas.launcher.ui.ClockTone.AUTO)
-    @Test fun clockGlassWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.GLASS, com.aaideas.launcher.ui.ClockTone.WALL)
-    @Test fun clockCardsAuto() = homeClock(com.aaideas.launcher.ui.ClockDesign.CARDS, com.aaideas.launcher.ui.ClockTone.AUTO)
-    @Test fun clockCardsWall() = homeClock(com.aaideas.launcher.ui.ClockDesign.CARDS, com.aaideas.launcher.ui.ClockTone.WALL)
-    @Test fun clockStackBlackSand() = homeClock(com.aaideas.launcher.ui.ClockDesign.STACK, com.aaideas.launcher.ui.ClockTone.BLACK)
+    @Test fun clockClassicAuto() = homeClock("classic-auto", L(D.CLASSIC))
+    @Test fun clockClassicGlass() = homeClock("classic-glass", L(D.CLASSIC, glass = true, font = F.SYNE, weight = 800))
+    @Test fun clockClassicGlassWall() = homeClock("classic-glass-wall", L(D.CLASSIC, T.WALL, glass = true, font = F.ONEST, weight = 800, scale = 120))
+    @Test fun clockLineWall() = homeClock("line-wall", L(D.LINE, T.WALL))
+    @Test fun clockStackWall() = homeClock("stack-wall", L(D.STACK, T.WALL))
+    @Test fun clockStackOwn() = homeClock("stack-own", L(D.STACK, T.OWN, font = F.FRAUNCES, weight = 700, hue = 25, intensity = 70))
+    @Test fun clockCardsAuto() = homeClock("cards-auto", L(D.CARDS))
+    @Test fun clockCardsGlass() = homeClock("cards-glass", L(D.CARDS, T.WHITE, glass = true, font = F.BEBAS))
+    @Test fun clockStackDoto() = homeClock("stack-doto", L(D.STACK, T.WHITE, font = F.DOTO, weight = 900))
 
-    private fun homeClock(d: com.aaideas.launcher.ui.ClockDesign, t: com.aaideas.launcher.ui.ClockTone) {
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides com.aaideas.launcher.ui.ClockLook(d, t)) { HomeContent(clockRows = d.rows) } } }
-        rule.onRoot().captureRoboImage("screenshots/clock-${d.name.lowercase()}-${t.name.lowercase()}.png")
+    private fun homeClock(tag: String, look: L) {
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
+        rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
+    }
+
+    /** Every clock font, one under another (the font row of «Оформление» shows the same). */
+    @Test fun clockFonts() {
+        rule.setContent { Frame {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 24.dp, start = 12.dp, end = 12.dp)) {
+                for (row in F.entries.chunked(2)) androidx.compose.foundation.layout.Row {
+                    for (f in row) androidx.compose.foundation.layout.Column(Modifier.weight(1f).padding(bottom = 6.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        androidx.compose.material3.Text("20:40", style = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, fontFamily = f.family(f.clamp(500)), fontWeight = androidx.compose.ui.text.font.FontWeight(f.clamp(500)), color = Color(0xFF1B1F24)))
+                        androidx.compose.material3.Text(f.label, fontSize = 10.sp, color = Color(0xFF1B1F24))
+                    }
+                }
+            }
+        } }
+        rule.onRoot().captureRoboImage("screenshots/clock-fonts.png")
     }
 
     /**
@@ -300,7 +320,7 @@ class ScreenshotTest {
      * cut-out (made off the phone for the test; on the phone ML Kit makes it). Neither is in the repo.
      */
     @Test fun depthPlain() = depth("depth-plain", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.STACK), true)
-    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.GLASS), true)
+    @Test fun depthGlass() = depth("depth-glass", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.CLASSIC, glass = true), true)
     @Test fun depthOff() = depth("depth-off", com.aaideas.launcher.ui.ClockLook(com.aaideas.launcher.ui.ClockDesign.STACK), false)
 
     private fun depth(name: String, style: com.aaideas.launcher.ui.ClockLook, on: Boolean) {
@@ -325,7 +345,7 @@ class ScreenshotTest {
                     LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
                     com.aaideas.launcher.ui.LocalClockLook provides style,
                     com.aaideas.launcher.ui.LocalDepth provides if (on) fg else null,
-                ) { HomeContent(clockRows = style.design.rows) }
+                ) { HomeContent(clockRows = style.rows) }
             }
         }
         rule.onRoot().captureRoboImage("screenshots/$name.png")

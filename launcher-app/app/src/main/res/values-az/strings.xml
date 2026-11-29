@@ -145,7 +145,7 @@
     <string name="clock_look">Görünüş</string>
     <string name="clock_glass">Maye şüşə</string>
     <string name="sec_about">TƏTBİQ HAQQINDA</string>
-    <string name="about_fonts">Saat şriftləri: Manrope (The Manrope Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Syne (The Syne Project Authors), Onest (The Onest Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Saat şriftləri: Inter (The Inter Project Authors), Manrope (The Manrope Project Authors), Onest (The Onest Project Authors), Outfit (The Outfit Project Authors), Urbanist (The Urbanist Project Authors), Jost (The Jost Project Authors), Sora (The Sora Project Authors), Geologica (The Geologisk Project Authors), Montserrat (The Montserrat Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Unbounded (The Unbounded Project Authors), Space Grotesk (The Space Grotesk Project Authors), Anybody (The Anybody Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Oswald (The Oswald Project Authors), Bebas Neue (Dharma Type), Climate Crisis (The Climate Crisis Project Authors), Tektur (The Tektur Project Authors), Fraunces (The Fraunces Project Authors), Newsreader (The Newsreader Project Authors), Instrument Serif (The Instrument Serif Project Authors), Gloock (The Gloock Project Authors), JetBrains Mono (The JetBrains Mono Project Authors), Doto (The Doto Project Authors), Sixtyfour (The Sixtyfour Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
     <string name="sec_depth">HƏCMLİ DİVAR KAĞIZI</string>
     <string name="depth_on">Obyekt saatın önündə</string>
     <string name="depth_note">Şəkildəki dağ, ev heyvanı və ya insanlar saatın önünə keçir. Hər şey telefonda edilir.</string>
@@ -170,4 +170,12 @@
     <string name="design_stack">Qat</string>
     <string name="design_cards">Kartlar</string>
     <string name="tone_wall">Fondan</string>
+    <string name="design_classic">Klassik</string>
+    <string name="clock_material">Material</string>
+    <string name="clock_font">Şrift</string>
+    <string name="clock_weight">Qalınlıq</string>
+    <string name="clock_size">Ölçü</string>
+    <string name="clock_plain">Adi</string>
+    <string name="clock_own">Öz rəngin</string>
+    <string name="clock_intensity">İntensivlik</string>
 </resources>

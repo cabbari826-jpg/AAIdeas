@@ -62,10 +62,28 @@ class Prefs(context: Context) {
     var depthWall by mutableStateOf(sp.getBoolean("depthWall", false)); private set
     fun changeDepthWall(v: Boolean) { depthWall = v; sp.edit().putBoolean("depthWall", v).apply() }
     /** Menus and windows open with a short fade and zoom; off = instant, as before. */
-    var clockDesign by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockDesign.valueOf(sp.getString("clockDesign", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockDesign.LINE)); private set
+    var clockDesign by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockDesign.valueOf(sp.getString("clockDesign", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockDesign.CLASSIC)); private set
     var clockTone by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockTone.valueOf(sp.getString("clockTone", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockTone.AUTO)); private set
-    fun changeClockDesign(v: com.aaideas.launcher.ui.ClockDesign) { clockDesign = v; sp.edit().putString("clockDesign", v.name).apply() }
+    /** Null = the design's own font / weight. */
+    var clockFont by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockFont.valueOf(sp.getString("clockFace", null)!!) }.getOrNull()); private set
+    var clockWeight by mutableStateOf(sp.getInt("clockWght", 0).takeIf { it > 0 }); private set
+    var clockScale by mutableStateOf(sp.getInt("clockScale", 100)); private set
+    var clockGlass by mutableStateOf(sp.getBoolean("clockGlass", false)); private set
+    var clockHue by mutableStateOf(sp.getInt("clockHue", 210)); private set
+    var clockIntensity by mutableStateOf(sp.getInt("clockIntensity", 60)); private set
+    /** A new design starts with the font and weight it was made with. */
+    fun changeClockDesign(v: com.aaideas.launcher.ui.ClockDesign) {
+        if (v == clockDesign) return
+        clockDesign = v; clockFont = null; clockWeight = null
+        sp.edit().putString("clockDesign", v.name).remove("clockFace").remove("clockWght").apply()
+    }
     fun changeClockTone(v: com.aaideas.launcher.ui.ClockTone) { clockTone = v; sp.edit().putString("clockTone", v.name).apply() }
+    fun changeClockFont(v: com.aaideas.launcher.ui.ClockFont) { clockFont = v; sp.edit().putString("clockFace", v.name).apply() }
+    fun changeClockWeight(v: Int) { clockWeight = v; sp.edit().putInt("clockWght", v).apply() }
+    fun changeClockScale(v: Int) { clockScale = v; sp.edit().putInt("clockScale", v).apply() }
+    fun changeClockGlass(v: Boolean) { clockGlass = v; sp.edit().putBoolean("clockGlass", v).apply() }
+    fun changeClockHue(v: Int) { clockHue = v; sp.edit().putInt("clockHue", v).apply() }
+    fun changeClockIntensity(v: Int) { clockIntensity = v; sp.edit().putInt("clockIntensity", v).apply() }
     var animations by mutableStateOf(sp.getBoolean("animations", true)); private set
     fun changeAnimations(v: Boolean) { animations = v; sp.edit().putBoolean("animations", v).apply() }
     /** Package of the chosen third-party icon pack; null = Şüşə's own glass icons. */

@@ -146,7 +146,7 @@
     <string name="clock_look">Look</string>
     <string name="clock_glass">Liquid glass</string>
     <string name="sec_about">ABOUT</string>
-    <string name="about_fonts">Clock fonts: Manrope (The Manrope Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Syne (The Syne Project Authors), Onest (The Onest Project Authors). SIL Open Font License 1.1.</string>
+    <string name="about_fonts">Clock fonts: Inter (The Inter Project Authors), Manrope (The Manrope Project Authors), Onest (The Onest Project Authors), Outfit (The Outfit Project Authors), Urbanist (The Urbanist Project Authors), Jost (The Jost Project Authors), Sora (The Sora Project Authors), Geologica (The Geologisk Project Authors), Montserrat (The Montserrat Project Authors), Syne (The Syne Project Authors), Bricolage Grotesque (The Bricolage Grotesque Project Authors), Unbounded (The Unbounded Project Authors), Space Grotesk (The Space Grotesk Project Authors), Anybody (The Anybody Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Oswald (The Oswald Project Authors), Bebas Neue (Dharma Type), Climate Crisis (The Climate Crisis Project Authors), Tektur (The Tektur Project Authors), Fraunces (The Fraunces Project Authors), Newsreader (The Newsreader Project Authors), Instrument Serif (The Instrument Serif Project Authors), Gloock (The Gloock Project Authors), JetBrains Mono (The JetBrains Mono Project Authors), Doto (The Doto Project Authors), Sixtyfour (The Sixtyfour Project Authors). SIL Open Font License 1.1.</string>
     <string name="sec_depth">VOLUMETRIC WALLPAPER</string>
     <string name="depth_on">Subject in front of the clock</string>
     <string name="depth_note">A mountain, a pet or people in the photo stand in front of the time. Done on the phone.</string>
@@ -171,4 +171,12 @@
     <string name="design_stack">Stack</string>
     <string name="design_cards">Cards</string>
     <string name="tone_wall">From wallpaper</string>
+    <string name="design_classic">Classic</string>
+    <string name="clock_material">Material</string>
+    <string name="clock_font">Font</string>
+    <string name="clock_weight">Weight</string>
+    <string name="clock_size">Size</string>
+    <string name="clock_plain">Plain</string>
+    <string name="clock_own">Own</string>
+    <string name="clock_intensity">Intensity</string>
 </resources>
