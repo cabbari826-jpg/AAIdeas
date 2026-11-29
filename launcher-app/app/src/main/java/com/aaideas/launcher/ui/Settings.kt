@@ -55,6 +55,9 @@ class SettingsUi(
     val notificationAccess: Boolean = false,
     val onAccess: () -> Unit = {},
     val onBench: () -> Unit = {},
+    /** Over-apps island switched: the activity asks for what is missing. */
+    val onIslandEverywhere: (Boolean) -> Unit = {},
+    val premium: Boolean = false,
     val maxHz: Int = 60,
 )
 
@@ -140,6 +143,11 @@ fun SettingsOverlay(ui: SettingsUi) {
 
         Card(stringResource(R.string.sec_island)) {
             SwitchRow(stringResource(R.string.island_on), p.island, p::changeIsland, note = stringResource(R.string.island_note))
+            Sep()
+            SwitchRow(
+                stringResource(R.string.island_everywhere), p.islandEverywhere && ui.premium, ui.onIslandEverywhere,
+                note = stringResource(if (ui.premium) R.string.island_everywhere_note else R.string.premium_only), enabled = ui.premium,
+            )
             Sep()
             MenuRow(Glyphs.Info, stringResource(R.string.access_row), ink.text, ui.onAccess,
                 trailing = stringResource(if (ui.notificationAccess) R.string.on else R.string.off))

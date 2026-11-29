@@ -214,6 +214,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        Live.launcherVisible = true
+        // Back from Android settings: the over-apps island may now have its permission.
+        if (prefs.islandEverywhere) {
+            if (com.aaideas.launcher.data.IslandOverlay.allowed(this) && !Live.hasAccess(this)) safeStart(Live.accessIntent())
+            prefs.pingIsland()
+        }
+    }
+
+    override fun onPause() {
+        Live.launcherVisible = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         repo.stop()
         super.onDestroy()
@@ -562,6 +577,14 @@ class MainActivity : ComponentActivity() {
                             notificationAccess = notificationAccess,
                             onAccess = { safeStart(Live.accessIntent()) },
                             onBench = { runBench() },
+                            premium = com.aaideas.launcher.data.Premium.unlocked(context),
+                            onIslandEverywhere = { on ->
+                                prefs.changeIslandEverywhere(on)
+                                if (on) when {
+                                    !com.aaideas.launcher.data.IslandOverlay.allowed(context) -> safeStart(com.aaideas.launcher.data.IslandOverlay.askIntent(context))
+                                    !Live.hasAccess(context) -> safeStart(Live.accessIntent())
+                                }
+                            },
                             maxHz = maxHz,
                         ),
                     )

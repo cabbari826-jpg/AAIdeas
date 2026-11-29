@@ -133,4 +133,7 @@
     <string name="bench_share">Share</string>
     <string name="bench_done">Done</string>
     <string name="hz">Hz</string>
+    <string name="island_everywhere">Island over all apps</string>
+    <string name="island_everywhere_note">Premium. Needs “Display over other apps”</string>
+    <string name="premium_only">Premium feature</string>
 </resources>

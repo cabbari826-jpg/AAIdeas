@@ -90,7 +90,13 @@ private val IslandBlack = Color(0xFF050506)
  * into a big card on tap. It lives in the launcher only, so it needs no "draw over apps" right.
  */
 @Composable
-fun DynamicIsland(onOpen: (android.app.PendingIntent?) -> Unit, onOpenApp: (String) -> Unit, demo: IslandDemo? = null) {
+fun DynamicIsland(
+    onOpen: (android.app.PendingIntent?) -> Unit,
+    onOpenApp: (String) -> Unit,
+    demo: IslandDemo? = null,
+    /** Drawn in its own small window over other apps (premium): the window sits at the camera. */
+    floating: Boolean = false,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current
@@ -131,6 +137,8 @@ fun DynamicIsland(onOpen: (android.app.PendingIntent?) -> Unit, onOpenApp: (Stri
     LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis() } }
 
     val content: IslandContent? = demo?.content ?: when {
+        // Over other apps the launcher's own island takes over on the home screen.
+        floating && Live.launcherVisible -> null
         Live.call != null -> IslandContent.Call(Live.call!!)
         Live.timer != null -> IslandContent.Timer(Live.timer!!)
         Live.media?.playing == true -> IslandContent.Music(Live.media!!)
@@ -141,6 +149,32 @@ fun DynamicIsland(onOpen: (android.app.PendingIntent?) -> Unit, onOpenApp: (Stri
     var expanded by remember { mutableStateOf(false) }
     val open = demo?.expanded ?: expanded
     if (content == null && expanded) expanded = false
+    if (floating) {
+        // A tap outside the island window closes it; so does leaving it alone for a while.
+        LaunchedEffect(Live.outsideTaps) { expanded = false }
+        LaunchedEffect(expanded) { if (expanded) { delay(8000); expanded = false } }
+        Box {
+            AnimatedVisibility(visible = content != null, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
+                val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp
+                val shape = RoundedCornerShape(if (open) 34.dp else (camH + 8.dp) / 2)
+                Box(
+                    Modifier
+                        .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                        .then(if (open) Modifier.width(width) else Modifier)
+                        .clip(shape)
+                        .background(IslandBlack)
+                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.16f))), shape)
+                        .clickable(MutableInteractionSource(), null) { expanded = !expanded },
+                ) {
+                    if (content != null) {
+                        if (open) Expanded(content, tick, null, onOpen, onOpenApp, close = { expanded = false })
+                        else Compact(content, tick, camH, null)
+                    }
+                }
+            }
+        }
+        return
+    }
 
     if (open && demo == null) Box(Modifier.fillMaxSize().clickable(MutableInteractionSource(), null) { expanded = false })
 

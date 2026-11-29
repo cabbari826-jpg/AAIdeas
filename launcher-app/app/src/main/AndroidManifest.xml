@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Calendar widget: upcoming events (asked only when the owner taps "Show events"). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Premium, off by default: the island over other apps. Asked for only when the owner switches it on. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Internet speed widget: Wi-Fi or mobile. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 

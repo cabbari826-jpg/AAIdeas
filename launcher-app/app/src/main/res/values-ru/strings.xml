@@ -132,4 +132,7 @@
     <string name="bench_share">Поделиться</string>
     <string name="bench_done">Готово</string>
     <string name="hz">Гц</string>
+    <string name="island_everywhere">Островок поверх всех приложений</string>
+    <string name="island_everywhere_note">Премиум. Нужно разрешение «Поверх других приложений»</string>
+    <string name="premium_only">Премиум-функция</string>
 </resources>

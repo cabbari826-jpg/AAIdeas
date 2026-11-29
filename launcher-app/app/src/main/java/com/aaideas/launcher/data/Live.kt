@@ -36,6 +36,10 @@ object Live {
     var call by mutableStateOf<Running?>(null); private set
     var timer by mutableStateOf<Running?>(null); private set
     var latest by mutableStateOf<Note?>(null); private set
+    /** The launcher's home screen is showing (then the over-apps island steps aside). */
+    var launcherVisible by mutableStateOf(false)
+    /** Bumped when the owner taps outside the over-apps island. */
+    var outsideTaps by mutableStateOf(0)
     /** Whether the owner has given the launcher notification access. */
     var connected by mutableStateOf(false); internal set
 
@@ -130,13 +134,28 @@ object Live {
 
 /** Android calls this once the owner allows notification access; it only reads, never posts. */
 class LiveListener : NotificationListenerService() {
+    private var overlay: IslandOverlay? = null
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "islandEverywhere" || key == "islandPing") syncOverlay() }
+
+    /** The over-apps island (premium) runs inside this service, which Android keeps alive anyway. */
+    private fun syncOverlay() {
+        val want = getSharedPreferences("launcher", MODE_PRIVATE).getBoolean("islandEverywhere", false) &&
+            Premium.unlocked(this) && IslandOverlay.allowed(this)
+        if (want && overlay == null) overlay = IslandOverlay(this).also { it.show() }
+        if (!want) { overlay?.hide(); overlay = null }
+    }
+
     override fun onListenerConnected() {
         Live.connected = true
         Live.startMedia(this)
+        getSharedPreferences("launcher", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(prefsListener)
+        syncOverlay()
         runCatching { activeNotifications?.sortedBy { it.postTime }?.forEach { Live.posted(it, packageName) } }
     }
 
     override fun onListenerDisconnected() {
+        getSharedPreferences("launcher", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(prefsListener)
+        overlay?.hide(); overlay = null
         Live.connected = false
         Live.stopMedia()
         Live.cleared()

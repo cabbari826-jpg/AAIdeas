@@ -52,6 +52,10 @@ class Prefs(context: Context) {
     fun changeWallpaper(v: WallpaperKind) { wallpaper = v; sp.edit().putString("wallpaper", v.name).apply() }
     fun changeLiquid(v: Boolean) { liquid = v; sp.edit().putBoolean("liquid", v).apply() }
     fun changeIsland(v: Boolean) { island = v; sp.edit().putBoolean("island", v).apply() }
+    var islandEverywhere by mutableStateOf(sp.getBoolean("islandEverywhere", false)); private set
+    fun changeIslandEverywhere(v: Boolean) { islandEverywhere = v; sp.edit().putBoolean("islandEverywhere", v).apply() }
+    /** Nudges the over-apps island to check its permissions again (after the owner returns from settings). */
+    fun pingIsland() = sp.edit().putLong("islandPing", System.currentTimeMillis()).apply()
     fun changeHighHz(v: Boolean) { highHz = v; sp.edit().putBoolean("highHz", v).apply() }
     fun changeInkMode(v: InkMode) { inkMode = v; sp.edit().putString("inkMode", v.name).apply() }
     fun changeStatusIcons(v: StatusIcons) { statusIcons = v; sp.edit().putString("statusIcons", v.name).apply() }

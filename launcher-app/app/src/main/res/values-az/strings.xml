@@ -132,4 +132,7 @@
     <string name="bench_share">Paylaş</string>
     <string name="bench_done">Hazır</string>
     <string name="hz">Hs</string>
+    <string name="island_everywhere">Bütün tətbiqlərin üstündə adacıq</string>
+    <string name="island_everywhere_note">Premium. «Digər tətbiqlərin üstündə» icazəsi lazımdır</string>
+    <string name="premium_only">Premium funksiya</string>
 </resources>
