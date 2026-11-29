@@ -59,6 +59,7 @@ class SettingsUi(
     val onIslandEverywhere: (Boolean) -> Unit = {},
     val premium: Boolean = false,
     val maxHz: Int = 60,
+    val onClock: () -> Unit = {},
 )
 
 @Composable
@@ -141,6 +142,10 @@ fun SettingsOverlay(ui: SettingsUi) {
             }
         }
 
+        Card(stringResource(R.string.sec_clock)) {
+            MenuRow(Glyphs.Timer, stringResource(R.string.clock_edit), ink.text, ui.onClock)
+        }
+
         Card(stringResource(R.string.sec_island)) {
             SwitchRow(stringResource(R.string.island_on), p.island, p::changeIsland, note = stringResource(R.string.island_note))
             Sep()
@@ -169,6 +174,10 @@ fun SettingsOverlay(ui: SettingsUi) {
             }
             ui.extra()
         }
+
+        Card(stringResource(R.string.sec_about)) {
+            Text(stringResource(R.string.about_fonts), color = ink.text.copy(alpha = 0.75f), fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+        }
     }
 }
 
@@ -182,7 +191,7 @@ private fun Card(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun LabeledSlider(title: String, value: Int, range: IntRange, shown: String, onChange: (Int) -> Unit) {
+internal fun LabeledSlider(title: String, value: Int, range: IntRange, shown: String, onChange: (Int) -> Unit, steps: Int = 0) {
     val ink = LocalInk.current
     Column(Modifier.padding(horizontal = 18.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth()) {
@@ -193,6 +202,7 @@ private fun LabeledSlider(title: String, value: Int, range: IntRange, shown: Str
             value = value.toFloat(),
             onValueChange = { onChange(it.roundToInt()) },
             valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = steps,
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = ink.text, inactiveTrackColor = ink.text.copy(alpha = 0.18f)),
         )
     }
@@ -200,7 +210,7 @@ private fun LabeledSlider(title: String, value: Int, range: IntRange, shown: Str
 
 /** A setting with two or three choices as equal glass buttons; the chosen one is whiter. */
 @Composable
-private fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit, enabled: Boolean = true) {
+internal fun <T> ChoiceRow(title: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit, enabled: Boolean = true) {
     val ink = LocalInk.current
     Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(title, color = ink.text.copy(alpha = if (enabled) 1f else 0.45f), fontSize = 16.sp, fontWeight = FontWeight.Medium)

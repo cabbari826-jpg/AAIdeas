@@ -121,6 +121,7 @@ private sealed interface Overlay {
     data class WidgetMenu(val id: Int) : Overlay
     data class HomeMenu(val page: Int) : Overlay
     data object MediaSources : Overlay
+    data object Clock : Overlay
 }
 
 /** The tile that grows out of a tapped icon while its app starts. */
@@ -508,8 +509,10 @@ class MainActivity : ComponentActivity() {
                     liquid = LiquidLens.supported && (if (benchMode != null) benchMode == Bench.Mode.LIQUID else prefs.liquid),
                 ),
                 LocalInk provides ink,
+                com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass),
             ) {
-                val blurHome = overlay != Overlay.None && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }
+                val blurHome = overlay != Overlay.None && overlay != Overlay.Clock && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 HomeScreen(
                     HomeUi(
                         layout = layout,
@@ -526,6 +529,7 @@ class MainActivity : ComponentActivity() {
                         onSearch = { overlay = Overlay.Search },
                         onSettings = { overlay = Overlay.Settings },
                         onClock = { safeStart(Intent(AlarmClock.ACTION_SHOW_ALARMS)) },
+                        onClockLongPress = { overlay = Overlay.Clock },
                         onCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
                         weatherNote = weatherNote,
                         onWeather = {
@@ -602,6 +606,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             maxHz = maxHz,
+                            onClock = { overlay = Overlay.Clock },
                         ),
                     )
                     Overlay.WidgetPicker -> {
@@ -640,6 +645,7 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { overlay = Overlay.None },
                         )
                     }
+                    Overlay.Clock -> com.aaideas.launcher.ui.ClockOverlay(prefs) { overlay = Overlay.None }
                     is Overlay.HomeMenu -> HomeMenuOverlay(
                         onAddWidget = { widgets.targetPage = o.page; overlay = Overlay.WidgetPicker },
                         onSettings = { overlay = Overlay.Settings },

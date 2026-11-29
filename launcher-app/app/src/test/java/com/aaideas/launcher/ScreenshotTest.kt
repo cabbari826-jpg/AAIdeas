@@ -148,7 +148,7 @@ class ScreenshotTest {
         Box(Modifier.fillMaxSize()) {
             Image(wall.asImageBitmap(), null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
             CompositionLocalProvider(
-                LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h)),
+                LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap()),
                 LocalGlass provides GlassStyle(0.11f, 0.9f),
                 LocalInk provides Ink(Color(0xFF1B1F24), Color(0x59FFFFFF)),
             ) { content() }
@@ -233,6 +233,30 @@ class ScreenshotTest {
         val placed = listOf(PlacedWidget(listOf(-(16 + 2)), 1, W), PlacedWidget(listOf(-(32 + 2)), 1, S), PlacedWidget(listOf(-(48 + 4)), 1, S))
         rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalPlayerProgress provides st) { HomeContent(page = 1, widgets = placed) } } }
         rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}.png")
+    }
+
+    /** Long press on the clock: the editor at the bottom, the clock above as the live preview. */
+    @Test fun clockEditor() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = Prefs(ctx).apply { changeClockFont(com.aaideas.launcher.ui.ClockFont.SHOULDERS); changeClockWeight(500); changeClockGlass(true) }
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass)) {
+            HomeContent(); com.aaideas.launcher.ui.ClockOverlay(prefs) {}
+        } } }
+        rule.onRoot().captureRoboImage("screenshots/clock-editor.png")
+    }
+
+    @Test fun clockPlain() = clockGallery(false, 300)
+    @Test fun clockPlainBold() = clockGallery(false, 700)
+    @Test fun clockGlass() = clockGallery(true, 600)
+
+    /** Every clock font, one under another, over the sea wallpaper. */
+    private fun clockGallery(glass: Boolean, weight: Int) {
+        rule.setContent { Frame {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 30.dp), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                for (f in com.aaideas.launcher.ui.ClockFont.entries) com.aaideas.launcher.ui.ClockText("20:40", 76.sp, com.aaideas.launcher.ui.ClockStyle(f, weight, glass))
+            }
+        } }
+        rule.onRoot().captureRoboImage("screenshots/clock-${if (glass) "glass" else "plain"}-$weight.png")
     }
 
     @Test fun widgets3() {

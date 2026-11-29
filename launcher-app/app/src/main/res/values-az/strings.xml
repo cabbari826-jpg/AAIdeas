@@ -140,4 +140,15 @@
     <string name="gw_date">Tarix</string>
     <string name="gw_speed_short">Sürət</string>
     <string name="gw_sources">Haradan oxutmaq</string>
+    <string name="sec_clock">SAAT</string>
+    <string name="clock_edit">Saatı tənzimlə</string>
+    <string name="clock_font">Şrift</string>
+    <string name="clock_weight">Qalınlıq</string>
+    <string name="clock_look">Görünüş</string>
+    <string name="clock_plain">Adi</string>
+    <string name="clock_glass">Maye şüşə</string>
+    <string name="clock_font_system">Sistem</string>
+    <string name="clock_font_serif">Serifli</string>
+    <string name="sec_about">TƏTBİQ HAQQINDA</string>
+    <string name="about_fonts">Saat şriftləri: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). Lisenziya: SIL Open Font License 1.1.</string>
 </resources>

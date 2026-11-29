@@ -56,6 +56,12 @@ class Prefs(context: Context) {
     fun changeIslandEverywhere(v: Boolean) { islandEverywhere = v; sp.edit().putBoolean("islandEverywhere", v).apply() }
     /** Nudges the over-apps island to check its permissions again (after the owner returns from settings). */
     fun pingIsland() = sp.edit().putLong("islandPing", System.currentTimeMillis()).apply()
+    var clockFont by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockFont.valueOf(sp.getString("clockFont", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockFont.SYSTEM)); private set
+    var clockWeight by mutableStateOf(sp.getInt("clockWeight", 300)); private set
+    var clockGlass by mutableStateOf(sp.getBoolean("clockGlass", false)); private set
+    fun changeClockFont(v: com.aaideas.launcher.ui.ClockFont) { clockFont = v; sp.edit().putString("clockFont", v.name).apply() }
+    fun changeClockWeight(v: Int) { clockWeight = v; sp.edit().putInt("clockWeight", v).apply() }
+    fun changeClockGlass(v: Boolean) { clockGlass = v; sp.edit().putBoolean("clockGlass", v).apply() }
     fun changeHighHz(v: Boolean) { highHz = v; sp.edit().putBoolean("highHz", v).apply() }
     fun changeInkMode(v: InkMode) { inkMode = v; sp.edit().putString("inkMode", v.name).apply() }
     fun changeStatusIcons(v: StatusIcons) { statusIcons = v; sp.edit().putString("statusIcons", v.name).apply() }

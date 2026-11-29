@@ -141,4 +141,15 @@
     <string name="gw_date">Date</string>
     <string name="gw_speed_short">Speed</string>
     <string name="gw_sources">Play from</string>
+    <string name="sec_clock">CLOCK</string>
+    <string name="clock_edit">Customise the clock</string>
+    <string name="clock_font">Font</string>
+    <string name="clock_weight">Weight</string>
+    <string name="clock_look">Look</string>
+    <string name="clock_plain">Plain</string>
+    <string name="clock_glass">Liquid glass</string>
+    <string name="clock_font_system">System</string>
+    <string name="clock_font_serif">Serif</string>
+    <string name="sec_about">ABOUT</string>
+    <string name="about_fonts">Clock fonts: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). SIL Open Font License 1.1.</string>
 </resources>

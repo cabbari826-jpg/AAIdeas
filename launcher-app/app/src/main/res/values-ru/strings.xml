@@ -140,4 +140,15 @@
     <string name="gw_date">Дата</string>
     <string name="gw_speed_short">Скорость</string>
     <string name="gw_sources">Откуда играть</string>
+    <string name="sec_clock">ЧАСЫ</string>
+    <string name="clock_edit">Настроить часы</string>
+    <string name="clock_font">Шрифт</string>
+    <string name="clock_weight">Толщина</string>
+    <string name="clock_look">Вид</string>
+    <string name="clock_plain">Обычные</string>
+    <string name="clock_glass">Жидкое стекло</string>
+    <string name="clock_font_system">Системный</string>
+    <string name="clock_font_serif">С засечками</string>
+    <string name="sec_about">О ПРИЛОЖЕНИИ</string>
+    <string name="about_fonts">Шрифты часов: Outfit (The Outfit Project Authors), Fraunces (The Fraunces Project Authors), Big Shoulders Display (The Big Shoulders Project Authors), Unbounded (The Unbounded Project Authors), Nunito (The Nunito Project Authors), Space Grotesk (The Space Grotesk Project Authors). Лицензия SIL Open Font License 1.1.</string>
 </resources>

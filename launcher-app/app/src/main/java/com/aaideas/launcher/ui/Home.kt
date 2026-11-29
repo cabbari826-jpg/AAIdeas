@@ -92,6 +92,8 @@ class HomeUi(
     val widget: @Composable (Int, Modifier) -> Unit = { _, _ -> },
     /** Long press on an empty spot of a page. */
     val onEmptyLongPress: (Int) -> Unit = { onSettings() },
+    /** Long press on the clock: its editor. */
+    val onClockLongPress: () -> Unit = {},
 )
 
 /** Page 0 is the main home screen (clock on top), then more pages; widgets sit among the icons. */
@@ -244,10 +246,10 @@ private fun Clock(ui: HomeUi) {
     val ink = LocalInk.current
     val date = Date(ui.now)
     Column(
-        Modifier.clickable(MutableInteractionSource(), null, onClick = ui.onClock),
+        Modifier.pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(SimpleDateFormat("H:mm", ru).format(date), style = TextStyle(color = ink.text, fontSize = 84.sp, fontWeight = FontWeight.Light, shadow = Shadow(ink.shadow, blurRadius = 6f)))
+        ClockText(SimpleDateFormat("H:mm", ru).format(date), 84.sp)
         Text(capital(SimpleDateFormat("EEEE, d MMMM", ru).format(date)), style = TextStyle(color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 4f)))
     }
 }
