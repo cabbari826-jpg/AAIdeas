@@ -494,6 +494,7 @@ class MainActivity : ComponentActivity() {
                 for ((i, p) in phases.withIndex()) {
                     bench = Triple(i + 1, phases.size, p)
                     Bench.preferHz(this@MainActivity, p.hz.toFloat())
+                    Bench.voteHigh(this@MainActivity, p.hz > 60)
                     pager.scrollToPage(HOME_PAGE)
                     delay(1000)
                     // Warm-up lap, not measured: the first time a look is drawn Android prepares its
@@ -506,16 +507,17 @@ class MainActivity : ComponentActivity() {
                     val sampler = launch { while (true) { current.sample(); delay(250) } }
                     val end = System.currentTimeMillis() + 8000
                     var k = 0
+                    // Page after page with no pause, so fps counts only moving frames (pauses drew nothing and lowered it).
                     while (System.currentTimeMillis() < end) {
                         pager.animateScrollToPage(route[k % route.size], animationSpec = androidx.compose.animation.core.tween(420))
                         k++
-                        delay(80)
                     }
                     sampler.cancel()
                     val m = meter.stop()
-                    out += Bench.Result(p, m[0].toInt(), m[1], m[2], m[3], m[4], current.average(), m[5], m[6])
+                    out += Bench.Result(p, m[0].toInt(), m[1], m[2], m[3], m[4], current.average(), m[5], m[6], m[7], m[8].roundToInt())
                 }
                 meter.close()
+                Bench.voteHigh(this@MainActivity, null)
                 applyHz()
                 pager.scrollToPage(HOME_PAGE)
                 bench = null

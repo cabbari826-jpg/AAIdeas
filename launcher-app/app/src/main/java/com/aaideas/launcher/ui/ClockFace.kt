@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -393,27 +395,30 @@ private fun GlassText(text: String, base: TextStyle, look: ClockLook) {
         ClockTone.OWN -> ownColors(look.hue, look.intensity).let { (a, b) -> listOf(a.copy(alpha = 0.55f), b.copy(alpha = 0.45f)) }
     }
     Box(Modifier.onGloballyPositioned { pos = it.positionInWindow() }) {
-        val lens = remember(img, pos, backdrop.window) {
-            object : ShaderBrush() {
-                override fun createShader(size: Size): Shader {
-                    if (img == null || backdrop.window.width == 0) return android.graphics.LinearGradient(0f, 0f, 1f, 1f, 0x55FFFFFF, 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
-                    val s = ImageShader(img, TileMode.Clamp, TileMode.Clamp)
-                    val scale = backdrop.window.width / img.width.toFloat()
-                    val mag = 1.18f
-                    val cx = size.width / 2f; val cy = size.height / 2f
-                    s.setLocalMatrix(Matrix().apply {
-                        setScale(scale, scale)
-                        postTranslate(-pos.x, -pos.y)
-                        postScale(mag, mag, cx, cy + size.height * 0.08f)
-                    })
-                    return s
-                }
-            }
-        }
         val measurer = androidx.compose.ui.text.rememberTextMeasurer()
         val layout = remember(text, base) { measurer.measure(text, base) }
         val rimBrush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.4f), Color.White.copy(alpha = 0.12f)), Offset.Zero, Offset.Infinite)
         Canvas(Modifier.size(with(density) { layout.size.width.toDp() }, with(density) { layout.size.height.toDp() })) {
+            // Made while drawing: the position changes every frame of a page turn, and reading it
+            // here only redraws (reading it in composition rebuilt the whole clock each frame).
+            val at = pos
+            val lens = run {
+                object : ShaderBrush() {
+                    override fun createShader(size: Size): Shader {
+                        if (img == null || backdrop.window.width == 0) return android.graphics.LinearGradient(0f, 0f, 1f, 1f, 0x55FFFFFF, 0x33FFFFFF, android.graphics.Shader.TileMode.CLAMP)
+                        val s = ImageShader(img, TileMode.Clamp, TileMode.Clamp)
+                        val scale = backdrop.window.width / img.width.toFloat()
+                        val mag = 1.18f
+                        val cx = size.width / 2f; val cy = size.height / 2f
+                        s.setLocalMatrix(Matrix().apply {
+                            setScale(scale, scale)
+                            postTranslate(-at.x, -at.y)
+                            postScale(mag, mag, cx, cy + size.height * 0.08f)
+                        })
+                        return s
+                    }
+                }
+            }
             // The glass body with its soft shadow on the wallpaper.
             drawText(layout, brush = lens, shadow = softShadow(true, px, look.shadow))
             // Frost and light: whiter at the top, as light falls on glass.
@@ -459,7 +464,15 @@ fun DepthClock(content: @Composable () -> Unit) {
     val img = remember(fg) { fg.asImageBitmap() }
     var pos by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val cover = remember(fg, pos, size) { com.aaideas.launcher.data.DepthWall.cover(fg, window.width, pos.x, pos.y, size.width.toFloat(), size.height.toFloat()) }
+    // How much the subject hides the time, worked out once the clock stops moving. Reading the
+    // position in composition rebuilt the clock on every frame of a page turn.
+    var cover by remember(fg) { mutableStateOf(0f) }
+    LaunchedEffect(fg, window) {
+        androidx.compose.runtime.snapshotFlow { pos to size }.collectLatest { (p, z) ->
+            kotlinx.coroutines.delay(200)
+            cover = com.aaideas.launcher.data.DepthWall.cover(fg, window.width, p.x, p.y, z.width.toFloat(), z.height.toFloat())
+        }
+    }
     Box(Modifier.onGloballyPositioned { pos = it.positionInWindow(); size = it.size }) {
         content()
         if (cover < 0.55f) androidx.compose.foundation.Canvas(Modifier.matchParentSize().clipToBounds()) {
