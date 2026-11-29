@@ -44,6 +44,7 @@ import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -95,8 +96,6 @@ class GlassActions(
     val openCalendar: () -> Unit = {},
     /** Bumped when a photo is saved, so the photo widget reloads. */
     val photoVersion: Int = 0,
-    /** The app's colour (from its glass icon), for the player. */
-    val appColor: (String) -> Int? = { null },
     /** Where the sound goes: Android's output picker. */
     val openOutput: (String?) -> Unit = {},
     /** The list of apps the player can switch to. */
@@ -177,22 +176,26 @@ fun Modifier.longPress(onLongPress: () -> Unit): Modifier = pointerInput(onLongP
 @Composable
 private fun Card(
     onClick: (() -> Unit)? = null, tint: Color? = null, tintScale: Float = 1f,
+    /** The app's colours (all of them, as on its icon); wins over [tint]. */
+    palette: Palette? = null,
     /** Part of the card (from the left) lit a little more: how far the track has played. */
-    fill: Float? = null, fillColor: Color = Color.White,
+    fill: Float? = null, fillBrush: (Size) -> Brush = { SolidColor(Color.White) }, fillAlpha: Float = 0.16f,
     /** Progress drawn along the card's rounded edge, clockwise from the top middle. */
-    edge: Float? = null, edgeColor: Color = Color.White,
+    edge: Float? = null, edgeBrush: Brush = SolidColor(Color.White),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val pad = if (LocalForm.current == Form.SMALL) 14.dp else 20.dp
     Box(
-        Modifier.fillMaxSize().glass(WidgetShape, tint = tint, tintScale = tintScale)
+        Modifier.fillMaxSize().glass(
+            WidgetShape, tint = palette?.main ?: tint, tint2 = palette?.second, tintImage = palette?.field, tintScale = tintScale,
+        )
             .then(if (fill != null && fill > 0f) Modifier.drawBehind {
                 val r = 34.dp.toPx()
                 clipRect(right = size.width * fill.coerceIn(0f, 1f)) {
-                    drawRoundRect(fillColor, cornerRadius = CornerRadius(r, r))
+                    drawRoundRect(fillBrush(size), cornerRadius = CornerRadius(r, r), alpha = fillAlpha)
                 }
             } else Modifier)
-            .then(if (edge != null) Modifier.drawBehind { edgeProgress(edge, edgeColor, 34.dp.toPx()) } else Modifier)
+            .then(if (edge != null) Modifier.drawBehind { edgeProgress(edge, edgeBrush, 34.dp.toPx()) } else Modifier)
             .then(if (onClick != null) Modifier.clickable(MutableInteractionSource(), null, onClick = onClick) else Modifier)
             .padding(horizontal = pad, vertical = pad - 2.dp),
         content = content,
@@ -305,10 +308,10 @@ private fun PlayerWidget(actions: GlassActions) {
         return
     }
     val pkg = if (demo) "com.spotify.music" else m?.pkg
-    val appColor = pkg?.let { if (demo) 0xFF1DB954.toInt() else actions.appColor(it) }
-    val tinted = appColor != null
-    // On the app's colour the text is white, like on the icons; plain glass keeps the usual text colour.
-    val text = if (tinted) Color.White else ink.text
+    val palette = pkg?.let { LocalAppPalette.current(it) }
+    val tinted = palette != null
+    // On the app's colours the text is the icon's glyph colour (white, or dark on light colours); plain glass keeps the usual text colour.
+    val text = palette?.ink ?: ink.text
     val title = if (demo) "Bayati Shiraz" else m?.title ?: stringResource(R.string.gw_nothing_playing)
     val sub = if (demo) "Alim Qasımov" else m?.artist.orEmpty()
     val playing = demo || m?.playing == true
@@ -329,11 +332,12 @@ private fun PlayerWidget(actions: GlassActions) {
     val time = if (duration > 0) "${clock(position)} / ${clock(duration)}" else null
     CompositionLocalProvider(LocalInk provides ink.copy(text = text)) {
         Card(
-            tint = appColor?.let { Color(it) } ?: Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f,
-            // Fill: the played part takes the app's colour more strongly (plain glass: a little lighter).
+            palette = palette, tint = Color(0xFF2B2E33), tintScale = if (tinted) 0.75f else 0.3f,
+            // Fill: the played part takes the app's colours more strongly (plain glass: a little lighter).
             fill = progress.takeIf { style == PlayerProgress.FILL },
-            fillColor = appColor?.let { Color(it).copy(alpha = 0.55f) } ?: Color.White.copy(alpha = 0.16f),
-            edge = progress.takeIf { style == PlayerProgress.EDGE }, edgeColor = text,
+            fillBrush = { sz -> palette?.brush(sz) ?: SolidColor(Color.White) }, fillAlpha = if (palette != null) 0.6f else 0.16f,
+            // Edge: a line through the app's colours, lightened so it reads on them.
+            edge = progress.takeIf { style == PlayerProgress.EDGE }, edgeBrush = palette?.lineBrush() ?: SolidColor(text),
         ) {
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -395,8 +399,8 @@ private fun TimeText(t: String, color: Color, size: Int) {
 }
 
 /** Progress along a rounded rectangle's edge, clockwise from the top middle, over a faint full track. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeProgress(p: Float, color: Color, corner: Float) {
-    val sw = 3.dp.toPx(); val h = sw / 2
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeProgress(p: Float, brush: Brush, corner: Float) {
+    val sw = 3.5.dp.toPx(); val h = sw / 2
     val l = h; val t = h; val r = size.width - h; val b = size.height - h
     val cr = (corner - h).coerceAtMost((r - l) / 2).coerceAtMost((b - t) / 2)
     val path = Path().apply {
@@ -407,11 +411,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeProgress(p: Flo
         lineTo(l, t + cr); arcTo(Rect(l, t, l + 2 * cr, t + 2 * cr), 180f, 90f, false)
         close()
     }
-    drawPath(path, color.copy(alpha = 0.18f), style = Stroke(sw))
+    drawPath(path, Color.White.copy(alpha = 0.2f), style = Stroke(sw))
     val pm = PathMeasure().apply { setPath(path, false) }
     val seg = Path()
     pm.getSegment(0f, pm.length * p.coerceIn(0f, 1f), seg, true)
-    drawPath(seg, color, style = Stroke(sw, cap = StrokeCap.Round))
+    drawPath(seg, brush, style = Stroke(sw, cap = StrokeCap.Round))
 }
 
 /** The two small round buttons in the player's corner. */

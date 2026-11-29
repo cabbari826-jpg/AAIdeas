@@ -369,7 +369,6 @@ class MainActivity : ComponentActivity() {
                 openAccess = { safeStart(Live.accessIntent()) },
                 openCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
                 photoVersion = widgetPhotoVersion,
-                appColor = { pkg -> repo.apps.firstOrNull { it.packageName == pkg }?.let { a -> prefs.colors[a.key] ?: repo.icons[a.key]?.color } },
                 openOutput = { pkg -> com.aaideas.launcher.data.MediaOutput.open(context, pkg) },
                 pickSource = { overlay = Overlay.MediaSources },
             )
@@ -518,6 +517,9 @@ class MainActivity : ComponentActivity() {
                 ),
                 LocalInk provides ink,
                 com.aaideas.launcher.ui.LocalDepth provides depth,
+                com.aaideas.launcher.ui.LocalAppPalette provides { pkg: String ->
+                    repo.apps.firstOrNull { it.packageName == pkg }?.let { a -> com.aaideas.launcher.ui.Palette.of(repo.icons[a.key], prefs.colors[a.key]) }
+                },
                 com.aaideas.launcher.ui.LocalClockStyle provides com.aaideas.launcher.ui.ClockStyle(prefs.clockFont, prefs.clockWeight, prefs.clockGlass),
             ) {
                 LaunchedEffect(overlay) { if (overlay == Overlay.Clock) pager.scrollToPage(HOME_PAGE) }

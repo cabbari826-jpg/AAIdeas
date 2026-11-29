@@ -260,7 +260,7 @@ private fun Compact(c: IslandContent, now: Long, camH: Dp, demoArt: ImageBitmap?
             when (c) {
                 is IslandContent.Call -> Text(runningText(c.r, now), color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 is IslandContent.Timer -> Text(runningText(c.r, now), color = Color(0xFFFF9F0A), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                is IslandContent.Music -> Bars(c.m.playing || demoArt != null)
+                is IslandContent.Music -> Bars(c.m.playing || demoArt != null, c.m.pkg)
                 is IslandContent.Notice -> Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF0A84FF)))
                 is IslandContent.Charging -> Text("${c.level}%", color = Color(0xFF34C759), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -299,7 +299,9 @@ private fun NoticeIcon(n: Live.Note, size: Dp) {
 
 /** Four little bars that move while music plays. */
 @Composable
-private fun Bars(playing: Boolean) {
+private fun Bars(playing: Boolean, pkg: String = "") {
+    // The playing app's colours, one per bar (studio rule: the same palette everywhere); lavender when unknown.
+    val colors = LocalAppPalette.current(pkg)?.colors?.map { androidx.compose.ui.graphics.lerp(it, Color.White, 0.25f) } ?: listOf(Color(0xFF8E8CF8))
     var t by remember { mutableLongStateOf(0L) }
     LaunchedEffect(playing) { while (playing) { delay(120); t++ } }
     Canvas(Modifier.size(width = 22.dp, height = 16.dp)) {
@@ -308,7 +310,7 @@ private fun Bars(playing: Boolean) {
             val phase = ((t + i * 3) % 8) / 8f
             val h = if (playing) size.height * (0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(phase * Math.PI.toFloat() + i))) else size.height * 0.3f
             val x = w * (i * 2) + w / 2
-            drawLine(Color(0xFF8E8CF8), Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), strokeWidth = w, cap = StrokeCap.Round)
+            drawLine(colors[i % colors.size], Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2), strokeWidth = w, cap = StrokeCap.Round)
         }
     }
 }
@@ -330,7 +332,7 @@ private fun Expanded(
                         Text(m.title, color = IslandInk, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (m.artist.isNotEmpty()) Text(m.artist, color = IslandInk.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Bars(m.playing)
+                    Bars(m.playing, m.pkg)
                 }
                 Spacer(Modifier.height(16.dp))
                 val t = m.controller?.transportControls

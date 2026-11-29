@@ -225,14 +225,31 @@ class ScreenshotTest {
     }
 
     /** Two ways to show how far the track has played: the glass fills with the app's colour, or a line runs round the edge. */
-    @Test fun playerFill() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL)
-    @Test fun playerEdge() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE)
+    @Test fun playerFill() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "gradient", gradientPalette)
+    @Test fun playerEdge() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE, "gradient", gradientPalette)
+    @Test fun playerFill4() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "four", fourPalette)
+    @Test fun playerEdge4() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.EDGE, "four", fourPalette)
+    @Test fun playerPlain() = playerProgress(com.aaideas.launcher.ui.PlayerProgress.FILL, "none", null)
 
-    private fun playerProgress(st: com.aaideas.launcher.ui.PlayerProgress) {
+    /** An icon's colour picture, as IconProcessor makes it: small, drawn stretched and soft. */
+    private fun field(w: Int, h: Int, f: (Int, Int) -> Int): androidx.compose.ui.graphics.ImageBitmap =
+        android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).apply { for (y in 0 until h) for (x in 0 until w) setPixel(x, y, f(x, y)) }.asImageBitmap()
+
+    /** Like Instagram: purple to pink to orange. */
+    private val gradientPalette get() = com.aaideas.launcher.ui.Palette(Color(0xFFD62976), Color(0xFFFA7E1E),
+        field(3, 3) { x, y -> listOf(0xFF6A3FC8.toInt(), 0xFFB5307F.toInt(), 0xFFD62976.toInt(), 0xFFE9503F.toInt(), 0xFFF58529.toInt())[x + y] })
+    /** Like Google Photos: four colours in four corners. */
+    private val fourPalette get() = com.aaideas.launcher.ui.Palette(Color(0xFF4285F4), null,
+        field(2, 2) { x, y -> listOf(0xFFEA4335.toInt(), 0xFF4285F4.toInt(), 0xFFFBBC05.toInt(), 0xFF34A853.toInt())[y * 2 + x] })
+
+    private fun playerProgress(st: com.aaideas.launcher.ui.PlayerProgress, tag: String, palette: com.aaideas.launcher.ui.Palette?) {
         val S = com.aaideas.launcher.data.WidgetSize.SMALL; val W = com.aaideas.launcher.data.WidgetSize.WIDE
         val placed = listOf(PlacedWidget(listOf(-(16 + 2)), 1, W), PlacedWidget(listOf(-(32 + 2)), 1, S), PlacedWidget(listOf(-(48 + 4)), 1, S))
-        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalPlayerProgress provides st) { HomeContent(page = 1, widgets = placed) } } }
-        rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}.png")
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(
+            com.aaideas.launcher.ui.LocalPlayerProgress provides st,
+            com.aaideas.launcher.ui.LocalAppPalette provides { _: String -> palette },
+        ) { HomeContent(page = 1, widgets = placed) } } }
+        rule.onRoot().captureRoboImage("screenshots/player-${st.name.lowercase()}-$tag.png")
     }
 
     /** Long press on the clock: the editor at the bottom, the clock above as the live preview. */
