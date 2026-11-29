@@ -216,7 +216,7 @@ object Live {
 /** Android calls this once the owner allows notification access; it only reads, never posts. */
 class LiveListener : NotificationListenerService() {
     private var overlay: IslandOverlay? = null
-    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "islandEverywhere" || key == "islandPing") syncOverlay() }
+    private val prefsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "islandEverywhere" || key == "islandPing" || key == "premium") syncOverlay() }
 
     /** The over-apps island (premium) runs inside this service, which Android keeps alive anyway. */
     private fun syncOverlay() {

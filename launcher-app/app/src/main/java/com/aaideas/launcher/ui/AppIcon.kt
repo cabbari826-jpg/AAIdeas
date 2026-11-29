@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -37,11 +38,15 @@ import com.aaideas.launcher.data.GlassIcon
 /** Glass tile with the app's glyph; tinted with the app's colour (or the one picked in "Цвет стекла"). */
 @Composable
 fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, modifier: Modifier = Modifier) {
-    val color = customColor ?: icon?.color ?: 0xFF64748B.toInt()
+    // Icons in many colours (Chrome, Photos, Maps) average out to a muddy olive; they get graphite glass instead.
+    val multi = remember(icon) { customColor == null && icon != null && manyHues(icon) }
+    val color = customColor ?: (if (multi) 0xFF3A3F47.toInt() else null) ?: icon?.color ?: 0xFF64748B.toInt()
     Box(
         modifier
             .size(size)
-            .glass(IconShape, tint = Color(color), tint2 = icon?.color2?.takeIf { customColor == null }?.let { Color(it) }, tintImage = icon?.field?.takeIf { customColor == null }, tintScale = 1f),
+            // One colour per icon, lighter at the top and a touch deeper at the bottom, like light
+            // through tinted glass. The icon's full colour picture (rainbow) looked busy (owner, 29.11).
+            .glass(IconShape, tint = Color(color), tint2 = androidx.compose.ui.graphics.lerp(Color(color), Color.Black, 0.22f), tintScale = 1f),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null && !icon.whiteGlyph) {
@@ -56,6 +61,19 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             Text(label.take(1).uppercase(), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)
         }
     }
+}
+
+/** True when the icon's colour picture holds three or more clearly different hues. */
+fun manyHues(icon: GlassIcon): Boolean {
+    val cols = Palette.of(icon)?.colors ?: return false
+    val hues = cols.mapNotNull { c ->
+        val hsv = FloatArray(3); android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+        if (hsv[1] > 0.35f && hsv[2] > 0.3f) hsv[0] else null
+    }
+    var distinct = 0
+    val seen = ArrayList<Float>()
+    for (h in hues) if (seen.none { kotlin.math.abs(((it - h + 540f) % 360f) - 180f) < 40f }) { seen += h; distinct++ }
+    return distinct >= 3
 }
 
 /** An app on the home screen: icon and (optionally) its name. Tap opens, long press opens the menu. */

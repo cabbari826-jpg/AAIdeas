@@ -158,4 +158,7 @@
     <string name="depth_working">Obyekt axtarılır…</string>
     <string name="depth_none">Bu divar kağızında aydın obyekt yoxdur</string>
     <string name="depth_failed">Model yüklənmədi. Google Play xidmətlərini və interneti yoxla.</string>
+    <string name="sec_test">TEST YIĞIMI</string>
+    <string name="premium_test">Premium (test)</string>
+    <string name="premium_test_note">Alışlar işləyənə qədər ödənişli funksiyaları açır</string>
 </resources>

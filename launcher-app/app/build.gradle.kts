@@ -38,12 +38,15 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "UPDATE_REPO", "\"cabbari826-jpg/AAIdeas\"")
+            // Test builds for the owner's phone: settings get a switch that unlocks premium.
+            buildConfigField("boolean", "TEST_BUILD", "true")
             // Phone test build: not debuggable and R8-optimised, so it runs at store speed.
             isDebuggable = false
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
+            buildConfigField("boolean", "TEST_BUILD", "false")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

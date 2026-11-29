@@ -38,6 +38,25 @@ object Glyphs {
         )
     }.build()
 
+    /** Filled shapes with softly rounded corners (media buttons). */
+    private fun solid(vararg d: String): ImageVector = ImageVector.Builder(
+        defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        for (p in d) addPath(
+            pathData = PathParser().parsePathString(p).toNodes(),
+            fill = SolidColor(Color.White),
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.6f,
+            strokeLineJoin = StrokeJoin.Round,
+        )
+    }.build()
+
+    /** Classic player buttons: play triangle, pause bars, double triangles to skip. */
+    val MPlay = solid("M8 5.5v13l10-6.5z")
+    val MPause = solid("M7 5.5h2.6v13H7z", "M14.4 5.5H17v13h-2.6z")
+    val MForward = solid("M3 7v10l8-5z", "M12.5 7v10l8-5z")
+    val MRewind = solid("M21 7v10l-8-5z", "M11.5 7v10l-8-5z")
+
     val Search = line("M11 4.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z", "M16 16l4.5 4.5")
     val Back = line("M15 6l-6 6 6 6")
     val Info = line("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6", "M12 7.5v.5")

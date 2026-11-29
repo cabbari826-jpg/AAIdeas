@@ -299,7 +299,7 @@ class MainActivity : ComponentActivity() {
         // A half-size, lightly softened copy for the liquid lens edge (any photo stays smooth there).
         // Volumetric wallpaper (premium): the subject cut out of the wallpaper, drawn over the clock.
         var depth by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-        val depthOn = prefs.depthWall && com.aaideas.launcher.data.Premium.unlocked(context)
+        val depthOn = prefs.depthWall && (prefs.premiumTest.let { com.aaideas.launcher.data.Premium.unlocked(context) })
         LaunchedEffect(wallpaper, depthOn) {
             depth = null
             val w = wallpaper ?: return@LaunchedEffect
@@ -613,7 +613,7 @@ class MainActivity : ComponentActivity() {
                             notificationAccess = notificationAccess,
                             onAccess = { safeStart(Live.accessIntent()) },
                             onBench = { runBench() },
-                            premium = com.aaideas.launcher.data.Premium.unlocked(context),
+                            premium = (prefs.premiumTest.let { com.aaideas.launcher.data.Premium.unlocked(context) }),
                             onIslandEverywhere = { on ->
                                 prefs.changeIslandEverywhere(on)
                                 if (on) when {

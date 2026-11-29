@@ -44,6 +44,8 @@ import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -309,7 +311,11 @@ private fun PlayerWidget(actions: GlassActions) {
     }
     val pkg = if (demo) "com.spotify.music" else m?.pkg
     // Two key colours of the app, softly blended (the full rainbow is for icons).
-    val palette = pkg?.let { LocalAppPalette.current(it) }?.duo
+    val palette = pkg?.let { LocalAppPalette.current(it) }?.duo?.let { d ->
+        // On a surface this big the brand colour shouts (Spotify's green): a deeper, richer shade,
+        // blending into the dark grey of the launcher's own elements.
+        Palette(deepen(d.main), lerp(d.second ?: d.main, PlayerGrey, 0.55f), null, d.ink)
+    }
     val tinted = palette != null
     // On the app's colours the text is the icon's glyph colour (white, or dark on light colours); plain glass keeps the usual text colour.
     val text = palette?.ink ?: ink.text
@@ -344,7 +350,7 @@ private fun PlayerWidget(actions: GlassActions) {
                 Row(verticalAlignment = Alignment.Top) {
                     val art = remember(m?.art) { m?.art?.asImageBitmap() }
                     val artSize = if (form == Form.SMALL) 48.dp else 64.dp
-                    Box(Modifier.size(artSize).clip(RoundedCornerShape(14.dp)).background(text.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(artSize).clip(RoundedCornerShape(14.dp)).background(if (tinted) PlayerGrey.copy(alpha = 0.35f) else text.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                         if (art != null) Image(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         else GlyphIcon(Glyphs.Music, text, artSize * 0.45f)
                     }
@@ -369,13 +375,24 @@ private fun PlayerWidget(actions: GlassActions) {
                 val big = if (form == Form.SMALL) 40 else 50
                 val side = if (form == Form.SMALL) 34 else 44
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Glyphs.Prev, side) { c?.skipToPrevious() }
-                    RoundButton(if (playing) Glyphs.Pause else Glyphs.Play, big) { play() }
-                    RoundButton(Glyphs.Next, side) { c?.skipToNext() }
+                    RoundButton(Glyphs.MRewind, side) { c?.skipToPrevious() }
+                    RoundButton(if (playing) Glyphs.MPause else Glyphs.MPlay, big) { play() }
+                    RoundButton(Glyphs.MForward, side) { c?.skipToNext() }
                 }
             }
         }
     }
+}
+
+/** The launcher's own dark grey for elements inside coloured cards. */
+val PlayerGrey = Color(0xFF1F2226)
+
+/** A deeper, more saturated shade of a brand colour, for big surfaces. */
+fun deepen(c: Color): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    hsv[1] = (hsv[1] * 1.2f).coerceAtMost(1f); hsv[2] = hsv[2] * 0.78f
+    return Color(android.graphics.Color.HSVToColor(hsv))
 }
 
 /** How the player shows how far the track has gone (the owner picks one). */
@@ -423,7 +440,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.edgeProgress(p: Flo
 @Composable
 private fun SmallCircle(glyph: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(
-        Modifier.size(30.dp).glass(CircleShape, extraWhite = 0.14f).clickable(MutableInteractionSource(), null, onClick = onClick),
+        // Dark grey discs, like the player's other own elements, so they sit with the app's colours.
+        Modifier.size(30.dp).clip(CircleShape).background(PlayerGrey.copy(alpha = 0.42f)).clickable(MutableInteractionSource(), null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, LocalInk.current.text, 15.dp) }
 }
@@ -434,7 +452,7 @@ fun RoundButton(glyph: androidx.compose.ui.graphics.vector.ImageVector, sizeDp: 
     Box(
         Modifier.size(sizeDp.dp).clickable(MutableInteractionSource(), null, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { GlyphIcon(glyph, LocalInk.current.text, (sizeDp * 0.62f).dp) }
+    ) { GlyphIcon(glyph, LocalInk.current.text, (sizeDp * 0.56f).dp) }
 }
 
 // --- Photo ------------------------------------------------------------------------------

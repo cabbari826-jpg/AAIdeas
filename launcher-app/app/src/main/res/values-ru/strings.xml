@@ -158,4 +158,7 @@
     <string name="depth_working">Ищу объект на обоях…</string>
     <string name="depth_none">На этих обоях нет явного объекта</string>
     <string name="depth_failed">Не удалось загрузить модель. Проверь сервисы Google Play и интернет.</string>
+    <string name="sec_test">ТЕСТОВАЯ СБОРКА</string>
+    <string name="premium_test">Премиум (тест)</string>
+    <string name="premium_test_note">Открывает платные функции, пока нет покупок</string>
 </resources>

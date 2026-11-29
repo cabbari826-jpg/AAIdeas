@@ -181,6 +181,10 @@ fun SettingsOverlay(ui: SettingsUi) {
             MenuRow(Glyphs.Gauge, stringResource(R.string.bench_run), ink.text, ui.onBench)
         }
 
+        if (com.aaideas.launcher.BuildConfig.TEST_BUILD) Card(stringResource(R.string.sec_test)) {
+            SwitchRow(stringResource(R.string.premium_test), p.premiumTest, p::changePremiumTest, note = stringResource(R.string.premium_test_note))
+        }
+
         Card(stringResource(R.string.sec_launcher)) {
             if (!ui.isDefault) {
                 MenuRow(Glyphs.Home, stringResource(R.string.make_default), ink.text, ui.onMakeDefault)

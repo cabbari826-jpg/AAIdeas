@@ -159,4 +159,7 @@
     <string name="depth_working">Finding the subject…</string>
     <string name="depth_none">No clear subject in this wallpaper</string>
     <string name="depth_failed">Could not load the model. Check Google Play services and the internet.</string>
+    <string name="sec_test">TEST BUILD</string>
+    <string name="premium_test">Premium (test)</string>
+    <string name="premium_test_note">Unlocks the paid features until purchases work</string>
 </resources>

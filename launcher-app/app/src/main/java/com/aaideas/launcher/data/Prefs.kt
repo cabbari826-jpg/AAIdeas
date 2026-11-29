@@ -59,6 +59,9 @@ class Prefs(context: Context) {
     var clockFont by mutableStateOf(runCatching { com.aaideas.launcher.ui.ClockFont.valueOf(sp.getString("clockFont", null)!!) }.getOrDefault(com.aaideas.launcher.ui.ClockFont.SYSTEM)); private set
     var clockWeight by mutableStateOf(sp.getInt("clockWeight", 300)); private set
     var clockGlass by mutableStateOf(sp.getBoolean("clockGlass", false)); private set
+    /** Test builds: premium unlocked by hand (no billing yet). */
+    var premiumTest by mutableStateOf(sp.getBoolean("premium", false)); private set
+    fun changePremiumTest(v: Boolean) { premiumTest = v; sp.edit().putBoolean("premium", v).apply() }
     var depthWall by mutableStateOf(sp.getBoolean("depthWall", false)); private set
     fun changeDepthWall(v: Boolean) { depthWall = v; sp.edit().putBoolean("depthWall", v).apply() }
     fun changeClockFont(v: com.aaideas.launcher.ui.ClockFont) { clockFont = v; sp.edit().putString("clockFont", v.name).apply() }

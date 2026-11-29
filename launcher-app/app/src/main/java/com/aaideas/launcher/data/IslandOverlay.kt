@@ -27,7 +27,8 @@ import com.aaideas.launcher.ui.DynamicIsland
  */
 object Premium {
     fun unlocked(context: Context): Boolean =
-        BuildConfig.DEBUG || context.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("premium", false)
+        // Until Play billing exists: the test switch in settings (test builds only).
+        BuildConfig.DEBUG || (BuildConfig.TEST_BUILD && context.getSharedPreferences("launcher", Context.MODE_PRIVATE).getBoolean("premium", false))
 }
 
 /**

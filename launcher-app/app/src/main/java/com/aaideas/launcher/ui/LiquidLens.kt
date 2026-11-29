@@ -58,7 +58,16 @@ half4 main(float2 xy) {
     float2 base = origin + xy + n * (t * t * depth);
     // Squeezed detail would flicker and break into steps on busy photos, so the edge leans on
     // softer copies of the wallpaper: sharp in the middle, slightly soft, then frosted at the rim.
-    half3 sharp = mix(wall.eval(base * scaleWall).rgb, mid.eval(base * scaleMid).rgb, clamp(t * 1.6, 0.0, 1.0));
+    // Smoothing: near the rim one screen pixel gathers several wallpaper pixels, and a single
+    // sample there gives jagged steps on sharp lines. Four samples spread over the area the pixel
+    // really covers (wider across the rim, where the picture is squeezed) average them out.
+    float squeeze = 1.0 + 2.0 * t * depth / bevel;
+    float2 tg = float2(-n.y, n.x);
+    float2 a1 = n * (0.375 * squeeze) + tg * 0.125;
+    float2 a2 = n * (0.125 * squeeze) - tg * 0.375;
+    half3 w = (wall.eval((base + a1) * scaleWall).rgb + wall.eval((base - a1) * scaleWall).rgb
+             + wall.eval((base + a2) * scaleWall).rgb + wall.eval((base - a2) * scaleWall).rgb) * 0.25;
+    half3 sharp = mix(w, mid.eval(base * scaleMid).rgb, clamp(t * 1.6, 0.0, 1.0));
     half3 blurred = softAt(base);
     float3 c = mix(sharp, blurred, 0.30 + 0.45 * t * t);
     // Colour split only from the soft copy: a faint warm/cool fringe, never rainbow speckles.
