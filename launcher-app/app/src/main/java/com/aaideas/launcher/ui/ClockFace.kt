@@ -131,6 +131,8 @@ enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
     LINE(2, ClockFont.MANROPE, 200),
     STACK(4, ClockFont.RUBIK, 800),
     CARDS(2, ClockFont.ONEST, 500),
+    /** A face with hands; which one is [ClockLook.analog]. */
+    ANALOG(4, ClockFont.ONEST, 500),
 }
 
 /** The clock's colour: as the other text, two colours from the wallpaper, white, black, or a colour of the owner's. */
@@ -150,6 +152,7 @@ data class ClockLook(
     val intensity: Int = 60,
     /** Shadow strength, 0..100 (0 = none). */
     val shadow: Int = 45,
+    val analog: AnalogFace = AnalogFace.MARKS,
 ) {
     val face get() = font ?: design.font
     val wght get() = face.clamp(weight ?: design.weight)
@@ -159,7 +162,7 @@ data class ClockLook(
 
 val LocalClockLook = staticCompositionLocalOf { ClockLook() }
 
-fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity, clockShadow)
+fun Prefs.clockLook() = ClockLook(clockDesign, clockTone, clockFont, clockWeight, clockScale, clockGlass, clockHue, clockIntensity, clockShadow, clockAnalog)
 
 /** How the clock's text is painted: one colour, or two colours top to bottom (the studio's blend). */
 private class Paint(val first: Color, val second: Color, val shadow: Shadow?) {
@@ -273,6 +276,11 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
                     ClockDigits(hh, size, look, p, part = 0)
                     ClockDigits(mm, size, look, p, part = 1)
                 }
+                Text(dayText, style = dateStyle)
+            }
+            ClockDesign.ANALOG -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val d = min(w.value * 0.8f * k, h.value - dateH.value - 6f).dp
+                AnalogClock(look.analog, d, look.shadow)
                 Text(dayText, style = dateStyle)
             }
             ClockDesign.CARDS -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -432,6 +440,7 @@ fun ClockDesign.title(): String = stringResource(
         ClockDesign.LINE -> R.string.design_line
         ClockDesign.STACK -> R.string.design_stack
         ClockDesign.CARDS -> R.string.design_cards
+        ClockDesign.ANALOG -> R.string.design_analog
     },
 )
 

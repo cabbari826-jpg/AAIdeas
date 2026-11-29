@@ -180,4 +180,24 @@
     <string name="clock_own">Own</string>
     <string name="clock_intensity">Intensity</string>
     <string name="clock_shadow">Shadow</string>
+    <string name="af_marks">Marks only</string>
+    <string name="af_numbers">Numbers only</string>
+    <string name="af_dots">Dots</string>
+    <string name="af_dark">Dark dial</string>
+    <string name="af_light">Light dial</string>
+    <string name="af_glass">Glass</string>
+    <string name="af_classic">Classic with bezel</string>
+    <string name="af_pilot">Pilot</string>
+    <string name="af_station">Station</string>
+    <string name="af_duo">Two colours</string>
+    <string name="af_arc">Seconds arc</string>
+    <string name="af_minimal_dark">Minimal dark</string>
+    <string name="af_minimal_light">Minimal light</string>
+    <string name="af_scale">Edge scale</string>
+    <string name="af_complications">Complications</string>
+    <string name="af_open_heart">Open heart</string>
+    <string name="af_phone">PHONE</string>
+    <string name="af_buds">BUDS</string>
+    <string name="design_analog">Analog</string>
+    <string name="design_digital">Digital</string>
 </resources>

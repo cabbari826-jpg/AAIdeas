@@ -1,5 +1,6 @@
 package com.aaideas.launcher
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performTouchInput
 import android.content.ComponentName
@@ -299,6 +300,30 @@ class ScreenshotTest {
         rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } } }
         rule.onRoot().captureRoboImage("screenshots/clock-$tag.png")
     }
+
+    /** All sixteen analog faces at 10:09:36, the way watches are photographed. */
+    @Test fun analogFaces() {
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalFrozenTime provides clockAnalogTime) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 30.dp, start = 8.dp, end = 8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                for (row in com.aaideas.launcher.ui.AnalogFace.entries.chunked(4)) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly) {
+                    for (f in row) androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                        com.aaideas.launcher.ui.AnalogClock(f, 92.dp)
+                        androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(f.title), fontSize = 10.sp, color = Color(0xFF1B1F24))
+                    }
+                }
+            }
+        } } }
+        rule.onRoot().captureRoboImage("screenshots/analog-faces.png")
+    }
+    @Test fun analogHomeComplications() = analogHome(com.aaideas.launcher.ui.AnalogFace.COMPLICATIONS)
+    @Test fun analogHomeOpenHeart() = analogHome(com.aaideas.launcher.ui.AnalogFace.OPEN_HEART)
+    @Test fun analogHomeMarks() = analogHome(com.aaideas.launcher.ui.AnalogFace.MARKS)
+    private fun analogHome(f: com.aaideas.launcher.ui.AnalogFace) {
+        val look = L(D.ANALOG, analog = f)
+        rule.setContent { Frame { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look, com.aaideas.launcher.ui.LocalFrozenTime provides clockAnalogTime) { HomeContent(clockRows = look.rows) } } }
+        rule.onRoot().captureRoboImage("screenshots/analog-home-${f.name.lowercase()}.png")
+    }
+    private val clockAnalogTime = 1795932576000L // 29.11.2026, 10:09:36 in Baku
 
     /** Every clock font, one under another (the font row of «Оформление» shows the same). */
     @Test fun clockFonts() {

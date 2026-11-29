@@ -107,15 +107,16 @@ fun StyleOverlay(ui: StyleUi) {
         }
 
         Card(stringResource(R.string.sec_clock)) {
-            FontRow(p)
-            if (p.clockLook().face.variable) LabeledSlider(stringResource(R.string.clock_weight), p.clockLook().wght, p.clockLook().face.min..p.clockLook().face.max, "${p.clockLook().wght}", { p.changeClockWeight((it + 50) / 100 * 100) })
+            val analog = p.clockDesign == ClockDesign.ANALOG
+            if (!analog) FontRow(p)
+            if (!analog && p.clockLook().face.variable) LabeledSlider(stringResource(R.string.clock_weight), p.clockLook().wght, p.clockLook().face.min..p.clockLook().face.max, "${p.clockLook().wght}", { p.changeClockWeight((it + 50) / 100 * 100) })
             LabeledSlider(stringResource(R.string.clock_size), p.clockScale, 80..130, "${p.clockScale}%", { p.changeClockScale((it + 2) / 5 * 5) })
             LabeledSlider(stringResource(R.string.clock_shadow), p.clockShadow, 0..100, if (p.clockShadow == 0) stringResource(R.string.off) else "${p.clockShadow}%", { p.changeClockShadow((it + 2) / 5 * 5) })
-            Sep()
-            ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
-            Sep()
-            ToneRow(p)
-            if (p.clockTone == ClockTone.OWN) LabeledSlider(stringResource(R.string.clock_intensity), p.clockIntensity, 0..100, "${p.clockIntensity}%", p::changeClockIntensity)
+            if (!analog) Sep()
+            if (!analog) ChoiceRow(stringResource(R.string.clock_material), listOf(false to stringResource(R.string.clock_plain), true to stringResource(R.string.clock_glass)), p.clockGlass, p::changeClockGlass)
+            if (!analog) Sep()
+            if (!analog) ToneRow(p)
+            if (!analog && p.clockTone == ClockTone.OWN) LabeledSlider(stringResource(R.string.clock_intensity), p.clockIntensity, 0..100, "${p.clockIntensity}%", p::changeClockIntensity)
         }
 
         Card(stringResource(R.string.sec_depth)) {
@@ -166,30 +167,35 @@ private fun ClockPager(ui: StyleUi) {
     val ink = LocalInk.current
     val backdrop = LocalBackdrop.current
     val img = backdrop.sharp ?: backdrop.blurred
-    val designs = ClockDesign.entries
-    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = designs.indexOf(p.clockDesign)) { designs.size }
-    androidx.compose.runtime.LaunchedEffect(pager.settledPage) { p.changeClockDesign(designs[pager.settledPage]) }
+    // Every style in one row to swipe through: the four digital designs, then the sixteen analog faces.
+    val styles: List<(ClockLook) -> ClockLook> = ClockDesign.entries.filter { it != ClockDesign.ANALOG }.map { d -> { l: ClockLook -> l.copy(design = d, font = if (d == l.design) l.font else null, weight = if (d == l.design) l.weight else null) } } +
+        AnalogFace.entries.map { f -> { l: ClockLook -> l.copy(design = ClockDesign.ANALOG, analog = f) } }
     val look = p.clockLook()
-    val showing = designs[pager.currentPage]
-    val boxRows = (if (showing == look.design) look else look.copy(design = showing)).rows
-    val boxH by androidx.compose.animation.core.animateDpAsState((boxRows * 80 + 32).dp, label = "preview")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    fun indexOf(l: ClockLook) = if (l.design == ClockDesign.ANALOG) ClockDesign.entries.size - 1 + l.analog.ordinal else ClockDesign.entries.indexOf(l.design)
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = indexOf(look)) { styles.size }
+    androidx.compose.runtime.LaunchedEffect(pager.settledPage) {
+        val chosen = styles[pager.settledPage](p.clockLook())
+        if (chosen.design == ClockDesign.ANALOG) p.changeClockAnalog(chosen.analog) else p.changeClockDesign(chosen.design)
+    }
+    val showing = styles[pager.currentPage](look)
+    val boxH by androidx.compose.animation.core.animateDpAsState((showing.rows * 80 + 32).dp, label = "preview")
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         androidx.compose.foundation.pager.HorizontalPager(pager, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { i ->
-            val d = designs[i]
+            val shown = styles[i](look)
             val shape = RoundedCornerShape(30.dp)
             Box(
                 Modifier.fillMaxWidth().height(boxH).clip(shape).border(1.dp, Color.White.copy(alpha = 0.5f), shape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (img != null) Image(img, null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
-                val shown = if (d == look.design) look else look.copy(design = d, font = null, weight = null)
                 HomeClock(ui.now, Modifier.fillMaxWidth().height((shown.rows * 80).dp), shown)
             }
         }
-        Text(designs[pager.currentPage].title(), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (i in designs.indices) Box(Modifier.size(if (i == pager.currentPage) 9.dp else 7.dp).clip(CircleShape).background(ink.text.copy(alpha = if (i == pager.currentPage) 0.9f else 0.35f)))
-        }
+        Text(if (showing.design == ClockDesign.ANALOG) stringResource(showing.analog.title) else showing.design.title(), color = ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            (if (showing.design == ClockDesign.ANALOG) stringResource(R.string.design_analog) else stringResource(R.string.design_digital)) + " · ${pager.currentPage + 1} / ${styles.size}",
+            color = ink.text.copy(alpha = 0.65f), fontSize = 13.sp,
+        )
     }
 }
 

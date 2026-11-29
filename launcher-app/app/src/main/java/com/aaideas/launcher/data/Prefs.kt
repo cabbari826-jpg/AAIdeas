@@ -71,6 +71,12 @@ class Prefs(context: Context) {
     var clockGlass by mutableStateOf(sp.getBoolean("clockGlass", false)); private set
     var clockHue by mutableStateOf(sp.getInt("clockHue", 210)); private set
     var clockIntensity by mutableStateOf(sp.getInt("clockIntensity", 60)); private set
+    var clockAnalog by mutableStateOf(runCatching { com.aaideas.launcher.ui.AnalogFace.valueOf(sp.getString("clockAnalog", null)!!) }.getOrDefault(com.aaideas.launcher.ui.AnalogFace.MARKS)); private set
+    /** An analog face: the design becomes ANALOG with this face. */
+    fun changeClockAnalog(v: com.aaideas.launcher.ui.AnalogFace) {
+        clockAnalog = v; sp.edit().putString("clockAnalog", v.name).apply()
+        changeClockDesign(com.aaideas.launcher.ui.ClockDesign.ANALOG)
+    }
     var clockShadow by mutableStateOf(sp.getInt("clockShadow", 45)); private set
     fun changeClockShadow(v: Int) { clockShadow = v; sp.edit().putInt("clockShadow", v).apply() }
     /** A new design starts with the font and weight it was made with. */

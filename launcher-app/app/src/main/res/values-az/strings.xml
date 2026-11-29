@@ -179,4 +179,24 @@
     <string name="clock_own">Öz rəngin</string>
     <string name="clock_intensity">İntensivlik</string>
     <string name="clock_shadow">Kölgə</string>
+    <string name="af_marks">Yalnız işarələr</string>
+    <string name="af_numbers">Yalnız rəqəmlər</string>
+    <string name="af_dots">Nöqtələr</string>
+    <string name="af_dark">Tünd siferblat</string>
+    <string name="af_light">Açıq siferblat</string>
+    <string name="af_glass">Şüşə</string>
+    <string name="af_classic">Çərçivəli klassik</string>
+    <string name="af_pilot">Pilot</string>
+    <string name="af_station">Vağzal</string>
+    <string name="af_duo">İki rəng</string>
+    <string name="af_arc">Saniyə qövsü</string>
+    <string name="af_minimal_dark">Minimal tünd</string>
+    <string name="af_minimal_light">Minimal açıq</string>
+    <string name="af_scale">Kənar şkala</string>
+    <string name="af_complications">Mürəkkəb</string>
+    <string name="af_open_heart">Açıq ürək</string>
+    <string name="af_phone">TELEFON</string>
+    <string name="af_buds">QULAQLIQ</string>
+    <string name="design_analog">Əqrəbli</string>
+    <string name="design_digital">Rəqəmsal</string>
 </resources>

@@ -179,4 +179,24 @@
     <string name="clock_own">Свой</string>
     <string name="clock_intensity">Интенсивность</string>
     <string name="clock_shadow">Тень</string>
+    <string name="af_marks">Только метки</string>
+    <string name="af_numbers">Только цифры</string>
+    <string name="af_dots">Точки</string>
+    <string name="af_dark">Тёмный циферблат</string>
+    <string name="af_light">Светлый циферблат</string>
+    <string name="af_glass">Стеклянный</string>
+    <string name="af_classic">Классика с рамкой</string>
+    <string name="af_pilot">Пилот</string>
+    <string name="af_station">Вокзальные</string>
+    <string name="af_duo">Два цвета</string>
+    <string name="af_arc">Дуга секунд</string>
+    <string name="af_minimal_dark">Минимал тёмный</string>
+    <string name="af_minimal_light">Минимал светлый</string>
+    <string name="af_scale">Шкала по краю</string>
+    <string name="af_complications">Усложнения</string>
+    <string name="af_open_heart">Открытое сердце</string>
+    <string name="af_phone">ТЕЛЕФОН</string>
+    <string name="af_buds">НАУШНИКИ</string>
+    <string name="design_analog">Стрелочные</string>
+    <string name="design_digital">Цифровые</string>
 </resources>
