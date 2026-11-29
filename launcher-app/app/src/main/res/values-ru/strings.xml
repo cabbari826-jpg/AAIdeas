@@ -225,4 +225,9 @@
     <string name="clock_normal">Обычные</string>
     <string name="clock_big">Крупнее</string>
     <string name="clock_style">Стиль часов</string>
+    <string name="note_done">Готово</string>
+    <string name="gw_download">Загрузка</string>
+    <string name="gw_upload">Отдача</string>
+    <string name="gw_ping_label">Пинг</string>
+    <string name="gw_last_min">за минуту</string>
 </resources>

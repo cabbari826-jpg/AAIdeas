@@ -37,6 +37,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -264,7 +267,8 @@ private fun BatteryWidget(actions: GlassActions) {
         while (true) {
             allowed = Batteries.canReadDevices(context)
             items = withContext(Dispatchers.IO) { listOf(Batteries.phone(context, phoneName)) + Batteries.devices(context) }
-            delay(30_000)
+            // Soon after the first look (Bluetooth answers who is connected a moment later), then every 15 s.
+            delay(if (items.size == 1) 2_000 else 15_000)
         }
     }
     Card {
@@ -276,7 +280,7 @@ private fun BatteryWidget(actions: GlassActions) {
                 val max = if (LocalForm.current == Form.SMALL) 2 else 4
                 val shown = items.take(if (!allowed) max - 1 else max)
                 for (it in shown) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Ring(it.level / 100f, glyphFor(it.kind), "${it.level}%", it.name, it.charging)
+                    Ring(if (it.level >= 0) it.level / 100f else 0f, glyphFor(it.kind), if (it.level >= 0) "${it.level}%" else "—", it.name, it.charging)
                 }
                 if (!allowed) Box(
                     Modifier.weight(1f).clickable(MutableInteractionSource(), null, onClick = actions.askBluetooth),
@@ -512,20 +516,46 @@ private fun PhotoWidget(id: Int, actions: GlassActions) {
 
 // --- Note -------------------------------------------------------------------------------
 
+/** The note being typed in, if any: the home screen ends the typing on a tap outside it, Back, or a page change. */
+object NoteFocus {
+    var active by mutableStateOf(false)
+    var bounds = Rect.Zero
+    var clear: () -> Unit = {}
+}
+
 @Composable
 private fun NoteWidget(id: Int, actions: GlassActions) {
     val context = LocalContext.current
     val ink = LocalInk.current
     var text by remember { mutableStateOf(if (actions.demo) "Купить хлеб\nПозвонить маме в 18:00" else GlassStore.note(context, id)) }
     LaunchedEffect(text) { if (!actions.demo) { delay(400); GlassStore.saveNote(context, id, text) } }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var editing by remember { mutableStateOf(false) }
+    // Typing ends with «Готово», a tap anywhere else, Back, or leaving the page (owner, 29.11:
+    // the cursor and keyboard stayed everywhere).
+    androidx.compose.runtime.DisposableEffect(editing) {
+        if (editing) { NoteFocus.active = true; NoteFocus.clear = { focus.clearFocus() } }
+        onDispose { if (editing) { NoteFocus.active = false; NoteFocus.clear = {} } }
+    }
     Card {
-        Column(Modifier.fillMaxSize()) {
-            Title(stringResource(R.string.gw_note), Glyphs.Pencil)
+        Column(Modifier.fillMaxSize().onGloballyPositioned { if (editing) NoteFocus.bounds = it.boundsInWindow() }) {
+            Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+                Title(stringResource(R.string.gw_note), Glyphs.Pencil)
+                Spacer(Modifier.weight(1f))
+                if (editing) Box(
+                    Modifier.height(28.dp).glass(RoundedCornerShape(14.dp), extraWhite = 0.3f)
+                        .clickable(MutableInteractionSource(), null) { focus.clearFocus() }.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(stringResource(R.string.note_done), color = ink.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val style = TextStyle(color = ink.text, fontSize = 17.sp, lineHeight = 24.sp)
                 if (text.isEmpty()) Text(stringResource(R.string.gw_note_hint), style = style.copy(color = ink.text.copy(alpha = 0.5f)))
-                BasicTextField(text, { text = it }, textStyle = style, cursorBrush = SolidColor(ink.text), modifier = Modifier.fillMaxSize())
+                BasicTextField(
+                    text, { text = it }, textStyle = style, cursorBrush = SolidColor(ink.text),
+                    modifier = Modifier.fillMaxSize().onFocusChanged { editing = it.isFocused },
+                )
             }
         }
     }
@@ -549,10 +579,22 @@ private fun SpeedWidget(actions: GlassActions) {
     var running by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(0.0) }
     var startTest by remember { mutableLongStateOf(0L) }
+    // The last minute of traffic, one sample a second (drawn on the 4×4 card).
+    val hist = remember { androidx.compose.runtime.mutableStateListOf<NetSpeed.Sample>() }
     LaunchedEffect(actions.demo) {
-        if (actions.demo) { net = "Wi-Fi"; live = NetSpeed.Sample(2_400_000, 86_000); result = NetSpeed.Test(18, 94.6); return@LaunchedEffect }
+        if (actions.demo) {
+            net = "Wi-Fi"; live = NetSpeed.Sample(2_400_000, 86_000); result = NetSpeed.Test(18, 94.6)
+            for (i in 0 until 60) hist += NetSpeed.Sample(
+                (1_200_000 + 900_000 * kotlin.math.sin(i / 6.0) + 700_000 * kotlin.math.sin(i / 2.3) + if (i in 38..47) 2_600_000 else 0).toLong().coerceAtLeast(40_000),
+                (90_000 + 60_000 * kotlin.math.sin(i / 4.0 + 1)).toLong(),
+            )
+            return@LaunchedEffect
+        }
         NetSpeed.sample()
-        while (true) { delay(1000); live = NetSpeed.sample(); net = NetSpeed.network(context) }
+        while (true) {
+            delay(1000); live = NetSpeed.sample(); net = NetSpeed.network(context)
+            hist += live; if (hist.size > 60) hist.removeAt(0)
+        }
     }
     LaunchedEffect(startTest) {
         if (startTest == 0L) return@LaunchedEffect
@@ -566,6 +608,10 @@ private fun SpeedWidget(actions: GlassActions) {
                 Title(stringResource(if (LocalForm.current == Form.SMALL) R.string.gw_speed_short else R.string.gw_speed), Glyphs.Gauge)
                 Spacer(Modifier.weight(1f))
                 if (LocalForm.current != Form.SMALL) Text(net ?: stringResource(R.string.gw_offline), color = ink.text.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            if (LocalForm.current == Form.LARGE) {
+                SpeedLarge(live, hist, if (running) now else result?.mbps, result?.takeIf { !running }, running) { if (!running) startTest = System.currentTimeMillis() }
+                return@Column
             }
             Spacer(Modifier.weight(1f))
             if (LocalForm.current == Form.SMALL) {
@@ -612,6 +658,80 @@ private fun SpeedWidget(actions: GlassActions) {
             }
         }
     }
+}
+
+/** Download (green to teal) and upload (indigo to violet): two-colour blends, as everywhere in the studio. */
+private val DownColors = listOf(Color(0xFF34C759), Color(0xFF30B0C7))
+private val UpColors = listOf(Color(0xFF5E5CE6), Color(0xFFBF5AF2))
+
+/**
+ * The 4×4 speed card shows more, not just bigger (owner, 29.11): the test result, the last minute
+ * of traffic drawn as two curves (download filled, upload as a line), and ping, peak and network.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.SpeedLarge(
+    live: NetSpeed.Sample, hist: List<NetSpeed.Sample>, mbps: Double?, result: NetSpeed.Test?, running: Boolean, onTest: () -> Unit,
+) {
+    val ink = LocalInk.current
+    Spacer(Modifier.height(10.dp))
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(mbps?.let { "%.0f".format(Locale.US, it) } ?: "—", color = ink.text, fontSize = 52.sp, fontWeight = FontWeight.Light)
+        Spacer(Modifier.size(6.dp))
+        Text(stringResource(R.string.gw_mbps), color = ink.text.copy(alpha = 0.8f), fontSize = 15.sp, modifier = Modifier.padding(bottom = 11.dp))
+    }
+    Spacer(Modifier.height(10.dp))
+    // The last minute: a soft grid, download as a filled curve, upload as a line over it.
+    val peak = maxOf(hist.maxOfOrNull { maxOf(it.downBps, it.upBps) } ?: 0L, 125_000L)
+    Box(Modifier.fillMaxWidth().weight(1f)) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            for (i in 0..3) { val y = h * i / 3f; drawLine(ink.text.copy(alpha = 0.1f), Offset(0f, y), Offset(w, y), 1.dp.toPx()) }
+            if (hist.size < 2) return@Canvas
+            fun curve(v: (NetSpeed.Sample) -> Long): androidx.compose.ui.graphics.Path {
+                val p = androidx.compose.ui.graphics.Path()
+                val step = w / 59f
+                val x0 = w - step * (hist.size - 1)
+                hist.forEachIndexed { i, s ->
+                    val x = x0 + step * i; val y = h - h * 0.92f * v(s) / peak
+                    if (i == 0) p.moveTo(x, y) else {
+                        val px = x0 + step * (i - 1); val py = h - h * 0.92f * v(hist[i - 1]) / peak
+                        p.cubicTo((px + x) / 2, py, (px + x) / 2, y, x, y)
+                    }
+                }
+                return p
+            }
+            val down = curve { it.downBps }
+            val fill = androidx.compose.ui.graphics.Path().apply {
+                addPath(down); lineTo(w, h); lineTo(w - w / 59f * (hist.size - 1), h); close()
+            }
+            drawPath(fill, Brush.verticalGradient(DownColors.map { it.copy(alpha = 0.38f) } + Color.Transparent))
+            drawPath(down, Brush.horizontalGradient(DownColors), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(curve { it.upBps }, Brush.horizontalGradient(UpColors), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        }
+        Text(rate(peak), color = ink.text.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd))
+    }
+    Text(stringResource(R.string.gw_last_min), color = ink.text.copy(alpha = 0.6f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    Spacer(Modifier.height(12.dp))
+    // Three equal figures: now down, now up, ping.
+    Row(Modifier.fillMaxWidth()) {
+        @Composable fun Figure(colors: List<Color>, label: String, value: String) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(width = 22.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Brush.horizontalGradient(colors)))
+                Spacer(Modifier.height(6.dp))
+                Text(value, color = ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(label, color = ink.text.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1)
+            }
+        }
+        Figure(DownColors, stringResource(R.string.gw_download), rate(live.downBps))
+        Figure(UpColors, stringResource(R.string.gw_upload), rate(live.upBps))
+        Figure(listOf(ink.text.copy(alpha = 0.5f), ink.text.copy(alpha = 0.2f)), stringResource(R.string.gw_ping_label), result?.let { "${it.pingMs} ms" } ?: "—")
+    }
+    Spacer(Modifier.height(14.dp))
+    Box(
+        Modifier.fillMaxWidth().height(40.dp).glass(RoundedCornerShape(20.dp), extraWhite = 0.12f)
+            .clickable(MutableInteractionSource(), null, onClick = onTest),
+        contentAlignment = Alignment.Center,
+    ) { Text(stringResource(if (running) R.string.gw_testing else R.string.gw_speed_test), color = ink.text, fontSize = 15.sp, fontWeight = FontWeight.Medium) }
 }
 
 // --- Calendar ---------------------------------------------------------------------------

@@ -430,6 +430,20 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/widgets3.png")
     }
 
+    /** 4×4 speed card: result, the last minute as curves, three figures. */
+    @Test fun speedLarge() {
+        val placed = listOf(PlacedWidget(listOf(-(16 + 5)), 1, com.aaideas.launcher.data.WidgetSize.LARGE))
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/speed-large.png")
+    }
+
+    /** One small widget with icons beside it: the icons keep the usual spacing. */
+    @Test fun noteBesideIcons() {
+        val placed = listOf(PlacedWidget(listOf(-(16 + 4)), 1, com.aaideas.launcher.data.WidgetSize.SMALL))
+        rule.setContent { Frame(WallpaperKind.NIGHT) { HomeContent(page = 1, widgets = placed) } }
+        rule.onRoot().captureRoboImage("screenshots/note-beside-icons.png")
+    }
+
     @Test fun widgetMenu() {
         rule.setContent {
             Frame {

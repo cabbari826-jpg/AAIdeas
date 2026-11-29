@@ -67,28 +67,72 @@ object Batteries {
     fun canReadDevices(context: Context) = Build.VERSION.SDK_INT < 31 ||
         context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
 
+    // What Bluetooth tells us as it happens: devices that connect or drop, and charge levels they
+    // send (headphones and watches report it through the hands-free and battery services).
+    private val levels = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val linked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val profiles = java.util.concurrent.ConcurrentHashMap<Int, android.bluetooth.BluetoothProfile>()
+    @Volatile private var started = false
+
+    @SuppressLint("MissingPermission")
+    private fun start(context: Context) {
+        if (started || !canReadDevices(context)) return
+        started = true
+        val app = context.applicationContext
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val d = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                val a = d?.address ?: return
+                when (i.action) {
+                    BluetoothDevice.ACTION_ACL_CONNECTED -> linked += a
+                    BluetoothDevice.ACTION_ACL_DISCONNECTED -> { linked -= a; levels.remove(a) }
+                    BATTERY_CHANGED -> i.getIntExtra(EXTRA_LEVEL, -1).let { if (it >= 0) levels[a] = it }
+                }
+            }
+        }
+        val filter = IntentFilter().apply { addAction(BluetoothDevice.ACTION_ACL_CONNECTED); addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED); addAction(BATTERY_CHANGED) }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, filter, Context.RECEIVER_EXPORTED) else app.registerReceiver(r, filter)
+        }
+        // Headphones and car kits (audio, hands-free), hearing aids: the public way to see what is connected.
+        val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        for (p in listOf(android.bluetooth.BluetoothProfile.A2DP, android.bluetooth.BluetoothProfile.HEADSET, 21 /* HEARING_AID */, 22 /* LE_AUDIO */)) runCatching {
+            adapter.getProfileProxy(app, object : android.bluetooth.BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) { profiles[profile] = proxy }
+                override fun onServiceDisconnected(profile: Int) { profiles.remove(profile) }
+            }, p)
+        }
+    }
+
+    private const val BATTERY_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+    private const val EXTRA_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
+
     /**
-     * Connected devices that report their charge (most headphones and watches do).
-     * Android has no public call for it, but every Bluetooth settings screen uses
-     * BluetoothDevice.getBatteryLevel / isConnected, which apps may still reach.
+     * Connected Bluetooth devices with their charge when they report it (-1 when they do not:
+     * the card still shows them). Watches and other devices without an audio link are found by
+     * their connection; the charge comes from the device itself or from what it last sent.
      */
     @SuppressLint("MissingPermission")
     fun devices(context: Context): List<Item> = runCatching {
         if (!canReadDevices(context)) return emptyList()
+        start(context)
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return emptyList()
         if (!adapter.isEnabled) return emptyList()
+        val viaProfiles = profiles.values.flatMap { p -> runCatching { p.connectedDevices }.getOrDefault(emptyList()) }.map { it.address }.toSet()
         adapter.bondedDevices.orEmpty().mapNotNull { d ->
-            val connected = runCatching { BluetoothDevice::class.java.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
+            val connected = d.address in viaProfiles || d.address in linked ||
+                runCatching { BluetoothDevice::class.java.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
             if (!connected) return@mapNotNull null
             val level = runCatching { BluetoothDevice::class.java.getMethod("getBatteryLevel").invoke(d) as Int }.getOrDefault(-1)
-            if (level < 0) return@mapNotNull null
+                .takeIf { it in 0..100 } ?: levels[d.address] ?: -1
             val kind = when (d.bluetoothClass?.majorDeviceClass) {
                 BluetoothClass.Device.Major.AUDIO_VIDEO -> Kind.HEADPHONES
                 BluetoothClass.Device.Major.WEARABLE -> Kind.WATCH
                 else -> Kind.OTHER
             }
             Item(d.alias ?: d.name ?: "Bluetooth", level, kind)
-        }.sortedBy { it.name }.take(3)
+        }.sortedWith(compareBy({ it.level < 0 }, { it.name })).take(3)
     }.getOrDefault(emptyList())
 }
 

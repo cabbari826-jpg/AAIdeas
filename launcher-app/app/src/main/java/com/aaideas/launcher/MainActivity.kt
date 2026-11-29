@@ -15,6 +15,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -438,6 +441,9 @@ class MainActivity : ComponentActivity() {
             if (overlay != Overlay.None) overlay = Overlay.None
             else scope.launch { pager.animateScrollToPage(HOME_PAGE) }
         }
+        // Back while typing a note only ends the typing.
+        BackHandler(enabled = com.aaideas.launcher.ui.NoteFocus.active) { com.aaideas.launcher.ui.NoteFocus.clear() }
+        LaunchedEffect(overlay, pager.currentPage) { com.aaideas.launcher.ui.NoteFocus.clear() }
 
         val layout = remember(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden) {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
@@ -565,7 +571,16 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        Box(Modifier.fillMaxSize().onSizeChanged { window = it }) {
+        Box(
+            Modifier.fillMaxSize().onSizeChanged { window = it }.pointerInput(Unit) {
+                // A tap anywhere outside the note being typed ends the typing (the tap still works).
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val n = com.aaideas.launcher.ui.NoteFocus
+                    if (n.active && !n.bounds.contains(d.position)) n.clear()
+                }
+            },
+        ) {
             wallpaper?.let { Image(it, null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
             if (prefs.statusShade && !prefs.statusHidden) {
                 val darkIcons = when (prefs.statusIcons) { StatusIcons.DARK -> true; StatusIcons.LIGHT -> false; StatusIcons.AUTO -> wallTopIsLight }

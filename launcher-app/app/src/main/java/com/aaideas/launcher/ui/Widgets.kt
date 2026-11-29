@@ -135,6 +135,9 @@ private fun ChoiceCard(c: WidgetChoice, onPick: (WidgetChoice) -> Unit) {
             }
             else c.preview?.let { Image(it, null, contentScale = ContentScale.Fit, modifier = Modifier.heightIn(max = 150.dp).clip(RoundedCornerShape(18.dp))) }
                 ?: GlyphIcon(Glyphs.Widgets, ink.text, 40.dp)
+            // The preview only shows the widget: a tap anywhere on it adds it (owner, 29.11: the photo
+            // preview took the tap for itself, and the note could be typed in before it was added).
+            Box(Modifier.matchParentSize().clickable(MutableInteractionSource(), null) { onPick(c) })
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(c.label, color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

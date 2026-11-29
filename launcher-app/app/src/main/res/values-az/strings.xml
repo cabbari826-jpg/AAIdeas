@@ -225,4 +225,9 @@
     <string name="clock_normal">Adi</string>
     <string name="clock_big">Böyük</string>
     <string name="clock_style">Saat üslubu</string>
+    <string name="note_done">Hazır</string>
+    <string name="gw_download">Yükləmə</string>
+    <string name="gw_upload">Göndərmə</string>
+    <string name="gw_ping_label">Ping</string>
+    <string name="gw_last_min">son dəqiqə</string>
 </resources>

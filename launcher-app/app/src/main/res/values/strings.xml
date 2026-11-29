@@ -226,4 +226,9 @@
     <string name="clock_normal">Normal</string>
     <string name="clock_big">Larger</string>
     <string name="clock_style">Clock style</string>
+    <string name="note_done">Done</string>
+    <string name="gw_download">Download</string>
+    <string name="gw_upload">Upload</string>
+    <string name="gw_ping_label">Ping</string>
+    <string name="gw_last_min">last minute</string>
 </resources>

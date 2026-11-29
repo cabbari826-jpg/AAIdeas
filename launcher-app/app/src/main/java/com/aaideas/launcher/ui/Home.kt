@@ -146,7 +146,10 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = SIDE).padding(top = 26.dp, bottom = 8.dp)) {
         val gap = 14.dp
         val cellW = maxWidth / HomeGrid.COLS
-        val widgetRow = (WIDGET_H + gap) / 2
+        // Never shorter than an icon with its label: icons beside a widget sat squeezed together
+        // (owner, 29.11), so a widget row is at least an icon row of the usual spacing.
+        val iconNeed = ui.iconSize + (if (ui.labels) 28.dp else 0.dp) + 16.dp
+        val widgetRow = maxOf((WIDGET_H + gap) / 2, iconNeed)
         val clockRow = CLOCK_H / 2
         val kind = IntArray(HomeGrid.ROWS) // 0 icons, 1 widget, 2 clock
         for (it in items) for (r in it.row until it.row + it.h) {
