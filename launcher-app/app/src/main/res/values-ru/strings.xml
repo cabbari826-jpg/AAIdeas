@@ -221,4 +221,8 @@
     <string name="clock_clear">Стекло</string>
     <string name="clock_solid">Сплошное</string>
     <string name="clock_clear_full">Прозрачное</string>
+    <string name="clock_small">Меньше</string>
+    <string name="clock_normal">Обычные</string>
+    <string name="clock_big">Крупнее</string>
+    <string name="clock_style">Стиль часов</string>
 </resources>

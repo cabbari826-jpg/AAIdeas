@@ -173,8 +173,8 @@ class ScreenshotTest {
     )
 
     @Composable
-    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockRows: Int = com.aaideas.launcher.ui.ClockDesign.LINE.rows) {
-        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows) }
+    private fun HomeContent(page: Int = HOME_PAGE, showDefault: Boolean = false, widgets: List<PlacedWidget> = homeDefaults, clockRows: Int = com.aaideas.launcher.ui.ClockDesign.LINE.rows, clockAt: Int = 0) {
+        val pages = remember(widgets) { com.aaideas.launcher.data.HomeGrid.pack(layout.favourites + layout.rest, widgets, clockRows, clockAt) }
         val pager = rememberPagerState(initialPage = page) { pages.size }
         HomeScreen(
             HomeUi(
@@ -604,6 +604,25 @@ class ScreenshotTest {
         rule.onRoot().captureRoboImage("screenshots/widget-drag.png")
         com.aaideas.launcher.ui.WidgetDrag.onDrop = null
         com.aaideas.launcher.ui.WidgetDrag.end()
+    }
+
+    /** Long press on the clock: sizes, style, move. */
+    @Test fun clockMenu() {
+        rule.setContent { Frame { HomeContent(); com.aaideas.launcher.ui.ClockMenuOverlay(100, {}, false, true, {}, {}, {}, {}) } }
+        rule.onRoot().captureRoboImage("screenshots/clock-menu.png")
+    }
+
+    /** The clock moved down a row: icons fill the space above it. */
+    @Test fun clockMoved() {
+        rule.setContent { Frame { HomeContent(clockAt = 2) } }
+        rule.onRoot().captureRoboImage("screenshots/clock-moved.png")
+    }
+
+    /** A widget dropped on an odd column stays there. */
+    @Test fun widgetDroppedOdd() {
+        val dropped = listOf(calWidgets[0], calWidgets[1].copy(at = 2 * 4 + 1), calWidgets[2])
+        rule.setContent { Frame { HomeContent(page = HOME_PAGE + 1, widgets = dropped) } }
+        rule.onRoot().captureRoboImage("screenshots/widget-dropped-odd.png")
     }
 
     /** After a drop: the widget keeps the spot it was put in, the icons flow around it. */

@@ -221,4 +221,8 @@
     <string name="clock_clear">Şüşə</string>
     <string name="clock_solid">Bütöv</string>
     <string name="clock_clear_full">Şəffaf</string>
+    <string name="clock_small">Kiçik</string>
+    <string name="clock_normal">Adi</string>
+    <string name="clock_big">Böyük</string>
+    <string name="clock_style">Saat üslubu</string>
 </resources>

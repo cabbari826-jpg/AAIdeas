@@ -171,25 +171,27 @@ fun DynamicIsland(
     var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); tick = System.currentTimeMillis() } }
 
+    var expanded by remember { mutableStateOf(false) }
     val content: IslandContent? = demo?.content ?: when {
         // Over other apps the launcher's own island takes over on the home screen.
         floating && Live.launcherVisible -> null
         Live.call != null -> IslandContent.Call(Live.call!!)
         Live.timer != null -> IslandContent.Timer(Live.timer!!)
-        Live.media?.playing == true -> IslandContent.Music(Live.media!!)
+        // While it is open the player stays, even when the track pauses or buffers after a seek
+        // (owner, 29.11: «островок скрывается сразу, когда передвигаю медиа по таймлайну»).
+        Live.media != null && (Live.media!!.playing || expanded || demo?.expanded == true) -> IslandContent.Music(Live.media!!)
         noticeKey != null && latest != null -> IslandContent.Notice(latest)
         tick < chargingShownUntil -> IslandContent.Charging(level)
         else -> null
     }
     val shown = content != null
     LaunchedEffect(shown) { onShown(shown) }
-    var expanded by remember { mutableStateOf(false) }
     val open = demo?.expanded ?: expanded
     if (content == null && expanded) expanded = false
     if (floating) {
         // A tap outside the island window closes it; so does leaving it alone for a while.
         LaunchedEffect(Live.outsideTaps) { expanded = false }
-        LaunchedEffect(expanded) { if (expanded) { delay(8000); expanded = false } }
+        LaunchedEffect(expanded, IslandPoke.at) { if (expanded) { delay(8000); expanded = false } }
         Box {
             AnimatedVisibility(visible = content != null, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
                 val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp
@@ -260,6 +262,9 @@ fun DynamicIsland(
         }
     }
 }
+
+/** The last touch inside the open island: it stays open while it is being used. */
+private object IslandPoke { var at by mutableLongStateOf(0L) }
 
 private fun clock(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -385,9 +390,9 @@ private fun Expanded(
                 Spacer(Modifier.height(10.dp))
                 val t = m.controller?.transportControls
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    IslandButton(Glyphs.Prev, 44) { t?.skipToPrevious() }
-                    IslandButton(if (m.playing) Glyphs.Pause else Glyphs.Play, 54) { if (m.playing) t?.pause() else t?.play() }
-                    IslandButton(Glyphs.Next, 44) { t?.skipToNext() }
+                    IslandButton(Glyphs.Prev, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToPrevious() }
+                    IslandButton(if (m.playing) Glyphs.Pause else Glyphs.Play, 54) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); if (m.playing) t?.pause() else t?.play() }
+                    IslandButton(Glyphs.Next, 44) { IslandPoke.at = android.os.SystemClock.elapsedRealtime(); t?.skipToNext() }
                 }
             }
             is IslandContent.Call -> BigRow(Color(0xFF34C759), Glyphs.Phone, c.r.title.ifEmpty { stringResource(R.string.island_call) }, runningText(c.r, now)) { close(); onOpen(c.r.open) }
@@ -428,6 +433,7 @@ private fun Expanded(
  */
 @Composable
 private fun SeekBar(m: Live.Media) {
+    fun poke() { IslandPoke.at = android.os.SystemClock.elapsedRealtime() }
     if (m.duration <= 0) return
     var now by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(m.playing, m) { while (m.playing) { now = android.os.SystemClock.elapsedRealtime(); delay(500) } }
@@ -439,12 +445,12 @@ private fun SeekBar(m: Live.Media) {
         Canvas(
             Modifier.fillMaxWidth().height(28.dp)
                 .pointerInput(m.duration) {
-                    detectTapGestures { o -> seek(o.x / size.width) }
+                    detectTapGestures { o -> poke(); seek(o.x / size.width) }
                 }
                 .pointerInput(m.duration) {
                     detectHorizontalDragGestures(
-                        onDragStart = { o -> dragging = (o.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { dragging?.let { seek(it) }; dragging = null },
+                        onDragStart = { o -> poke(); dragging = (o.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { poke(); dragging?.let { seek(it) }; dragging = null },
                         onDragCancel = { dragging = null },
                     ) { change, _ -> change.consume(); dragging = (change.position.x / size.width).coerceIn(0f, 1f) }
                 },

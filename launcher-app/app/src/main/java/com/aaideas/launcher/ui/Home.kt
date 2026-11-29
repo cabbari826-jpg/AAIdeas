@@ -102,6 +102,8 @@ class HomeUi(
     val onEmptyLongPress: (Int) -> Unit = { onSettings() },
     /** Long press on the clock: its editor. */
     val onClockLongPress: () -> Unit = {},
+    /** The clock dragged to another row of the first page. */
+    val onClockDrop: (Int) -> Unit = {},
     /** A widget dropped by drag and drop at a column and row of the page it is on. */
     val onWidgetDrop: (Int, Int, Int) -> Unit = { _, _, _ -> },
 )
@@ -166,21 +168,43 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
                         AppCell(app, ui.icons[app.key], ui.colors[app.key], ui.iconSize, ui.labels, { r -> ui.onOpen(app, r) }, { r -> ui.onMenu(app, r) })
                     }
                 }
-                is HomeGrid.Clock -> Box(Modifier.offset(y = top(it.row)).size(maxWidth, span(it.row, it.h)), contentAlignment = Alignment.TopCenter) { Clock(ui) }
+                is HomeGrid.Clock -> {
+                    // The clock moves like a widget: hold, then drag it to another row.
+                    val dragged = WidgetDrag.id == CLOCK_DRAG
+                    if (dragged) {
+                        val c = it
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        WidgetDrag.onDrop = { _, o ->
+                            with(density) {
+                                val y = top(c.row).toPx() + o.y
+                                var row = 0
+                                var best = Float.MAX_VALUE
+                                for (r in 0..HomeGrid.ROWS - c.h) { val d = kotlin.math.abs(top(r).toPx() - y); if (d < best) { best = d; row = r } }
+                                ui.onClockDrop(row)
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier.offset(y = top(it.row)).size(maxWidth, span(it.row, it.h))
+                            .then(if (dragged) Modifier.zIndex(10f).graphicsLayer { translationY = WidgetDrag.offset.y; scaleX = 1.04f; scaleY = 1.04f } else Modifier),
+                        contentAlignment = Alignment.TopCenter,
+                    ) { Clock(ui) }
+                }
                 is HomeGrid.Widget -> {
                     val left = cellW * it.col + if (it.col > 0) gap / 2 else 0.dp
                     val right = cellW * (it.col + it.w) - if (it.col + it.w < HomeGrid.COLS) gap / 2 else 0.dp
                     val members = it.widget.members
                     val dragged = WidgetDrag.id?.let { d -> d in members } == true
                     if (dragged) {
-                        // Where it lands: the cell under the card's top-left corner, snapped to whole widget columns.
+                        // Where it lands: the grid cell nearest the card's top-left corner.
                         val w = it
                         val density = androidx.compose.ui.platform.LocalDensity.current
                         WidgetDrag.onDrop = { id, o ->
                             with(density) {
                                 val x = (cellW * w.col).toPx() + o.x
                                 val y = top(w.row).toPx() + o.y
-                                val col = ((x / cellW.toPx()) / 2f).let { kotlin.math.round(it).toInt() * 2 }.coerceIn(0, HomeGrid.COLS - w.w)
+                                // Any cell of the grid (owner, 29.11: «чтобы внутри сетки был», where I leave it).
+                                val col = kotlin.math.round(x / cellW.toPx()).toInt().coerceIn(0, HomeGrid.COLS - w.w)
                                 var row = 0
                                 var best = Float.MAX_VALUE
                                 for (r in 0..HomeGrid.ROWS - w.h) { val d = kotlin.math.abs(top(r).toPx() - y); if (d < best) { best = d; row = r } }
@@ -197,6 +221,9 @@ private fun GridPage(items: List<HomeGrid.Item>, ui: HomeUi) {
         }
     }
 }
+
+/** The id the clock is dragged by (no widget has it). */
+const val CLOCK_DRAG = Int.MIN_VALUE + 7
 
 /** A two-row widget is as tall as the weather card always was. */
 private val WIDGET_H = 160.dp
@@ -290,7 +317,8 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectVe
 private fun Clock(ui: HomeUi) {
     Box(
         Modifier.fillMaxSize().padding(horizontal = SIDE)
-            .pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }, onLongPress = { PressGuard.at = System.currentTimeMillis(); ui.onClockLongPress() }) },
+            .longPress(dragId = CLOCK_DRAG) { ui.onClockLongPress() }
+            .pointerInput(Unit) { detectTapGestures(onTap = { ui.onClock() }) },
         contentAlignment = Alignment.TopCenter,
     ) { DepthClock { HomeClock(ui.now, Modifier.fillMaxSize()) } }
 }

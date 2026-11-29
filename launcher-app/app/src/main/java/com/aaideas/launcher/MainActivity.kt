@@ -127,6 +127,8 @@ private sealed interface Overlay {
     /** Long-press on the clock: only the clock's own settings. */
     data object ClockEdit : Overlay
     data object Doubles : Overlay
+    /** Long-press on the clock: the widget-style menu (size, move, style). */
+    data object ClockMenu : Overlay
 }
 
 /** Choices of one of the launcher's own widgets, for its long-press menu; null when it has none. */
@@ -421,7 +423,7 @@ class MainActivity : ComponentActivity() {
             HomeLayout.arrange(repo.apps, repo.dockPackages, repo.favouritePackages, prefs.hidden)
         }
         val placedNow = widgets.placed.toList()
-        val homePages = remember(layoutForPages, placedNow, prefs.clockDesign, prefs.clockScale) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockLook().rows) }
+        val homePages = remember(layoutForPages, placedNow, prefs.clockDesign, prefs.clockScale, prefs.clockRow) { HomeGrid.pack(layoutForPages.favourites + layoutForPages.rest, placedNow, prefs.clockLook().rows, prefs.clockRow) }
         SideEffect {
             WidgetLongPress.handler = { id -> overlay = Overlay.WidgetMenu(id) }
             com.aaideas.launcher.ui.WidgetDrag.onStart = { overlay = Overlay.None }
@@ -603,7 +605,8 @@ class MainActivity : ComponentActivity() {
                         onSearch = { overlay = Overlay.Search },
                         onSettings = { overlay = Overlay.Settings },
                         onClock = { safeStart(Intent(AlarmClock.ACTION_SHOW_ALARMS)) },
-                        onClockLongPress = { overlay = Overlay.ClockEdit },
+                        onClockLongPress = { overlay = Overlay.ClockMenu },
+                        onClockDrop = { row -> prefs.changeClockRow(row) },
                         onWidgetDrop = { id, col, row -> widgets.drop(id, HomeGrid.pageOf(homePages, id).coerceAtLeast(0), col, row) },
                         onCalendar = { safeStart(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)) },
                         weatherNote = weatherNote,
@@ -750,6 +753,19 @@ class MainActivity : ComponentActivity() {
                                 options = widgetOptions(o.id, widgets.placed[i].size),
                             )
                         }
+                    }
+                    Overlay.ClockMenu -> {
+                        val rows = prefs.clockLook().rows
+                        val at = prefs.clockRow.coerceIn(0, HomeGrid.ROWS - rows.coerceAtMost(HomeGrid.ROWS))
+                        com.aaideas.launcher.ui.ClockMenuOverlay(
+                            scale = prefs.clockScale,
+                            onScale = prefs::changeClockScale,
+                            canEarlier = at > 0, canLater = at + rows < HomeGrid.ROWS,
+                            onEarlier = { prefs.changeClockRow(at - 1); overlay = Overlay.None },
+                            onLater = { prefs.changeClockRow(at + 1); overlay = Overlay.None },
+                            onStyle = { overlay = Overlay.ClockEdit },
+                            onDismiss = { overlay = Overlay.None },
+                        )
                     }
                     Overlay.MediaSources -> {
                         val pkgs = remember { com.aaideas.launcher.data.MediaSources.list(context, Live.recentSources(context)) }

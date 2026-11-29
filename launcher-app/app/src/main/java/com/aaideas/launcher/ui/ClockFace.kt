@@ -297,7 +297,7 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
             ClockDesign.TALL -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
                 Spacer(Modifier.height(dateDp * 0.5f))
-                TallDigits(time, w * 0.9f * min(k, 1f), (h - dateH * 1.6f) * 0.92f, look, p)
+                TallDigits(time, w * 0.94f * min(k, 1f), (h - dateH * 1.6f) * 0.96f, look, p)
             }
             ClockDesign.BOLD -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(dayText, style = dateStyle.copy(fontSize = dateSize * 1.08f, fontWeight = FontWeight.SemiBold))
@@ -432,8 +432,10 @@ private fun TallDigits(text: String, w: Dp, h: Dp, look: ClockLook, p: Paint) {
         paint.getTextPath(text, 0, text.length, 0f, 0f, raw)
         val b = android.graphics.RectF(); raw.computeBounds(b, true)
         if (b.isEmpty) return@remember raw to android.graphics.RectF(0f, 0f, 1f, 1f)
+        // Across nearly the whole width (owner, 29.11: «часы слишком маленькие»): a condensed face
+        // is widened up to half again, never squeezed past the width there is.
         val sy = hPx / b.height()
-        val sx = min(sy, wPx / b.width())
+        val sx = min(sy * 1.5f, wPx / b.width())
         raw.transform(android.graphics.Matrix().apply { setTranslate(-b.left, -b.top); postScale(sx, sy) })
         merge(raw) to android.graphics.RectF(0f, 0f, b.width() * sx, hPx)
     }

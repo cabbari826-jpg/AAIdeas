@@ -222,4 +222,8 @@
     <string name="clock_clear">Glass</string>
     <string name="clock_solid">Solid</string>
     <string name="clock_clear_full">Clear</string>
+    <string name="clock_small">Smaller</string>
+    <string name="clock_normal">Normal</string>
+    <string name="clock_big">Larger</string>
+    <string name="clock_style">Clock style</string>
 </resources>

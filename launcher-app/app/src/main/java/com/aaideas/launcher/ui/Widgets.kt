@@ -192,6 +192,44 @@ fun WidgetMenuOverlay(
     }
 }
 
+/**
+ * Long press on the clock: the same menu as a widget's (owner, 29.11: «часы нельзя редактировать
+ * как на Android»): three sizes, move up or down (or drag it while holding), and its style.
+ */
+@Composable
+fun ClockMenuOverlay(
+    scale: Int,
+    onScale: (Int) -> Unit,
+    canEarlier: Boolean,
+    canLater: Boolean,
+    onEarlier: () -> Unit,
+    onLater: () -> Unit,
+    onStyle: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val ink = LocalInk.current
+    Veil(onDismiss)
+    Box(Modifier.fillMaxSize().padding(horizontal = SIDE * 2), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(28.dp), extraWhite = 0.3f).padding(vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for ((v, label) in listOf(85 to stringResource(R.string.clock_small), 100 to stringResource(R.string.clock_normal), 125 to stringResource(R.string.clock_big))) {
+                    val on = when (v) { 85 -> scale < 93; 100 -> scale in 93..112; else -> scale > 112 }
+                    Box(
+                        Modifier.weight(1f).height(44.dp)
+                            .glass(RoundedCornerShape(22.dp), extraWhite = if (on) 0.45f else 0.1f)
+                            .clickable(MutableInteractionSource(), null) { onScale(v) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = ink.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1) }
+                }
+            }
+            Sep()
+            MenuRow(Glyphs.Palette, stringResource(R.string.clock_style), ink.text, onStyle)
+            if (canEarlier) { Sep(); MenuRow(Glyphs.Up, stringResource(R.string.widget_up), ink.text, onEarlier) }
+            if (canLater) { Sep(); MenuRow(Glyphs.Down, stringResource(R.string.widget_down), ink.text, onLater) }
+        }
+    }
+}
+
 /** Long press on an empty spot of a home page. */
 @Composable
 fun HomeMenuOverlay(onAddWidget: () -> Unit, onSettings: () -> Unit, onDismiss: () -> Unit, onStyle: () -> Unit = {}) {

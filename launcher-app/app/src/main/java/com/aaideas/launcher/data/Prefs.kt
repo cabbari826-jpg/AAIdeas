@@ -78,6 +78,9 @@ class Prefs(context: Context) {
         changeClockDesign(com.aaideas.launcher.ui.ClockDesign.ANALOG)
     }
     var clockShadow by mutableStateOf(sp.getInt("clockShadow", 45)); private set
+    /** The grid row the clock starts at on the first home page (moved like a widget). */
+    var clockRow by mutableStateOf(sp.getInt("clockRow", 0)); private set
+    fun changeClockRow(v: Int) { clockRow = v.coerceAtLeast(0); sp.edit().putInt("clockRow", clockRow).apply() }
     var clockClear by mutableStateOf(sp.getInt("clockClear", 100)); private set
     fun changeClockClear(v: Int) { clockClear = v; sp.edit().putInt("clockClear", v).apply() }
     fun changeClockShadow(v: Int) { clockShadow = v; sp.edit().putInt("clockShadow", v).apply() }
