@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -164,7 +165,7 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
             if (a.key in icons) continue
             val stamp = stampFor(a)
             keep += a.key to stamp
-            cache.load(a.key, stamp)?.let { out[a.key] = it }
+            cache.load(a.key, stamp)?.let { com.aaideas.launcher.ui.iconHues(it); out[a.key] = it }
         }
         if (keep.size == list.size) cache.prune(keep)
         return out
@@ -187,26 +188,45 @@ class AppRepository(private val context: Context, private val scope: CoroutineSc
         return pkg.takeIf { it != "android" && !ri.activityInfo.name.contains("Resolver") }
     }
 
+    /** Icons are made on one low-priority thread, so the screen's own thread always gets the CPU first. */
+    private val iconDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "glass-icons")
+    }.asCoroutineDispatcher()
+
     private fun makeIcons() {
         iconJob?.cancel()
         val size = iconSizePx
-        iconJob = scope.launch(Dispatchers.Default) {
-            val todo = synchronized(infos) { infos.toMap() }.filterKeys { it !in icons }
+        iconJob = scope.launch(iconDispatcher) {
+            // What is on screen first: the dock and the favourites, then the apps in their order.
+            val first = (dockPackages + favouritePackages).filterNotNull().toSet()
+            val order = apps.withIndex().associate { (i, a) -> a.key to (if (a.packageName in first) -1 else i) }
+            val todo = synchronized(infos) { infos.toMap() }.filterKeys { it !in icons }.entries.sortedBy { order[it.key] ?: Int.MAX_VALUE }
             val chosen = iconPack
             val p = chosen?.let { name -> pack?.takeIf { it.pkg == name } ?: IconPacks.load(context, name).also { pack = it } }
+            // Made icons go to the screen in batches: one by one, each redrew every page and
+            // the first start stuttered (owner, 29.11).
+            val ready = HashMap<String, GlassIcon>()
+            var sent = android.os.SystemClock.uptimeMillis()
+            suspend fun flush() {
+                if (ready.isEmpty()) return
+                val batch = HashMap(ready); ready.clear()
+                withContext(Dispatchers.Main) { icons.putAll(batch) }
+                sent = android.os.SystemClock.uptimeMillis()
+            }
             for ((key, info) in todo) {
                 // The pack's own picture when it has one for this app; otherwise our glass icon.
-                val packIcon = p?.let { runCatching { it.icon(info.componentName, size) }.getOrNull() }
-                if (packIcon != null) {
-                    apps.firstOrNull { it.key == key }?.let { cache.save(key, stampFor(it), packIcon) }
-                    withContext(Dispatchers.Main) { icons[key] = packIcon }
-                    continue
-                }
-                val drawable = runCatching { info.getIcon(context.resources.displayMetrics.densityDpi) }.getOrNull() ?: continue
-                val icon = runCatching { IconProcessor.process(drawable, size) }.getOrNull() ?: continue
+                val icon = p?.let { runCatching { it.icon(info.componentName, size) }.getOrNull() }
+                    ?: runCatching { info.getIcon(context.resources.displayMetrics.densityDpi) }.getOrNull()
+                        ?.let { d -> runCatching { IconProcessor.process(d, size) }.getOrNull() }
+                    ?: continue
                 apps.firstOrNull { it.key == key }?.let { cache.save(key, stampFor(it), icon) }
-                withContext(Dispatchers.Main) { icons[key] = icon }
+                com.aaideas.launcher.ui.iconHues(icon) // here, not on the screen's thread
+                ready[key] = icon
+                // The first screenful soon, then every half second.
+                val wait = if (icons.size + ready.size <= 28) 120 else 500
+                if (android.os.SystemClock.uptimeMillis() - sent >= wait) flush()
             }
+            flush()
         }
     }
 

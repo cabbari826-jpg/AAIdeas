@@ -59,3 +59,8 @@ newest: https://github.com/cabbari826-jpg/AAIdeas/releases?q=steklo
 - Island: opens on a tap just below the camera too (the status bar takes taps over the camera); the open music card has a seek bar.
 - Long press on the clock edits only the clock; full pages sit on strongly blurred wallpaper; menus fade in place instead of growing from the corner; Inter is the default clock font.
 - Settings → Островок → «Убрать двойные уведомления»: the apps the island showed, each opening its Android notification page to switch off pop-ups.
+
+## 0.7
+- First start: icons are made on one low-priority thread, dock and favourites first, and reach the screen in batches (one by one redrew every page and stuttered); the colour check per icon runs there too, not on the screen's thread.
+- Smoothness test: asks Android 15+ for the high refresh rate (automated page turns were voted 60 Hz), reports the rate the screen really ran at and main-thread time per frame, no pauses between page turns.
+- Glass and volumetric clocks no longer rebuild on every frame of a page turn.

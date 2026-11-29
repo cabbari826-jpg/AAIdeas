@@ -41,7 +41,7 @@ import com.aaideas.launcher.data.GlassIcon
 @Composable
 fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, modifier: Modifier = Modifier, pkg: String? = null) {
     // Icons in many colours (Chrome, Photos, Maps) average out to a muddy olive; they get graphite glass instead.
-    val multi = remember(icon) { customColor == null && icon != null && manyHues(icon) }
+    val multi = remember(icon) { customColor == null && icon != null && iconHues(icon) }
     val color = customColor ?: (if (multi) 0xFF3A3F47.toInt() else null) ?: icon?.color ?: 0xFF64748B.toInt()
     Box(
         modifier
@@ -104,6 +104,11 @@ fun LiveClockGlyph(color: Color) {
 }
 
 /** True when the icon's colour picture holds three or more clearly different hues. */
+private val hueMemo = java.util.Collections.synchronizedMap(java.util.WeakHashMap<GlassIcon, Boolean>())
+
+/** [manyHues], worked out once per icon; [com.aaideas.launcher.data.AppRepository] fills it in the background. */
+fun iconHues(icon: GlassIcon): Boolean = hueMemo[icon] ?: manyHues(icon).also { hueMemo[icon] = it }
+
 fun manyHues(icon: GlassIcon): Boolean {
     val cols = Palette.of(icon)?.colors ?: return false
     val hues = cols.mapNotNull { c ->
