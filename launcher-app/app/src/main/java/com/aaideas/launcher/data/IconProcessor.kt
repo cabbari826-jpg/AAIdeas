@@ -70,15 +70,17 @@ object IconProcessor {
         val mono = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && d is AdaptiveIconDrawable) d.monochrome else null
         if (mono != null) {
             val m = clean(layerAlpha(mono, size))
-            if (isGlyph(m) && !isColourPicture(mono, size)) {
-                // A dark grey logo on a light tile (the system Camera: a graphite camera with a
-                // blue lens) kept as art sat dark on pale glass (owner, 29.11: «не очень»). Its
-                // own one-colour version is drawn for exactly this: white on glass in the logo's
-                // accent colour, or graphite when it has none.
-                if (darkLogoOnLight(full, m, bg)) return if (accentShare(full, m) > 0.03f) finish(m, full, bg, size, bgLayer)
+            val colourArt = isColourPicture(mono, size)
+            // A dark grey logo on a light tile (the system Camera: a graphite camera with a blue
+            // lens, the body drawn in the background layer) kept as art sat dark on pale glass
+            // (owner, 29.11: «не очень»). Its own one-colour version is drawn for exactly this:
+            // white on glass in the logo's accent colour, or graphite when it has none. The
+            // silhouette may be a solid shape (the camera body), just not a plain block.
+            val edge = ringColor(full)
+            if (!colourArt && coverage(m) in 0.012f..0.5f && solidness(m) < 0.97f && darkLogoOnLight(full, m, edge))
+                return if (accentShare(full, m) > 0.03f) finish(m, full, edge, size, null)
                     else GlassIcon(normalize(m, size).asImageBitmap(), GRAPHITE, glyphColor = 0xFFFFFFFF.toInt())
-                return if (busy(full, m, colours = false)) picture(full) else finish(m, full, bg, size, bgLayer)
-            }
+            if (isGlyph(m) && !colourArt) return if (busy(full, m, colours = false)) picture(full) else finish(m, full, bg, size, bgLayer)
         }
 
         // 2. Everything that differs from the background is the drawing.
