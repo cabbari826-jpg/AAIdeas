@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import com.aaideas.launcher.ui.glass
 import androidx.compose.ui.Alignment
@@ -1322,6 +1323,21 @@ class ScreenshotTest {
     @Test fun fontAfterGlass() = fontShot("24-font-after-glass", L(D.BOLD), WallpaperKind.NIGHT, sky = false)
     @Test fun fontAfterGlassSea() = fontShot("25-font-glass-sea", L(D.BOLD), WallpaperKind.SEA, sky = false)
     @Test fun fontAfterClassicGlass() = fontShot("26-font-classic-glass", L(D.CLASSIC, glass = true, weight = 800), WallpaperKind.NIGHT, sky = false)
+
+    /** Every digit in glass (owner, 30.11: check all of them like the «4»): 01:23, 14:56, 17:58, 19:09, 06:47, 08:39. */
+    private fun allDigits(name: String, kind: WallpaperKind, look: L) {
+        val times = listOf(1 * 60 + 23, 14 * 60 + 56, 17 * 60 + 58, 19 * 60 + 9, 6 * 60 + 47, 8 * 60 + 39)
+        val base = clockNow - (20 * 60 + 40) * 60_000L
+        rule.setContent { Frame(kind) {
+            Column(Modifier.fillMaxSize().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (t in times) com.aaideas.launcher.ui.HomeClock(base + t * 60_000L, Modifier.fillMaxWidth().height(140.dp), look.copy(scale = 80))
+            }
+        } }
+        rule.onRoot().captureRoboImage("screenshots/design/$name.png")
+    }
+    @Test fun digitsBoldNight() = allDigits("27-digits-bold-night", WallpaperKind.NIGHT, L(D.BOLD))
+    @Test fun digitsBoldSea() = allDigits("28-digits-bold-sea", WallpaperKind.SEA, L(D.BOLD))
+    @Test fun digitsClassicGlass() = allDigits("29-digits-classic-glass", WallpaperKind.NIGHT, L(D.CLASSIC, glass = true, weight = 800))
 
     @Suppress("unused") private fun block() = runBlocking { }
 }
