@@ -60,6 +60,17 @@ jobs:
           exit 1
         env:
           PROTOTYPE_KEYSTORE_PASSWORD: ${{ secrets.PROTOTYPE_KEYSTORE_PASSWORD }}
+      # Review branches (not the release branch): the design screenshots go back into the
+      # branch, so the cloud session, which cannot download artifacts, can show them.
+      - name: Commit review screenshots
+        if: startsWith(github.ref, 'refs/heads/claude/') && github.ref != 'refs/heads/claude/project-thread-5rxflw'
+        run: |
+          [ -d app/screenshots/design ] || exit 0
+          rm -rf review-shots && mkdir review-shots && cp app/screenshots/design/*.png review-shots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add review-shots
+          git diff --cached --quiet || { git commit -m "Review screenshots [skip ci]" && git push; }
       # Screenshots of the screens for review (no emulator in the cloud session).
       - uses: actions/upload-artifact@v4
         with:
