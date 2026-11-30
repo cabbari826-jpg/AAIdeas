@@ -196,6 +196,7 @@ fun AppCell(
 }
 
 fun labelStyle(ink: Ink) = TextStyle(
+    fontFamily = UiFont,
     color = ink.text,
     fontSize = 12.5.sp,
     fontWeight = FontWeight.Medium,

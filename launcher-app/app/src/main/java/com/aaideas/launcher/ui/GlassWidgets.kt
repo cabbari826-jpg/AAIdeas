@@ -462,7 +462,7 @@ private fun clock(ms: Long): String {
 
 @Composable
 private fun TimeText(t: String, color: Color, size: Int) {
-    Text(t, color = color.copy(alpha = 0.78f), fontSize = size.sp, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 2.dp))
+    Text(t, color = color.copy(alpha = 0.78f), fontSize = size.sp, maxLines = 1, style = TextStyle(fontFamily = UiFont, fontFeatureSettings = "tnum"), modifier = Modifier.padding(top = 2.dp))
 }
 
 /** Progress along a rounded rectangle's edge, clockwise from the top middle, over a faint full track. */
@@ -588,7 +588,7 @@ private fun NoteWidget(id: Int, actions: GlassActions) {
             }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().weight(1f)) {
-                val style = TextStyle(color = ink.text, fontSize = 17.sp, lineHeight = 24.sp)
+                val style = TextStyle(fontFamily = UiFont, color = ink.text, fontSize = 17.sp, lineHeight = 24.sp)
                 if (text.isEmpty()) Text(stringResource(R.string.gw_note_hint), style = style.copy(color = ink.text.copy(alpha = 0.5f)))
                 BasicTextField(
                     text, { text = it }, textStyle = style, cursorBrush = SolidColor(ink.text),

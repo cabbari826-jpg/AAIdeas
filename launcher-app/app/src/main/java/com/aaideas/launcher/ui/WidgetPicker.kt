@@ -194,7 +194,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, c: SheetColors
         GlyphIcon(Glyphs.Search, c.sub, 18.dp)
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text(stringResource(R.string.widgets_search), color = c.sub, fontSize = 16.sp)
-            BasicTextField(query, onQuery, singleLine = true, textStyle = TextStyle(color = c.text, fontSize = 16.sp), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
+            BasicTextField(query, onQuery, singleLine = true, textStyle = TextStyle(fontFamily = UiFont, color = c.text, fontSize = 16.sp), cursorBrush = SolidColor(c.accent), modifier = Modifier.fillMaxWidth())
         }
     }
 }

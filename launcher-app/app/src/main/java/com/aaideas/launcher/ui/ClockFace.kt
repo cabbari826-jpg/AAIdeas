@@ -78,6 +78,8 @@ import kotlin.math.roundToInt
 enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: Int, val label: String) {
     ROBOTO(null, "sans-serif", 100, 900, "Roboto"),
     INTER(R.font.clock_inter, null, 100, 900, "Inter"),
+    /** Inter's display cut (tighter, for large sizes): the closest open look to the iPhone lock-screen clock (owner, 30.11). */
+    INTER_DISPLAY(R.font.clock_inter_display, null, 100, 900, "Inter Display"),
     MANROPE(R.font.clock_manrope, null, 200, 800, "Manrope"),
     ONEST(R.font.clock_onest, null, 100, 900, "Onest"),
     OUTFIT(R.font.clock_outfit, null, 100, 900, "Outfit"),
@@ -134,14 +136,14 @@ enum class ClockFont(val res: Int?, val system: String?, val min: Int, val max: 
  *  - [TALL], [BOLD] always glass: the owner sets how clear it is ([ClockLook.clear]).
  */
 enum class ClockDesign(val rows: Int, val font: ClockFont, val weight: Int) {
-    CLASSIC(2, ClockFont.INTER, 500),
+    CLASSIC(2, ClockFont.INTER_DISPLAY, 600),
     LINE(2, ClockFont.INTER, 200),
     STACK(4, ClockFont.INTER, 800),
     CARDS(2, ClockFont.INTER, 500),
     /** Tall narrow numerals of glass that fill the clock's height, the date above. */
     TALL(4, ClockFont.BIG_SHOULDERS, 800),
     /** Big heavy numerals of thick glass with light on their edges, the date above. */
-    BOLD(3, ClockFont.INTER, 800),
+    BOLD(3, ClockFont.INTER_DISPLAY, 800),
     /** A face with hands; which one is [ClockLook.analog]. */
     ANALOG(4, ClockFont.ONEST, 500),
 }
@@ -266,7 +268,7 @@ fun HomeClock(now: Long, modifier: Modifier = Modifier, look: ClockLook = LocalC
         val dateColor = when (look.tone) { ClockTone.WHITE -> Color.White; ClockTone.BLACK -> Color(0xFF15181C); else -> ink.text }
         val dateDp = (w * 0.045f).coerceIn(9.dp, 17.dp)
         val dateSize = with(density) { dateDp.toSp() }
-        val dateStyle = TextStyle(color = dateColor, fontSize = dateSize, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 6f))
+        val dateStyle = TextStyle(fontFamily = UiFont, color = dateColor, fontSize = dateSize, fontWeight = FontWeight.Medium, shadow = Shadow(ink.shadow, blurRadius = 6f))
         val dayText = SimpleDateFormat("EEEE, d MMMM", locale).format(date).replaceFirstChar { it.titlecase(locale) }
         val hh = SimpleDateFormat("HH", locale).format(date)
         val mm = SimpleDateFormat("mm", locale).format(date)

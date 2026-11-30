@@ -135,3 +135,26 @@ fun PlainDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Un
 fun Scrim(onDismiss: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).clickable(MutableInteractionSource(), null, onClick = onDismiss))
 }
+
+/**
+ * The launcher's text font: Inter (SIL OFL 1.1, credited in About), the text cut, one variable
+ * file holding every weight; Latin with Azerbaijani letters and Cyrillic only, to stay small.
+ */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val UiFont = androidx.compose.ui.text.font.FontFamily(
+    listOf(300, 400, 500, 600, 700, 800).map { w ->
+        androidx.compose.ui.text.font.Font(
+            com.aaideas.launcher.R.font.ui_inter, FontWeight(w),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)),
+        )
+    },
+)
+
+/** Everything inside writes in [UiFont] unless a text names its own font (the clock does). */
+@Composable
+fun WithUiFont(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = UiFont),
+        content = content,
+    )
+}

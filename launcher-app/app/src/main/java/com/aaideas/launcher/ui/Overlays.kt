@@ -197,7 +197,7 @@ fun SearchOverlay(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium),
+                    textStyle = TextStyle(fontFamily = UiFont, color = ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium),
                     cursorBrush = SolidColor(ink.text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = {

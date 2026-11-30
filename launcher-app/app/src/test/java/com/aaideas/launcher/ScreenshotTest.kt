@@ -184,7 +184,7 @@ class ScreenshotTest {
                 LocalBackdrop provides Backdrop(blurred.asImageBitmap(), IntSize(w, h), sharp = wall.asImageBitmap(), frosted = frosted),
                 LocalGlass provides GlassStyle(0.11f, tint),
                 LocalInk provides (ink ?: if (kind == WallpaperKind.NIGHT || sky) Ink(Color.White, Color(0x59000000)) else Ink(Color(0xFF1B1F24), Color(0x59FFFFFF))),
-            ) { content() }
+            ) { com.aaideas.launcher.ui.WithUiFont { content() } }
         }
     }
 
@@ -1307,6 +1307,19 @@ class ScreenshotTest {
         }
         rule.onRoot().captureRoboImage("screenshots/design/20-icons.png")
     }
+
+    /** The iPhone-like fonts (owner, 30.11): Inter Display on the clock, Inter for all text; before for comparison. */
+    private fun fontShot(name: String, look: L, kind: WallpaperKind = WallpaperKind.SEA, sky: Boolean = true, uiFont: Boolean = true) {
+        rule.setContent { Frame(kind, sky) {
+            val body = @Composable { androidx.compose.runtime.CompositionLocalProvider(com.aaideas.launcher.ui.LocalClockLook provides look) { HomeContent(clockRows = look.rows) } }
+            if (uiFont) body() else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.ui.text.TextStyle.Default) { body() }
+        } }
+        rule.onRoot().captureRoboImage("screenshots/design/$name.png")
+    }
+    @Test fun fontBefore() = fontShot("21-font-before", L(D.CLASSIC, font = F.INTER, weight = 500), uiFont = false)
+    @Test fun fontAfter() = fontShot("22-font-after", L(D.CLASSIC))
+    @Test fun fontAfterBold() = fontShot("23-font-after-bold", L(D.CLASSIC, weight = 800))
+    @Test fun fontAfterGlass() = fontShot("24-font-after-glass", L(D.BOLD))
 
     @Suppress("unused") private fun block() = runBlocking { }
 }

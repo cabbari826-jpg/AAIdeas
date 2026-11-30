@@ -56,7 +56,7 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
         val v = ComposeView(context).apply {
             setViewTreeLifecycleOwner(this@IslandOverlay)
             setViewTreeSavedStateRegistryOwner(this@IslandOverlay)
-            setContent {
+            setContent { com.aaideas.launcher.ui.WithUiFont {
                 DynamicIsland(
                     onOpen = { pi -> runCatching { pi?.send() } },
                     onOpenApp = { pkg ->
@@ -68,7 +68,7 @@ class IslandOverlay(private val context: Context) : LifecycleOwner, SavedStateRe
                     onBigWindow = { big -> resize(big) },
                     screenCutout = cut,
                 )
-            }
+            } }
             // A tap anywhere outside the island closes it.
             setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) Live.outsideTaps++; false }
         }

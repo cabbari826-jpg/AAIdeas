@@ -234,7 +234,7 @@ class MainActivity : ComponentActivity() {
         repo.iconPack = prefs.iconPack
         repo.start()
         widgets = WidgetRepository(this)
-        setContent { LauncherRoot() }
+        setContent { com.aaideas.launcher.ui.WithUiFont { LauncherRoot() } }
     }
 
     override fun onStart() {
