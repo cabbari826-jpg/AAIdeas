@@ -1316,10 +1316,10 @@ class ScreenshotTest {
         } }
         rule.onRoot().captureRoboImage("screenshots/design/$name.png")
     }
-    @Test fun fontBefore() = fontShot("21-font-before", L(D.CLASSIC, font = F.INTER, weight = 500), uiFont = false)
-    @Test fun fontAfter() = fontShot("22-font-after", L(D.CLASSIC))
-    @Test fun fontAfterBold() = fontShot("23-font-after-bold", L(D.CLASSIC, weight = 800))
-    @Test fun fontAfterGlass() = fontShot("24-font-after-glass", L(D.BOLD))
+    @Test fun fontBefore() = fontShot("21-font-before", L(D.CLASSIC, font = F.INTER, weight = 500), sky = false, uiFont = false)
+    @Test fun fontAfter() = fontShot("22-font-after", L(D.CLASSIC), sky = false)
+    @Test fun fontAfterBold() = fontShot("23-font-after-bold", L(D.CLASSIC, weight = 800), WallpaperKind.NIGHT, sky = false)
+    @Test fun fontAfterGlass() = fontShot("24-font-after-glass", L(D.BOLD), WallpaperKind.NIGHT, sky = false)
 
     @Suppress("unused") private fun block() = runBlocking { }
 }
