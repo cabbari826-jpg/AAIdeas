@@ -1320,6 +1320,8 @@ class ScreenshotTest {
     @Test fun fontAfter() = fontShot("22-font-after", L(D.CLASSIC), sky = false)
     @Test fun fontAfterBold() = fontShot("23-font-after-bold", L(D.CLASSIC, weight = 800), WallpaperKind.NIGHT, sky = false)
     @Test fun fontAfterGlass() = fontShot("24-font-after-glass", L(D.BOLD), WallpaperKind.NIGHT, sky = false)
+    @Test fun fontAfterGlassSea() = fontShot("25-font-glass-sea", L(D.BOLD), WallpaperKind.SEA, sky = false)
+    @Test fun fontAfterClassicGlass() = fontShot("26-font-classic-glass", L(D.CLASSIC, glass = true, weight = 800), WallpaperKind.NIGHT, sky = false)
 
     @Suppress("unused") private fun block() = runBlocking { }
 }
