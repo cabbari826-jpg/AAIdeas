@@ -53,7 +53,7 @@ class GlassIcon(
  */
 object IconProcessor {
     /** Bump when the processing changes, so saved icons are made again. */
-    const val VERSION = 11
+    const val VERSION = 12
 
     /** Glyph's longer side as a share of the tile: same for every app (studio rule: equal sizes). */
     private const val GLYPH = 0.54f
@@ -128,10 +128,43 @@ object IconProcessor {
         return picture(full)
     }
 
-    private fun picture(full: Bitmap): GlassIcon {
+    internal fun picture(full: Bitmap): GlassIcon {
         val art = filled(full)
         keyed(art)?.let { (logo, bg) -> return GlassIcon(logo.asImageBitmap(), bg, whiteGlyph = false, keyed = true) }
-        return GlassIcon(art.asImageBitmap(), average(art, null) ?: 0xFF64748B.toInt(), whiteGlyph = false)
+        val (soft, tint) = onGlass(art)
+        return GlassIcon(soft.asImageBitmap(), tint, whiteGlyph = false)
+    }
+
+    /**
+     * Full-bleed art with no plain edge to take away (Duolingo's face, Balatro's cards, Heetch's
+     * two bands, Hoop Land's pixel man) stood out as flat opaque stickers among the glass tiles
+     * (owner, 30.11: «некоторые иконки выделяются»). The same rule for every such picture: its
+     * main colour becomes the glass tint and lets the glass through (about half), everything that
+     * differs from it (eyes, cards, letters, figures) stays nearly solid, and the lower part
+     * deepens a little like every glass tile. The light and rim are drawn on top in GlassAppIcon.
+     */
+    private fun onGlass(art: Bitmap): Pair<Bitmap, Int> {
+        val w = art.width; val h = art.height
+        val px = IntArray(w * h); art.getPixels(px, 0, w, 0, 0, w, h)
+        val counts = HashMap<Int, Int>()
+        for (c in px) if ((c ushr 24) > 200) { val q = c and 0xE0E0E0; counts[q] = (counts[q] ?: 0) + 1 }
+        if (counts.isEmpty()) return art to (average(art, null) ?: 0xFF64748B.toInt())
+        val topQ = counts.maxBy { it.value }.key
+        var r = 0L; var g = 0L; var b = 0L; var n = 0L
+        for (c in px) if ((c ushr 24) > 200 && (c and 0xE0E0E0) == topQ) { r += (c shr 16) and 0xFF; g += (c shr 8) and 0xFF; b += c and 0xFF; n++ }
+        val main = argb(r / n, g / n, b / n)
+        val out = IntArray(w * h)
+        for (y in 0 until h) {
+            val deep = 1f - 0.16f * ((y.toFloat() / h - 0.45f) / 0.55f).coerceIn(0f, 1f)
+            for (x in 0 until w) {
+                val c = px[y * w + x]
+                val k = 0.55f + 0.4f * ((distance(c, main) - 0.06f) / 0.16f).coerceIn(0f, 1f)
+                val a = ((c ushr 24) * k).toInt()
+                val cr = (((c shr 16) and 0xFF) * deep).toInt(); val cg = (((c shr 8) and 0xFF) * deep).toInt(); val cb = ((c and 0xFF) * deep).toInt()
+                out[y * w + x] = (a shl 24) or (cr shl 16) or (cg shl 8) or cb
+            }
+        }
+        return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888) to main
     }
 
     /**

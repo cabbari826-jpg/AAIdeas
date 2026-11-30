@@ -66,12 +66,11 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             // The app's own logo, in its colours, on the same glass as every icon.
             Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize().clip(IconShape))
         } else if (icon != null && !icon.whiteGlyph) {
-            // An icon with no glyph to pull out (photo-like art): the original, in our shape.
+            // An icon with no glyph to pull out (photo-like art): its picture let into the glass
+            // (the engine made its main colour see-through), in our shape.
             Image(icon.glyph, contentDescription = label, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().clip(IconShape))
-            // The same light on it as on every glass tile: a soft sheen from the top and a fine rim.
-            Box(Modifier.fillMaxSize().clip(IconShape).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.06f))))
-                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.25f))), IconShape))
+            GlassLight()
         } else if (icon != null) {
             Image(icon.glyph, contentDescription = label, modifier = Modifier.fillMaxSize(),
                 colorFilter = if (icon.glyphColor == 0xFFFFFFFF.toInt()) null else androidx.compose.ui.graphics.ColorFilter.tint(Color(icon.glyphColor)))
@@ -79,6 +78,26 @@ fun GlassAppIcon(icon: GlassIcon?, label: String, size: Dp, customColor: Int?, m
             // Until the icon is processed (first second after start): the first letter.
             Text(label.take(1).uppercase(), color = Color.White, fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+/**
+ * The light of the glass drawn over a picture laid on it, so a picture icon has the same top
+ * highlight and bright rim as every glass tile (the glass's own are under the picture).
+ */
+@Composable
+private fun GlassLight() {
+    val style = LocalGlass.current
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val path = androidx.compose.ui.graphics.Path().apply { addOutline(IconShape.createOutline(size, layoutDirection, this@Canvas)) }
+        drawPath(path, Brush.radialGradient(
+            listOf(Color.White.copy(alpha = 0.42f * style.rim), Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height * 0.04f), radius = size.maxDimension * 0.62f,
+        ))
+        drawPath(path, Brush.linearGradient(
+            listOf(Color.White.copy(alpha = 0.95f * style.rim), Color.White.copy(alpha = 0.22f * style.rim), Color.White.copy(alpha = 0.55f * style.rim)),
+            start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(size.width, size.height),
+        ), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
     }
 }
 

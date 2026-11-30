@@ -13,6 +13,7 @@ import android.graphics.RectF
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1307,6 +1308,80 @@ class ScreenshotTest {
             }
         }
         rule.onRoot().captureRoboImage("screenshots/design/20-icons.png")
+    }
+
+    /**
+     * Picture icons with no plain edge (owner, 30.11: Duolingo, Balatro, Heetch, Hoop Land, ABB
+     * stood out as opaque stickers). Drawn here as look-alikes: the old look on top, the engine's
+     * glass picture below, and ordinary glass icons in the last row for comparison.
+     */
+    @Test fun designPictureIcons() {
+        val L = 216
+        fun art(draw: (Canvas, Paint) -> Unit): Bitmap = Bitmap.createBitmap(L, L, Bitmap.Config.ARGB_8888).also { draw(Canvas(it), Paint(Paint.ANTI_ALIAS_FLAG)) }
+        fun f(v: Float) = L * v
+        val owl = art { c, p ->
+            c.drawColor(0xFFFFC800.toInt())
+            p.color = 0xFFFF9600.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = f(0.04f)
+            c.drawLine(f(0.3f), f(0.0f), f(0.38f), f(0.2f), p); c.drawLine(f(0.7f), f(0.0f), f(0.62f), f(0.2f), p); p.style = Paint.Style.FILL
+            p.color = 0xFFB5F0EE.toInt(); c.drawCircle(f(0.28f), f(0.45f), f(0.2f), p); c.drawCircle(f(0.72f), f(0.45f), f(0.2f), p)
+            p.color = android.graphics.Color.WHITE; c.drawCircle(f(0.29f), f(0.47f), f(0.15f), p); c.drawCircle(f(0.71f), f(0.47f), f(0.15f), p)
+            p.color = 0xFF3C2A20.toInt(); c.drawCircle(f(0.31f), f(0.48f), f(0.09f), p); c.drawCircle(f(0.69f), f(0.48f), f(0.09f), p)
+            p.color = 0xFFFF86D0.toInt(); c.drawOval(RectF(f(0.42f), f(0.62f), f(0.58f), f(0.86f)), p)
+            p.color = 0xFFFF9600.toInt(); c.drawOval(RectF(f(0.4f), f(0.56f), f(0.6f), f(0.66f)), p)
+        }
+        val cards = art { c, p ->
+            p.shader = android.graphics.LinearGradient(0f, 0f, f(1f), f(1f), 0xFFE03030.toInt(), 0xFF1E4FB8.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, f(1f), f(1f), p); p.shader = null
+            for ((dx, rot) in listOf(0.34f to -10f, 0.62f to 8f)) {
+                c.save(); c.rotate(rot, f(dx), f(0.5f))
+                p.color = android.graphics.Color.WHITE; c.drawRoundRect(RectF(f(dx - 0.16f), f(0.27f), f(dx + 0.16f), f(0.73f)), f(0.03f), f(0.03f), p)
+                p.color = if (dx < 0.5f) 0xFFE0202A.toInt() else 0xFF2E7BEA.toInt(); c.drawCircle(f(dx), f(0.5f), f(0.07f), p)
+                c.restore()
+            }
+        }
+        val bands = art { c, p ->
+            c.drawColor(0xFF026DF5.toInt()); p.color = android.graphics.Color.BLACK; c.drawRect(0f, 0f, f(1f), f(0.3f), p)
+            p.color = android.graphics.Color.WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            p.textSize = f(0.2f); c.drawText("Uber", f(0.5f), f(0.23f), p); p.textSize = f(0.5f); c.drawText("H.", f(0.5f), f(0.82f), p)
+        }
+        val pixel = art { c, p ->
+            c.drawColor(0xFF8FD3F4.toInt()); val k = f(1f / 12)
+            p.color = 0xFFF2F2F2.toInt(); for (i in 0 until 12) for (j in 0 until 12) if ((i * 7 + j * 3) % 5 == 0) c.drawRect(i * k, j * k, (i + 1) * k, (j + 1) * k, p)
+            p.color = 0xFF2B2B2B.toInt(); c.drawRect(4 * k, 1 * k, 8 * k, 3 * k, p)
+            p.color = 0xFF8D5524.toInt(); c.drawRect(4 * k, 3 * k, 8 * k, 6 * k, p)
+            p.color = 0xFF1E1E1E.toInt(); c.drawRect(4 * k, 5 * k, 8 * k, 8 * k, p)
+            p.color = 0xFFD9D9D9.toInt(); c.drawRect(3 * k, 8 * k, 9 * k, 12 * k, p)
+            p.color = 0xFFC0661E.toInt(); c.drawCircle(7.5f * k, 9.5f * k, 1.6f * k, p)
+        }
+        val letters = art { c, p ->
+            p.shader = android.graphics.LinearGradient(0f, 0f, 0f, f(1f), 0xFF2F6BFF.toInt(), 0xFF1A3FD0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, f(1f), f(1f), p); p.shader = null
+            p.color = android.graphics.Color.WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            p.textSize = f(0.34f); c.drawText("ABB", f(0.5f), f(0.62f), p)
+        }
+        val arts = listOf(letters to "ABB", cards to "Balatro", owl to "Duolingo", bands to "Heetch", pixel to "Hoop Land")
+        val after = arts.map { IconProcessor.picture(it.first) }
+        rule.setContent {
+            Frame(sky = true) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 60.dp), verticalArrangement = Arrangement.spacedBy(40.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for ((a, _) in arts) Box(Modifier.size(64.dp)) {
+                            // The old look: the opaque picture, a soft sheen, a fine rim.
+                            Image(a.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(com.aaideas.launcher.ui.IconShape))
+                            Box(Modifier.fillMaxSize().clip(com.aaideas.launcher.ui.IconShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent, Color.Black.copy(alpha = 0.06f))))
+                                .border(1.dp, androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.25f))), com.aaideas.launcher.ui.IconShape))
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for ((i, ic) in after.withIndex()) GlassAppIcon(ic, arts[i].second, 64.dp, null)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        for (i in listOf(2, 5, 7, 9, 12)) GlassAppIcon(icons[apps[i].key], apps[i].label, 64.dp, null)
+                    }
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("screenshots/design/30-picture-icons.png")
     }
 
     /** The iPhone-like fonts (owner, 30.11): Inter Display on the clock, Inter for all text; before for comparison. */
