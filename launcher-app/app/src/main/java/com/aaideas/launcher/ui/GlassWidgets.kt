@@ -191,7 +191,10 @@ fun Modifier.longPress(dragId: Int? = null, onLift: () -> Unit = {}, onLongPress
             var menu = false
             var drag = Offset.Zero
             var dragging = false
-            while (true) {
+            var done = false
+            // The menu opening recomposes the item and can restart this gesture handler before the
+            // finger is up: the lift must still drop (owner, 30.11: Gmail stayed big after the menu).
+            try { while (true) {
                 val left = MENU_HOLD_MS - (System.currentTimeMillis() - lifted)
                 val ev = if (!menu && !dragging && left > 0) withTimeoutOrNull(left) { awaitPointerEvent(PointerEventPass.Initial) } else awaitPointerEvent(PointerEventPass.Initial)
                 if (ev == null) { menu = true; onLongPress(); continue }
@@ -207,7 +210,9 @@ fun Modifier.longPress(dragId: Int? = null, onLift: () -> Unit = {}, onLongPress
                 ev.changes.forEach { it.consume() }
                 if (ev.changes.none { it.pressed }) break
             }
+            done = true
             if (dragId != null) { if (dragging) WidgetDrag.end() else WidgetDrag.cancel() }
+            } finally { if (!done && dragId != null && WidgetDrag.id == dragId) WidgetDrag.cancel() }
         }
     }
 }

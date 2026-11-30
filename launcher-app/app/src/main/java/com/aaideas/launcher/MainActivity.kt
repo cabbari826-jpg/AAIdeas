@@ -626,6 +626,11 @@ class MainActivity : ComponentActivity() {
             ) {
                 LaunchedEffect(prefs.iconPack) { repo.iconPack = prefs.iconPack }
                 LaunchedEffect(overlay) { if (overlay == Overlay.Clock || overlay == Overlay.ClockEdit) pager.scrollToPage(HOME_PAGE) }
+                // A menu closed while an item was only held (not carried): put it back down.
+                LaunchedEffect(overlay) {
+                    val d = com.aaideas.launcher.ui.WidgetDrag
+                    if (overlay == Overlay.None && d.id != null && d.offset == androidx.compose.ui.geometry.Offset.Zero) d.cancel()
+                }
                 val blurHome = overlay != Overlay.None && overlay != Overlay.Clock && overlay != Overlay.ClockEdit && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 HomeScreen(
                     HomeUi(
