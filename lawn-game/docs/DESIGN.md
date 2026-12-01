@@ -159,6 +159,8 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 
 ## 12. Controls and accessibility
 
+- **Main menu:** Continue (if saved), New game, Settings, Quit, in a column on the left;
+  behind it a live level where the mower mows by itself in neat rows (attract mode).
 - **Pause = the pager.** Tapping the pager (or Back on Android, Esc on PC) pauses the game; the
   pager rises to the middle of the screen, bigger. Arrow keys page through: the current job,
   Continue, Restart, Settings, Exit to menu. Exiting asks whether to save. The game also

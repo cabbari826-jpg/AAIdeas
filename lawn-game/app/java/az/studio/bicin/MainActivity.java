@@ -32,6 +32,11 @@ public class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface public void quit() {
+                runOnUiThread(new Runnable() { @Override public void run() { finish(); } });
+            }
+        }, "BicinApp");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         immersive();

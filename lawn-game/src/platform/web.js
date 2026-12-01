@@ -52,11 +52,18 @@
   menu.hasSave = !!store.get();
   window.__back = () => { if (menu.title) return false; if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
   window.__pause = () => { if (!menu.title && game.modeName === 'mow') { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
-  const paused = () => menu.open || menu.a > 0 || menu.title;
+  const paused = () => menu.open || menu.a > 0;
+  // the main menu plays a demo level behind itself; the autopilot mows it
+  let pilot = null, demoSeed = 100, playSeed = seed;
+  function enterTitle() {
+    menu.title = true; menu.open = false; menu.a = 0; menu.confirm = false; playSeed = seed;
+    demoSeed++; game.opts = { tall: false }; game.load(demoSeed); pilot = new B.Autopilot(game.level); moved = true; game.camera.shift = -2.6;
+  }
+  function leaveTitle() { game.camera.shift = 0; menu.title = false; pilot = null; moved = false; playSeed = seed; }
   function menuKey(id) {
     if (menu.confirm) {
       if (id === 'pgL' || id === 'pgR') menu.sel = 1 - menu.sel;
-      else if (id === 'pgOK') { if (menu.sel === 0) { saveGame(); menu.hasSave = true; } menu.confirm = false; menu.open = false; menu.a = 0; menu.title = true; }
+      else if (id === 'pgOK') { if (menu.sel === 0) { saveGame(); menu.hasSave = true; } menu.confirm = false; enterTitle(); }
     } else if (id === 'pgL') menu.page = (menu.page + 4) % 5;
     else if (id === 'pgR') menu.page = (menu.page + 1) % 5;
     else if (id === 'pgOK') {
@@ -71,8 +78,11 @@
     const [x, y] = toUI(e);
     const b = hud.hit(x, y);
     if (menu.title) {
-      if (b === 'cont' && loadGame()) menu.title = false;
-      else if (b === 'new') { seed += 1; game.opts = {}; game.load(seed); menu.title = false; }
+      menu.toast = null;
+      if (b === 'cont' && loadGame()) leaveTitle();
+      else if (b === 'new') { seed = playSeed + 1; game.opts = {}; game.load(seed); leaveTitle(); }
+      else if (b === 'settings') menu.toast = hud.S.soon;
+      else if (b === 'quit') { try { window.BicinApp && window.BicinApp.quit(); } catch (e) { } }
       hud.dirty = true; return;
     }
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
@@ -115,6 +125,7 @@
   }
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   function handleEvents() {
+    if (menu.title) { game.drainEvents(); return; }
     for (const e of game.drainEvents()) {
       if (e.type === 'milestone') buzz(12);
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
@@ -150,7 +161,7 @@
     game.camera.snap(game.walker.x, game.walker.z); moved = true;
   }
   if (Q.get('menu')) { menu.open = true; menu.a = 1; menu.page = +Q.get('menu') - 1; if (Q.get('confirm')) menu.confirm = true; }
-  if (Q.get('title')) { menu.title = true; menu.hasSave = Q.get('title') === '2'; }
+  if (Q.get('title') || !Q.get('shot')) { enterTitle(); if (Q.get('title')) menu.hasSave = Q.get('title') === '2'; if (Q.get('t')) for (let i = 0; i < +Q.get('t') * 30; i++) { game.mower.fuel = 1; game.update(1 / 30, { steer: pilot.steer(game.mower, 1 / 30) }); } }
   if (Q.get('model')) game.mower.model = Q.get('model');
   if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
   if (Q.get('cans')) game.inv.cans = +Q.get('cans');
@@ -164,7 +175,11 @@
   function frame(now) {
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
     menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
-    if (!paused()) game.update(dt, readInput()); else readInput();
+    if (menu.title && pilot) {
+      game.mower.fuel = 1;
+      if (pilot.i >= pilot.pts.length || game.job.phase === 'done' && game.job.doneT > 3) { demoSeed++; game.load(demoSeed); pilot = new B.Autopilot(game.level); }
+      game.update(dt, { steer: pilot.steer(game.mower, dt) }); readInput();
+    } else if (!paused()) game.update(dt, readInput()); else readInput();
     handleEvents();
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,

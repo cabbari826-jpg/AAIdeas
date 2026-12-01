@@ -283,12 +283,26 @@ B.Hud = class {
         { id: 'pgR', x: x + (bw - 34) * k, y: ky, w: kw, h: kh }, { id: 'pgOK', x: x + lx * k, y: y + ly * k, w: lw * k, h: lh * k }];
     }
   }
+  // main menu over a live level that the mower mows by itself
   drawTitle(t, v, W, H) {
-    t.fillStyle = 'rgba(20,18,30,0.55)'; t.fillRect(0, 0, W, H);
-    this.textC(t, 'Biçin', W / 2, H / 2 - 44, 4, '#f3dc9a', this.SHADE);
-    this.buttons = [];
-    if (v.menu.hasSave) this.button(t, 'cont', this.S.cont, W / 2, H / 2 + 4, 120, true);
-    this.button(t, 'new', this.S.newGame, W / 2, H / 2 + (v.menu.hasSave ? 30 : 4), 120, !v.menu.hasSave);
+    const m = v.menu, S = this.S;
+    // a soft dark band on the left holds the menu; the mower keeps mowing on the right
+    const colW = Math.min(170, Math.round(W * 0.42));
+    for (let x = 0; x < colW + 40; x++) { t.fillStyle = `rgba(20,18,30,${0.62 * Math.min(1, (colW + 40 - x) / 40)})`; t.fillRect(x, 0, 1, H); }
+    const cx = Math.round(colW / 2 + 8);
+    this.textC(t, 'Biçin', cx, 22, 4, '#f3dc9a', 'rgba(20,18,30,0.8)');
+    const items = (m.hasSave ? [['cont', S.cont]] : []).concat([['new', S.newGame], ['settings', S.settings], ['quit', S.quit]]);
+    const bw = 124, gap = 7, bh = 20, y0 = Math.max(64, Math.round(H / 2 - (items.length * (bh + gap) - gap) / 2 + 18));
+    items.forEach(([id, label], i) => {
+      if (i === 0) this.button(t, id, label, cx, y0 + i * (bh + gap), bw, true);
+      else {
+        const x = Math.round(cx - bw / 2), y = y0 + i * (bh + gap);
+        this.panel(t, x, y, bw, bh, 'rgba(26,24,42,0.92)', this.LINE);
+        this.textC(t, label, cx, y + 7, 1, this.INK, null);
+        this.buttons.push({ id, x, y, w: bw, h: bh });
+      }
+    });
+    if (m.toast) this.textC(t, m.toast, cx, H - 16, 1, '#d6d2e6', this.SHADE);
   }
   drawRefuel(t, v, W, H) {
     const r = v.refuel, cw = 200, chh = 84, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
