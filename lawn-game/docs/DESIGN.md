@@ -40,7 +40,11 @@ Each job is a data file: map, task type, pay, deadline, client rules, hazards, t
 
 **Task types (planned)**
 - Mowing (prototype exists): cut all grass in the marked area. Stripes and clippings, auto-finish of the last few tufts.
-- Leaf raking / blowing (autumn).
+- Autumn leaves, in stages: blow the leaves into piles with a leafblower, rake the
+  piles in, collect them into bags or a cart, then take them away (compost or the
+  truck). Each stage is a short, satisfying task of its own.
+- Pool cleaning (summer, sometimes): skim leaves and bugs off the surface with a net,
+  brush the walls, vacuum the bottom, check the water.
 - Snow clearing (winter): plough or blow snow off paths and driveways.
 - Night jobs: same tasks under lamplight and moonlight; one signature night level inspired by *The Starry Night* (swirling sky, village lights, cypress).
 - More minigames later (hedge trimming, watering, cleaning a pond, etc.).
@@ -71,7 +75,7 @@ the spot. Upgrades reduce how often things break.
 
 A cozy, warm-lit garage between jobs.
 - Job board with today's offers.
-- Workbench: upgrades and parts (bigger tank, sharper/stronger blades, bumper, engine, wider deck, lights for night jobs, snow plough attachment, leaf collector).
+- Workbench: upgrades and parts (bigger tank, sharper/stronger blades, bumper, engine, wider deck, lights for night jobs, snow plough attachment, leafblower, rake, leaf collector, pool net and vacuum).
 - Shop shelf: fuel, spare parts, cat food, cat toys.
 - Decorations bought with savings (lamps, plants, posters, radio).
 
