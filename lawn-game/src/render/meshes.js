@@ -125,7 +125,7 @@ B.meshes = (() => {
     const H = L.home, hx = L.lawn.hx, hz = L.lawn.hz, h = H.wallH, t = 0.18;
     const wall = [0.88, 0.8, 0.64], wallLo = [0.78, 0.68, 0.52], skirt = [0.45, 0.32, 0.24], trim = [0.36, 0.46, 0.4];
     // floor: planks of slightly different shades, a concrete patch where the mower stands
-    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.78, 0.58, 0.4] : [0.73, 0.53, 0.36], 0, 6); }
+    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.74, 0.54, 0.37] : [0.69, 0.49, 0.33], 0, 6); }
     m.box(3.75, 0.02, -1.0, 2.3, 0.04, 4.6, [0.56, 0.55, 0.5]);
     // walls with a wainscot stripe and a skirting board
     const P6 = (x, y, z, sx, sy, sz, c) => m.box(x, y, z, sx, sy, sz, c, 0, 6);

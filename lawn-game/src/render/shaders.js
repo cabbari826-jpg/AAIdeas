@@ -119,7 +119,7 @@ B.buildShaders = function (cfg) {
     else if(mat==4) c=PICK(STONE,5,v+.1*mk(m,2));
     else {
       // painted colour: 4 tones per hue, shadows lean to cool green-charcoal
-      float t=v+(mat==6 ? .03 : .1)*mk(m,1);   // 6: indoor paint, calmer brushwork
+      float t=v+(mat==6 ? .065 : .1)*mk(m,1);   // 6: indoor paint, calmer brushwork
       vec3 b=vC.rgb;
       c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
     }

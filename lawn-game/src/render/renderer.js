@@ -150,8 +150,10 @@ B.Renderer = class {
     }
     // follow the sun; the big static shadow map is redrawn only when the sun has moved a little
     const st = g.day.state; this.sun = st.light; this.shadowDir = st.dir; this.tint = st.tint; this.sky = st.sky;
-    if (g.level.home) {   // indoors: soft light from above the camera, warm like lamplight
-      this.sun = this.shadowDir = B.math.norm3([-0.25, 0.92, 0.32]); this.tint = [1.07, 0.95, 0.8]; this.sky = [0.16, 0.13, 0.12];
+    if (g.level.home) {   // indoors: halfway between the low sun through the door and a warm lamp overhead
+      const L = B.math.lerp, d = st.dir, o = [-0.25, 0.92, 0.32], k = 0.3;
+      this.sun = this.shadowDir = B.math.norm3([L(d[0], o[0], k), L(d[1], o[1], k), L(d[2], o[2], k)]);
+      this.tint = [L(st.tint[0], 1.04, k) * 0.96, L(st.tint[1], 0.92, k) * 0.96, L(st.tint[2], 0.78, k) * 0.96]; this.sky = [0.16, 0.13, 0.12];
     }
     if (!this.shadowSun || B.math.dot3(this.shadowSun, this.shadowDir) < 0.99995) {
       this.shadowSun = this.shadowDir; this.sunVP1 = this.sunVP(0, 0, 30, 45); this.staticShadowFrames = 0;
