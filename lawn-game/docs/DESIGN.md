@@ -104,6 +104,32 @@ A tuxedo cat lives in the garage. It is a pet, not a companion on jobs.
 - Toys can be bought; the cat plays with them, sleeps on the mower seat, rubs against legs.
 - Petting the cat is always available. Pure comfort, no stats penalty for the player.
 
+## 8b. Calendar, days and the garage loop (user, 2026-12-01)
+
+- **A real calendar.** The game year has as many days as a real one (365), starting in
+  spring. Seasons follow the calendar (spring Mar–May, summer Jun–Aug, autumn Sep–Nov,
+  winter Dec–Feb); the job types and the palette change with them.
+- **One job ≈ one day.** A job takes roughly a day of sunlight. Finish early and the
+  pager offers another job the same day (smaller, nearby) — the challenge is fitting
+  more work into the daylight. At sunset the day ends wherever you are.
+- **Evening in the garage.** After each day the gardener comes home to the garage, which
+  is **free-roam on foot**: walk around, customise and decorate it, use the workbench
+  and shop shelf, look after the machine, pet and feed the cat.
+- **End of day = tear-off calendar.** When the player is done at home they press the
+  "next day" button; a wall calendar fills the screen, the page with today's date is torn
+  off and falls away, revealing tomorrow. Then the next morning starts.
+
+## 7b. The ginger kitten (story)
+
+- In **winter**, while clearing snow, the player notices something moving under a
+  snowdrift. Digging carefully reveals a shivering **ginger kitten**. The player warms it
+  and takes it home.
+- Over the following year the kitten **grows up** (kitten → young cat → adult), visibly.
+- Ginger cats are playful and full of character: it gets into things, steals gloves,
+  naps in the grass catcher, chases leaves in autumn. These become small **story moments**
+  in the garage and sometimes at jobs.
+- The tuxedo cat and the ginger kitten have their own relationship (wary at first, then friends).
+
 ## 8. Seasons, days and nights
 
 **Time is the sun (decided).** The sunlight in the world itself is the clock: light direction, warmth, shadow length and the sky change visibly during one job (a day lasts ~7 minutes of play in summer, ~4 in winter). There is no clock, countdown or sun icon on screen; at most a small line with the client's wish ("by sunset"). The player
