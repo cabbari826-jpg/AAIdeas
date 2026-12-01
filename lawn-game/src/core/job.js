@@ -7,6 +7,7 @@ B.modes.mow = {
   FINISH_AT: 0.985,
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
+    g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
     g.job = { phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0 };
   },
   update(g, dt, input) {

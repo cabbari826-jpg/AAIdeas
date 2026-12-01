@@ -52,7 +52,7 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 
 | Module | Core file | What it holds |
 |---|---|---|
-| Sun / day cycle | `core/sun.js` | `DayClock {t, dayStart, dayEnd}` from season + level; sun direction, light colour and shadow length are derived from it. Renderer reads `uSun` and colours from it. Winter = shorter day. No on-screen clock. |
+| Sun / day cycle (**done, v0.6**) | `core/sun.js` | `DayClock {t, dayStart, dayEnd}` from season + level; sun direction, light colour and shadow length are derived from it. Renderer reads light direction, shadow direction, tint and sky colour from `game.day.state`; the big shadow map is redrawn only when the sun has moved ~0.6°. Winter = shorter, lower day. No on-screen clock. Debug: `#sun=0..1`, `#season=winter`. |
 | Jobs and pay | `core/contract.js` | `Contract {client, deadlineSun, basePay, bonuses, deductions}`; evaluated on `done` into a `Payout` record. |
 | Character on foot | `core/walker.js` | `Walker {x, z, a, speed}` with the same steer input and collision as the mower. |
 | Vehicle mounting | `core/control.js` | which body the input drives (`mower` or `walker`); `mount`/`dismount` events; camera follows the active body. |

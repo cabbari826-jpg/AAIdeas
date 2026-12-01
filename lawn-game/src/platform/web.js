@@ -9,7 +9,7 @@
   const lang = (Q.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed);
+  const game = new B.Game(seed, { season: Q.get('season') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 

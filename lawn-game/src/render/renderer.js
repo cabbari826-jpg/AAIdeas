@@ -12,6 +12,7 @@ B.Renderer = class {
     this.mowerMesh = this.upload(B.meshes.mower());
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
+    this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
     this.sunVP1 = this.sunVP(0, 0, 30, 45); this.sunVP2 = this.sunVP(0, 0, 2.6, 12);
     this.ident = B.math.modelMat(0, 0, 0, 0);
     this.pMax = 400; this.pBuf = new Float32Array(this.pMax * 10);
@@ -72,7 +73,7 @@ B.Renderer = class {
     return { t, f, size };
   }
   sunVP(cx, cz, half, dist) {
-    const M = B.math, s = this.sun, e = [cx + s[0] * dist, s[1] * dist, cz + s[2] * dist];
+    const M = B.math, s = this.shadowDir || this.sun, e = [cx + s[0] * dist, s[1] * dist, cz + s[2] * dist];
     return M.mul(M.ortho(-half, half, -half, half, 0.5, dist * 2), M.lookAt(e, [cx, 0, cz], [0, 1, 0]));
   }
   resize(w, h) { this.w = w; this.h = h; }
@@ -93,6 +94,7 @@ B.Renderer = class {
     gl.useProgram(P.p);
     if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, vp);
     if (u.uSun) gl.uniform3fv(u.uSun, this.sun);
+    if (u.uTint) gl.uniform3fv(u.uTint, this.tint);
     if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
     if (u.uTime) gl.uniform1f(u.uTime, g.time);
     if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }
@@ -136,13 +138,18 @@ B.Renderer = class {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.grass.nx, g.grass.nz, gl.RGBA, gl.UNSIGNED_BYTE, g.grass.cells);
       g.grass.dirty = false;
     }
+    // follow the sun; the big static shadow map is redrawn only when the sun has moved a little
+    const st = g.day.state; this.sun = st.light; this.shadowDir = st.dir; this.tint = st.tint; this.sky = st.sky;
+    if (!this.shadowSun || B.math.dot3(this.shadowSun, this.shadowDir) < 0.99995) {
+      this.shadowSun = this.shadowDir; this.sunVP1 = this.sunVP(0, 0, 30, 45); this.staticShadowFrames = 0;
+    }
     const m = g.mower, model = M.modelMat(m.x, 0, m.z, m.a);
     this.sunVP2 = this.sunVP(m.x, m.z, 2.6, 12);
     this.drawShadow(this.sh2, this.sunVP2, [[this.mowerMesh, model]]);
     if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
 
     gl.viewport(0, 0, this.w, this.h);
-    gl.clearColor(0.23, 0.27, 0.34, 1);
+    gl.clearColor(this.sky[0], this.sky[1], this.sky[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const cam = g.camera, vp = M.mul(M.perspective(cam.fov, this.w / this.h, 0.5, 120), M.lookAt(cam.pos, cam.target, [0, 1, 0]));

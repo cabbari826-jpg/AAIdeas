@@ -2,7 +2,8 @@
 // Everything here is platform-free: input comes in as plain data, events go out
 // as a list the platform layer drains (haptics, sounds, UI).
 B.Game = class {
-  constructor(seed) {
+  constructor(seed, opts = {}) {
+    this.opts = opts;
     this.time = 0; this.acc = 0; this.STEP = 1 / 60; this.events = [];
     this.rng = new B.Rng(seed * 7 + 1);
     this.mower = new B.Mower();
@@ -12,7 +13,7 @@ B.Game = class {
   }
   load(seed) {
     this.seed = seed;
-    this.level = B.levelgen.generate(seed);
+    this.level = B.levelgen.generate(seed, this.opts);
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
@@ -27,6 +28,8 @@ B.Game = class {
     while (this.acc >= this.STEP) {
       this.acc -= this.STEP; this.time += this.STEP;
       this.mode.update(this, this.STEP, input);
+      this.day.running = !this.mode.overview(this);   // the sun moves while you work
+      this.day.step(this.STEP);
       this.particles.step(this.STEP);
       this.camera.update(this.STEP, this.mower.x, this.mower.z, this.mode.overview(this), this.level.lawn);
     }

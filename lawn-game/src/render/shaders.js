@@ -9,7 +9,7 @@ B.buildShaders = function (cfg) {
   precision highp float;
   precision highp int;
   precision highp sampler2D;
-  uniform vec3 uSun; uniform vec3 uCam; uniform float uTime;
+  uniform vec3 uSun; uniform vec3 uTint; uniform vec3 uCam; uniform float uTime;
   uniform sampler2D uShadow; uniform mat4 uSunVP;
   uniform sampler2D uShadow2; uniform mat4 uSunVP2;
   uniform sampler2D uMarks;   // painted cluster maps: r,g,b = marks, a = tuft height
@@ -48,7 +48,7 @@ B.buildShaders = function (cfg) {
   vec3 canvas(vec3 c){
     vec2 f=gl_FragCoord.xy;
     float wv=abs(sin(f.x*.85+sin(f.y*.19)*1.3))*abs(sin(f.y*.85+sin(f.x*.17)*1.3));
-    return c*(.955+.075*wv);
+    return c*uTint*(.955+.075*wv);
   }
   float mk(vec4 m, int ch){ return (m[ch]-.5)*2.; }           // -1..1, clustered
   float sm(sampler2D t, mat4 vp, vec3 wp, float bias){

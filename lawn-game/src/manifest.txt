@@ -5,6 +5,7 @@ core/grass.js
 core/mower.js
 core/particles.js
 core/camera.js
+core/sun.js
 core/job.js
 core/game.js
 render/palette.js
