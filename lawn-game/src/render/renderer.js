@@ -180,6 +180,12 @@ B.Renderer = class {
 
     this.bindCommon(P.obj, vp, g);
     gl.uniform1f(P.obj.u.uDepthOnly, 0); gl.uniform1f(P.obj.u.uLocal, 0);
+    {   // where the player is on screen, for the see-through window in tree crowns
+      const b = g.control === 'foot' ? g.walker : g.mower, wp = [b.x, 0.8, b.z, 1], c = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) c[i] = vp[i] * wp[0] + vp[4 + i] * wp[1] + vp[8 + i] * wp[2] + vp[12 + i];
+      const sx = (c[0] / c[3] * 0.5 + 0.5) * this.w, sy = (c[1] / c[3] * 0.5 + 0.5) * this.h;
+      gl.uniform4f(P.obj.u.uFocus, sx, sy, this.h * 0.16, Math.hypot(cam.pos[0] - b.x, cam.pos[1] - 0.8, cam.pos[2] - b.z));
+    }
     gl.uniformMatrix4fv(P.obj.u.uModel, false, this.ident);
     gl.bindVertexArray(this.world.vao); gl.drawArrays(gl.TRIANGLES, 0, this.world.n);
     gl.uniform1f(P.obj.u.uLocal, 1);

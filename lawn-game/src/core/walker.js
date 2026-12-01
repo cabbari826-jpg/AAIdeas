@@ -5,7 +5,7 @@
 B.MOWER_MAX_H = 0.95;   // the mower stalls in grass taller than this (metres)
 B.SCYTHE_TO_H = 0.42;   // the scythe leaves the grass at an ordinary lawn height
 B.Walker = class {
-  constructor() { this.x = 0; this.z = 0; this.a = 0; this.v = 0; this.radius = 0.3; this.speed = 1.7; this.swing = 0; this.swingT = 0; }
+  constructor() { this.x = 0; this.z = 0; this.a = 0; this.v = 0; this.radius = 0.3; this.speed = 1.4; this.swing = 0; this.swingT = 0; }
   place(x, z, a) { this.x = x; this.z = z; this.a = a; this.v = 0; this.swing = 0; }
   get fx() { return Math.sin(this.a); }
   get fz() { return Math.cos(this.a); }

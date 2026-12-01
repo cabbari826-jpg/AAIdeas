@@ -2,7 +2,7 @@
 // Petrol burns while the engine runs, more at speed (later: more in tall grass).
 // Near empty the engine coughs (loses power); at zero it stops until refuelled.
 B.machine = {
-  TANK_SECONDS: 150,   // full tank at full speed
+  TANK_SECONDS: 200,   // full tank at full speed
   IDLE: 0.15,          // share of the full-speed burn while idling
   step(g, m, dt, load = 1) {
     const before = m.fuel;

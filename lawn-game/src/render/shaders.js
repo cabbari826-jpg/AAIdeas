@@ -40,7 +40,7 @@ B.buildShaders = function (cfg) {
   }
   // gusts of wind roll across the scene as soft bands, like wind over a wheat field
   float gust(vec2 p){
-    float a=dot(p,vec2(.86,.5))*.32-uTime*1.5, b=dot(p,vec2(.6,-.8))*.21-uTime*.9;
+    float a=dot(p,vec2(.86,.5))*.32-uTime*.7, b=dot(p,vec2(.6,-.8))*.21-uTime*.4;
     return pow(max(0.,sin(a)),4.)*(.55+.45*sin(b));
   }
   vec4 marks(ivec2 c){ return texelFetch(uMarks, c & 511, 0); }
@@ -70,9 +70,18 @@ B.buildShaders = function (cfg) {
   const OBJ_FS = COMMON + `
   in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vL; out vec4 o;
   uniform float uDepthOnly; uniform float uLocal;
+  uniform vec4 uFocus;   // player on screen: xy pixels, z radius px, w distance from camera
   ivec2 cellOf(vec3 p, vec3 N){
     vec3 c=floor(p/MARK); vec3 a=abs(N);
     return a.y>a.x&&a.y>a.z ? ivec2(c.xz) : (a.x>a.z ? ivec2(c.zy)+ivec2(211,0) : ivec2(c.xy)+ivec2(0,307));
+  }
+  // a soft window in crowns and trunks when they hide the gardener: pixel-dithered edge
+  bool seeThrough(vec3 w){
+    float fd=length(gl_FragCoord.xy-uFocus.xy)/uFocus.z;
+    if(fd>=1. || length(uCam-w)>=uFocus.w-.6) return false;
+    ivec2 q=ivec2(gl_FragCoord.xy)/2;
+    float bayer=float(((q.x&1)*2+(q.y&1)*3)&3)/4.;
+    return fd<.75 || bayer>(fd-.75)*4.;
   }
   void main(){
     vec3 N=normalize(vN);
@@ -82,12 +91,13 @@ B.buildShaders = function (cfg) {
     int mat=int(vC.a+.5);
     if(mat==1){
       float g=0.;
-      if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(sin(uTime*.9+vW.y*1.3+vW.x*.4)*(1.+2.5*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
+      if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(sin(uTime*.5+vW.y*1.3+vW.x*.4)*(.8+1.6*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
       // foliage: clustered leaf groups eat into the silhouette
       vec3 V = uDepthOnly>.5 ? uSun : normalize(uCam-vW);
       float rim=dot(N,V);
       if(rim < .7*m.b+.06) discard;
       if(uDepthOnly>.5){ o=vec4(0.); return; }
+      if(seeThrough(vW)) discard;
       vec3 s=snap(vW);
       float sh=shadowAt(s+N*.12);
       float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim) + .14*g;
@@ -95,6 +105,7 @@ B.buildShaders = function (cfg) {
       o=vec4(canvas(c),1.); return;
     }
     if(uDepthOnly>.5){ o=vec4(0.); return; }
+    if(mat==2 && seeThrough(vW)) discard;
     vec3 s = uLocal>.5 ? vW : snap(vW);
     float sh=shadowAt(s+N*.03);
     float v=lightV(N,sh);
@@ -182,8 +193,8 @@ B.buildShaders = function (cfg) {
     float H=max(m0.a*uHMax,.05), k=clamp(y/H,0.,1.); k*=k;
     float tall=min(H/.42,1.5), g=gust(p);
     // sway, gust push, wind-laid lean and parting around the mower; tops move in whole marks
-    p += vec2(sin(uTime*1.3+p.y*.45+p.x*.2), cos(uTime*1.05+p.x*.4-p.y*.15)*.6)*.06*k*tall;
-    p += vec2(.86,.5)*g*.16*k*tall + uLean*.3*k*tall;
+    p += vec2(sin(uTime*.7+p.y*.45+p.x*.2), cos(uTime*.55+p.x*.4-p.y*.15)*.6)*.045*k*tall;
+    p += vec2(.86,.5)*g*.11*k*tall + uLean*.3*k*tall;
     vec2 d=p-uMower.xz; float dl=length(d);
     if(dl<1.2) p+=d/max(dl,.01)*(1.2-dl)*.28*k;
     ivec2 cc=ivec2(floor(p/MARK));

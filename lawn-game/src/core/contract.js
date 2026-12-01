@@ -6,7 +6,7 @@ B.DEADLINES = [   // sun positions a client can name (see core/sun.js)
   { id: 'evening', frac: 0.75 }, { id: 'sunset', frac: 1.0 },
 ];
 B.contract = {
-  RATE: 2.0,        // m² a beginner mows per second, on average
+  RATE: 1.5,        // m² a beginner mows per second, on average
   SLACK: 1.6,       // generous: the deadline allows 60% more than the average time
   make(level, grass, day) {
     const area = grass.cuttable * grass.cell * grass.cell;

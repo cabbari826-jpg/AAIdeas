@@ -2,7 +2,7 @@
 // steer = {x, y, mag}: desired direction in screen space (y down = toward camera), mag 0..1.
 B.Mower = class {
   constructor(spec = {}) {
-    this.maxSpeed = spec.maxSpeed || 3.4; this.turnRate = spec.turnRate || 7;
+    this.maxSpeed = spec.maxSpeed || 2.4; this.turnRate = spec.turnRate || 5;
     this.radius = 0.62; this.cutRadius = spec.cutRadius || 0.62;
     this.x = 0; this.z = 0; this.a = 0; this.v = 0;
     // stats for upcoming modules (fuel, blades, engine) live here
