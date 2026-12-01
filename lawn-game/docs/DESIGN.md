@@ -162,7 +162,9 @@ Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
   ticks extras to buy: a treat for the cat (given to it at home, it eats and purrs),
   a spare petrol can, nitro. Nothing is free any more; extras only while money lasts.
 - **No fridge at the start (user, 2026-12-01).** Supper is delivered (takeout, dearer);
-  buying the fridge switches to cheaper groceries.
+  buying the fridge switches to cheaper groceries: the gardener cooks at home.
+- **Later: cooking minigames (user, 2026-12-01).** Once the fridge is bought, cooking
+  supper can be a small minigame (chop, stir, time the stove).
 - **Cozy (user, 2026-12-01).** Visible doors (front door with doormat and coat hooks, the
   half-raised garage door), a wood stove with a fire; the cat sleeps in its basket by the
   stove, mostly in winter. Warm light, fairy lights, wallpaper, pictures, books, plants.
