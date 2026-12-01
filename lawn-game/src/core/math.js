@@ -36,5 +36,13 @@ B.math = (() => {
   const lerp = (a, b, t) => a + (b - a) * t;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const wrapAngle = d => Math.atan2(Math.sin(d), Math.cos(d));
-  return { norm3, cross, sub3, dot3, mul, perspective, ortho, lookAt, modelMat, lerp, clamp, wrapAngle };
+  // integer hash -> 0..1 and smooth 2D value noise; pure integer maths so a Rust
+  // port gives the same numbers
+  const hash2 = (x, y, seed) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 2246822519);
+    h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const noise2 = (x, y, seed) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed), c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+  return { hash2, noise2, norm3, cross, sub3, dot3, mul, perspective, ortho, lookAt, modelMat, lerp, clamp, wrapAngle };
 })();

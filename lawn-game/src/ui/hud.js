@@ -59,6 +59,28 @@ B.Hud = class {
       t.fillRect(x + 10 + i * 5, y + 2, 4, 5);
     }
   }
+  // a gasoline gauge: half dial E..F, red reserve zone, needle, pump icon
+  gasGauge(t, cx, cy, f, blink) {
+    const R = 22, px = (x, y, c) => { t.fillStyle = c; t.fillRect(Math.round(x), Math.round(y), 1, 1); };
+    for (let a = 0; a <= 180; a += 2) {
+      const q = Math.PI - a / 180 * Math.PI, red = a < 45;
+      const col = red ? (blink ? '#f08a6a' : '#b8524a') : '#c9c5e6';
+      px(cx + Math.cos(q) * R, cy - Math.sin(q) * R, col);
+      if (red) px(cx + Math.cos(q) * (R - 1), cy - Math.sin(q) * (R - 1), col);
+    }
+    for (let i = 0; i <= 4; i++) {
+      const q = Math.PI - i / 4 * Math.PI;
+      for (let r = R - 4; r <= R - 2; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c9c5e6');
+    }
+    this.text(t, 'E', cx - R - 2, cy - 2, 1, '#e8a48c', null);
+    this.text(t, 'F', cx + R - 3, cy - 2, 1, this.INK, null);
+    const q = Math.PI - Math.max(0, Math.min(1, f)) * Math.PI;
+    for (let r = 0; r <= R - 5; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#f3dc9a');
+    this.disc(t, cx, cy, 2, '#e2b84a');
+    // little pump under the hub
+    t.fillStyle = '#c4553f'; t.fillRect(cx - 3, cy + 4, 5, 6); t.fillRect(cx + 2, cy + 5, 2, 1); t.fillRect(cx + 3, cy + 6, 1, 3);
+    t.fillStyle = '#f2efe6'; t.fillRect(cx - 2, cy + 5, 3, 2);
+  }
   button(t, id, label, cx, y, w, primary) {
     const x = Math.round(cx - w / 2), h = 20;
     this.panel(t, x, y, w, h, primary ? '#e2b84a' : 'rgba(255,255,255,0.08)', primary ? '#f3dc9a' : this.LINE);
@@ -75,28 +97,26 @@ B.Hud = class {
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
-    // progress pill, top centre
-    const pw = 86, ph = 24, px = Math.round(W / 2 - pw / 2), py = 6;
-    this.panel(t, px, py, pw, ph, this.PANEL, this.LINE);
-    this.textC(t, pct + '%', W / 2, py + 5, 2, this.INK, null);
-    const bw = pw - 12, fill = Math.round(bw * pct / 100);
-    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(px + 6, py + ph - 4, bw, 1);
-    t.fillStyle = '#e2b84a'; t.fillRect(px + 6, py + ph - 4, fill, 1);
-    // the job under the pill: when the client wants it (by the sun) and the pay
-    if (v.contract && v.phase === 'play') {
+    // two equal corner panels: the job on the left, the fuel gauge on the right
+    const PW = 104, PH = 42, M = 6, lx = M, rx = W - M - PW, py = M;
+    this.panel(t, lx, py, PW, PH, this.PANEL, this.LINE);
+    this.text(t, pct + '%', lx + 8, py + 5, 1, this.INK, null);
+    const bx0 = lx + 8 + this.textW('100%', 1) + 6, bw = lx + PW - 8 - bx0, fill = Math.round(bw * pct / 100);
+    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(bx0, py + 8, bw, 3);
+    t.fillStyle = '#e2b84a'; t.fillRect(bx0, py + 8, fill, 3);
+    if (v.contract) {
       const c = v.contract, s1 = this.S.by[c.deadlineId], s2 = String(c.base);
-      const w1 = this.textW(s1, 1), w2 = this.textW(s2, 1);
-      const tw = w1 + 10 + w2 + 9 + 12 + 34, x0 = Math.round(W / 2 - tw / 2), y0 = py + ph + 6;
-      this.text(t, s1, x0, y0 - 1, 1, this.INK, this.SHADE);
-      const x1 = x0 + w1 + 10;
-      this.text(t, s2, x1, y0 - 1, 1, this.INK, this.SHADE);
-      this.coin(t, x1 + w2 + 3, y0);
-      this.fuelGauge(t, x1 + w2 + 9 + 12, y0 - 1, v.fuel, blink);
+      this.text(t, s1, lx + 8, py + 19, 1, '#d6d2e6', null);
+      this.text(t, s2, lx + 8, py + 30, 1, this.INK, null);
+      this.coin(t, lx + 8 + this.textW(s2, 1) + 3, py + 31);
     }
-    // low or empty tank: offer the can (bottom centre, where the hint lives)
-    if (v.mode === 'mow' && v.phase === 'play' && low) {
-      if (v.fuel <= 0) this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
-      this.button(t, 'refuel', this.S.refuel, W / 2, H - 38, 96, true);
+    this.panel(t, rx, py, PW, PH, this.PANEL, this.LINE);
+    this.gasGauge(t, rx + PW / 2, py + 30, v.fuel, blink);
+    if (v.mode === 'mow' && v.phase === 'play' && v.fuel < 1) this.buttons.push({ id: 'refuel', x: rx, y: py, w: PW, h: PH });
+    // an empty tank says so in the middle and points at the gauge
+    if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
+      this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
+      this.textC(t, this.S.tapGauge, W / 2, H - 38, 1, '#f3dc9a', this.SHADE);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);

@@ -146,8 +146,8 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 
 ## 11. Visual direction (agreed so far)
 
-- The mower model should be more detailed and charming: seat, steering wheel,
-  engine hood, grass catcher, headlights, real wheels.
+- The player starts with the small boxy mower. A better, more detailed ride-on mower
+  (hood, headlights, steering wheel, grass catcher) is a later upgrade in the shop.
 
 - 3D geometry with pixel-sized marks painted into materials, not a screen pixel filter.
 - Monet palette: warm yellow light, lilac/violet shadows, broken colour dabs.
@@ -158,6 +158,8 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 ## 12. Controls and accessibility
 
 - Drag anywhere to drive (floating joystick); keyboard/gamepad on PC.
+- HUD: two equal corner panels — job progress, deadline and pay on the left; a gasoline
+  gauge (needle dial, tap it to refuel) on the right. The middle of the screen stays free.
 - Base UI language for menus is English; az/ru are translations (menus in English come later).
 - Big UI, no pinch-zoom, no tiny targets. Language follows the system (az/ru/en).
 - Must run on low-end phones (reference: Redmi 8); automatic quality steps.

@@ -17,9 +17,12 @@ B.modes.mow = {
     j.grow = Math.min(1, j.grow + dt * 0.8);
     if (j.phase === 'play') j.t += dt;
     const pw = j.phase === 'play' ? B.machine.power(m) : 1;
-    const steer = { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw };
+    // long grass is heavy work: slower, thirstier
+    const hh = grass.heightAt(m.x + m.fx * 0.6, m.z + m.fz * 0.6);
+    j.load = B.math.lerp(j.load || 1, Math.max(1, hh / 0.45), 1 - Math.exp(-dt * 5));
+    const steer = { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw / (1 + 0.7 * (j.load - 1)) };
     const hit = m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && pw > 0);
-    if (j.phase === 'play') B.machine.step(g, m, dt);
+    if (j.phase === 'play') B.machine.step(g, m, dt, j.load);
     if (hit && hit !== j.touching) {               // a new contact, not leaning on the same thing
       g.emit('bump', hit);
       if (hit.kind === 'bed' && j.phase === 'play' && Math.abs(m.v) > 0.6) { j.flowers++; g.emit('flowers', j.flowers); }

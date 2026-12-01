@@ -169,32 +169,39 @@ B.buildShaders = function (cfg) {
 
   // ---- tall grass: stacked shells, each mark a tuft of its own height
   const GRASS_VS = `#version 300 es
-  in vec3 aPos; uniform mat4 uVP; uniform float uLayer; uniform float uH; out vec3 vW;
-  void main(){ vec3 w=aPos; w.y=uLayer*uH; vW=w; gl_Position=uVP*vec4(w,1.); }`;
+  in vec3 aPos; uniform mat4 uVP; uniform float uLayer; uniform vec2 uY; out vec3 vW;
+  void main(){ vec3 w=aPos; w.y=mix(uY.x,uY.y,uLayer); vW=w; gl_Position=uVP*vec4(w,1.); }`;
+  // each 10 cm cell has its own height (mask alpha), each mark its own tuft within it
   const GRASS_FS = COMMON + `
   in vec3 vW; out vec4 o;
-  uniform sampler2D uMask; uniform vec2 uLawn; uniform float uLayer; uniform vec3 uMower; uniform float uGrow;
+  uniform sampler2D uMask; uniform vec2 uLawn; uniform vec3 uMower; uniform float uGrow;
+  uniform vec2 uLean; uniform float uFlowers; uniform float uHMax;
   void main(){
-    vec2 p=vW.xz;
-    float k=uLayer*uLayer;
-    float g=gust(p);
-    // sway, gust push and lean away from the mower; tops move in whole marks
-    p += vec2(sin(uTime*1.3+p.y*.45+p.x*.2), cos(uTime*1.05+p.x*.4-p.y*.15)*.6)*.06*k;
-    p += vec2(.86,.5)*g*.16*k;
+    vec2 p=vW.xz; float y=vW.y;
+    vec4 m0=texture(uMask,(p+uLawn)/(2.*uLawn));
+    float H=max(m0.a*uHMax,.05), k=clamp(y/H,0.,1.); k*=k;
+    float tall=H/.42, g=gust(p);
+    // sway, gust push, wind-laid lean and parting around the mower; tops move in whole marks
+    p += vec2(sin(uTime*1.3+p.y*.45+p.x*.2), cos(uTime*1.05+p.x*.4-p.y*.15)*.6)*.06*k*tall;
+    p += vec2(.86,.5)*g*.16*k*tall + uLean*.3*k*tall;
     vec2 d=p-uMower.xz; float dl=length(d);
     if(dl<1.2) p+=d/max(dl,.01)*(1.2-dl)*.28*k;
     ivec2 cc=ivec2(floor(p/MARK));
     vec2 sp=(vec2(cc)+.5)*MARK;
     vec4 mm=texture(uMask,(sp+uLawn)/(2.*uLawn));
     if(mm.r>.5||mm.b>.5) discard;
-    vec4 m=marks(cc);
-    float h=m.a*uGrow;
-    if(h<uLayer) discard;
-    float sh=shadowAt(vec3(sp.x,vW.y,sp.y));
-    float v=lightV(vec3(0,1,0),sh)*(.3+.82*uLayer*uLayer)+.12*mk(m,0)+.1*(h-.7)+.05+.2*g*uLayer;
-    vec3 c=brk(PICK(GRS,7,v),m,sh*uLayer*1.3,1.);
-    // poppies and cornflowers in the long grass
-    if(m.a>.985 && uLayer>.8) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.55,.56,.86);
+    // wind-laid lawns: look the marks up along long straight streaks instead of swirls
+    vec4 m = dot(uLean,uLean)>.1 ? marks(ivec2(floor(vec2(dot(sp,uLean)*.22, dot(sp,vec2(-uLean.y,uLean.x)))/MARK))) : marks(cc);
+    float th=mm.a*uHMax*(.55+.45*m.a)*uGrow;          // this tuft's height
+    if(th<y) discard;
+    float rel=y/max(th,.01);
+    float sh=shadowAt(vec3(sp.x,y,sp.y));
+    float lv=min(1.,y/.42)*.75+rel*.25;               // short tufts stay darker, as before
+    float v=lightV(vec3(0,1,0),sh)*(.3+.82*lv*lv)+.12*mk(m,0)+.1*(th/.42-.7)+.05+.2*g*lv;
+    vec3 c=brk(PICK(GRS,7,v),m,sh*lv*1.3,1.);
+    // poppies, cornflowers and pale seed heads at the tips of long grass
+    if(m.a>1.-uFlowers && rel>.86) c = m.r>.66 ? vec3(.86,.36,.3) : (m.r>.33 ? vec3(.55,.56,.86) : vec3(.93,.86,.62));
+    else if(H>.6 && rel>.93 && m.g>.75) c=mix(c,vec3(.9,.82,.56),.6);
     o=vec4(canvas(c),1.);
   }`;
 

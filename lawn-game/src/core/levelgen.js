@@ -12,6 +12,9 @@
 //   bushes:[{x, y, z, r, seed}],          decoration outside the lawn
 //   pond:  {x, z, rx, rz} | null,
 //   gate:  {x, w}                          gap in the near fence
+//   growth:{style, base, lean, patches:[{x, z, r, h}]}
+//          how overgrown the lawn is: style 'swirl'|'tussock'|'patchy'|'laid'|'meadow',
+//          base height (m), wind-laid direction, knee-high patches (h in m)
 // }
 B.levelgen = (() => {
   function generate(seed, opts = {}) {
@@ -54,6 +57,16 @@ B.levelgen = (() => {
       for (let i = 0; i < 5; i++) L.bushes.push({ x: sx * (3 + i * 2.1 + r.range(0, 0.4)), y: 0.42, z: fz + 1.2 + r.range(0, 0.5), r: r.range(0.7, 0.9), seed: r.int(1, 1e6) });
       for (let i = 0; i < 4; i++) L.bushes.push({ x: sx * (fx + 1.0 + r.range(0, 0.3)), y: 0.4, z: -hz + 2 + i * 4 + r.next(), r: r.range(0.65, 0.85), seed: r.int(1, 1e6) });
       if (L.pond) for (let i = 0; i < 3; i++) L.bushes.push({ x: sx * (L.pond.rx + 0.2 + r.range(0, 0.6)), y: 0.25, z: L.pond.z + r.range(-1, 1), r: r.range(0.4, 0.55), seed: r.int(1, 1e6) });
+    }
+    // how the grass has grown since the last cut
+    const styles = ['swirl', 'tussock', 'patchy', 'laid', 'meadow'];
+    const style = opts.growth || styles[r.int(0, styles.length - 1)];
+    const la = r.range(0, 6.283);
+    L.growth = { style, base: r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
+    const np = r.int(1, 3);
+    for (let i = 0, tries = 0; i < np && tries < 30; tries++) {
+      const x = r.range(-hx + 2, hx - 2), z = r.range(-hz + 2, hz - 3), rad = r.range(1.2, 2.4);
+      if (Math.hypot(x - L.start.x, z - L.start.z) > rad + 2) { L.growth.patches.push({ x, z, r: rad, h: r.range(0.7, 0.9) }); i++; }
     }
     return L;
   }

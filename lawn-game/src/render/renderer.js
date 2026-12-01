@@ -9,7 +9,7 @@ B.Renderer = class {
       grass: this.compile(S.GRASS_VS, S.GRASS_FS), part: this.compile(S.PART_VS, S.PART_FS) };
     this.marks = this.tex(512, B.paint.paintMarks(512, 4242), gl.NEAREST);
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
-    this.mowerMesh = this.upload(B.meshes.mower());
+    this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
     this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
@@ -86,6 +86,14 @@ B.Renderer = class {
     if (this.mask) gl.deleteTexture(this.mask);
     this.mask = this.tex(0, null, gl.NEAREST, g.grass.nx, g.grass.nz);
     g.grass.dirty = true;
+    // the tall-grass pass only covers the knee-high patches
+    this.free(this.tallQ);
+    const tq = [];
+    for (const p of L.growth.patches) tq.push(...B.meshes.plane(Math.max(-L.lawn.hx, p.x - p.r), Math.max(-L.lawn.hz, p.z - p.r), Math.min(L.lawn.hx, p.x + p.r), Math.min(L.lawn.hz, p.z + p.r)));
+    this.tallQ = tq.length ? this.upload(tq, true) : null;
+    const G = L.growth.style;
+    this.lean = G === 'laid' ? L.growth.lean : [0, 0];
+    this.flowers = G === 'meadow' ? 0.06 : 0.016;
     this.pond = L.pond ? [L.pond.x, L.pond.z, L.pond.rx, L.pond.rz] : [0, -999, 0.01, 0.01];
     this.staticShadowFrames = 0; this.levelVersion = g.levelVersion;
   }
@@ -143,6 +151,7 @@ B.Renderer = class {
     if (!this.shadowSun || B.math.dot3(this.shadowSun, this.shadowDir) < 0.99995) {
       this.shadowSun = this.shadowDir; this.sunVP1 = this.sunVP(0, 0, 30, 45); this.staticShadowFrames = 0;
     }
+    this.mowerMesh = this.mowerMeshes[g.mower.model] || this.mowerMeshes.starter;
     const m = g.mower, model = M.modelMat(m.x, 0, m.z, m.a);
     this.sunVP2 = this.sunVP(m.x, m.z, 2.6, 12);
     this.drawShadow(this.sh2, this.sunVP2, [[this.mowerMesh, model]]);
@@ -167,9 +176,20 @@ B.Renderer = class {
 
     this.bindCommon(P.grass, vp, g);
     gl.uniform1f(P.grass.u.uGrow, g.job ? g.job.grow : 1);
-    gl.uniform1f(P.grass.u.uH, this.cfg.grassH);
+    gl.uniform1f(P.grass.u.uHMax, B.GRASS_HMAX);
+    gl.uniform2fv(P.grass.u.uLean, this.lean); gl.uniform1f(P.grass.u.uFlowers, this.flowers);
+    // pass 1: the whole lawn up to the ordinary grass height; pass 2: tall patches above it
+    const gr = g.grass, h0 = Math.min(gr.tallMax, Math.max(0.42, gr.baseMax));
+    const n1 = Math.round(shells * Math.max(1, h0 / 0.5));
+    gl.uniform2f(P.grass.u.uY, 0, h0);
     gl.bindVertexArray(this.lawnQ.vao);
-    for (let i = 1; i <= shells; i++) { gl.uniform1f(P.grass.u.uLayer, i / shells); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    for (let i = 1; i <= n1; i++) { gl.uniform1f(P.grass.u.uLayer, i / n1); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    if (this.tallQ && gr.tallMax > h0 + 0.04) {
+      const n2 = Math.max(2, Math.ceil(shells * (gr.tallMax - h0) / 0.42));
+      gl.uniform2f(P.grass.u.uY, h0, gr.tallMax);
+      gl.bindVertexArray(this.tallQ.vao);
+      for (let i = 1; i <= n2; i++) { gl.uniform1f(P.grass.u.uLayer, i / n2); gl.drawArrays(gl.TRIANGLES, 0, this.tallQ.n); }
+    }
 
     const parts = g.particles.list;
     if (parts.length) {

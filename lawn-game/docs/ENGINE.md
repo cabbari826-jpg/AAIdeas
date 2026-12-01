@@ -62,6 +62,14 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 Each one is pure data + step functions, ticked by `Game` at the fixed step, and
 each has its own entry in `src/manifest.txt`.
 
+## Grass growth (v0.9)
+
+`LevelData.growth = {style, base, lean, patches}`; `GrassField` stores each cell's height in the A byte
+(0..255 = 0..`B.GRASS_HMAX` m). Styles: swirl, tussock, patchy, laid (wind-laid streaks), meadow.
+Tall grass slows the mower and burns more fuel (`job.load`). Rendering: shells over the whole lawn up to the
+ordinary height, plus extra shells only over the bounding boxes of tall patches.
+Mower models: `mower.model = 'starter' | 'deluxe'` (deluxe = later shop upgrade; debug `#model=deluxe`).
+
 ## Mode stack
 
 `game.setMode(name)` starts a job from scratch. `game.pushMode(name)` runs a minigame on top of it and `game.popMode()` returns to the job exactly where it was.

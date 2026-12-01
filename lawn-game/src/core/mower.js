@@ -7,6 +7,7 @@ B.Mower = class {
     this.x = 0; this.z = 0; this.a = 0; this.v = 0;
     // stats for upcoming modules (fuel, blades, engine) live here
     this.fuel = 1; this.blade = 1; this.engine = 1;
+    this.model = spec.model || 'starter';   // 'starter' | 'deluxe' (shop upgrade)
   }
   place(p) { this.x = p.x; this.z = p.z; this.a = p.a; this.v = 0; }
   get fx() { return Math.sin(this.a); }
