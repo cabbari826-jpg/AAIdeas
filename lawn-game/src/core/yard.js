@@ -26,6 +26,15 @@ B.modes.yard = {
   enter(g) {
     const L = g.level, sp = g.opts.spawn || {};
     g.grass.reset(); g.particles.clear();
+    // the yard remembers what was mown; each night about 40% of the cut grass grows back
+    const Y = g.yardLawn;
+    if (Y && Y.cells.length === g.grass.cells.length) {
+      const c = g.grass.cells, days = g.cal.day - Y.day;
+      c.set(Y.cells);
+      if (days > 0) for (let k = 0; k < c.length; k += 4) if (c[k] && B.math.hash2(k >> 2, g.cal.day, 77) < 1 - Math.pow(0.6, days)) c[k] = 0;
+      g.grass.recount(); g.grass.dirty = true;
+    }
+    g.yardLawn = { day: g.cal.day, cells: g.grass.cells };   // the live field, kept between visits
     g.mowerHere = g.mowerIn === 'yard';
     if (g.mowerHere) { const p = sp.mower || g.yardMower || [L.start.x, L.start.z, L.start.a]; g.mower.place({ x: p[0], z: p[1], a: p[2] }); } else g.mower.place({ x: 99, z: 99, a: 0 });
     g.walker = g.walker || new B.Walker(); g.control = sp.ride && g.mowerHere ? 'mower' : 'foot';

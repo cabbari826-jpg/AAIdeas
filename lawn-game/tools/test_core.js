@@ -61,8 +61,14 @@ console.log('levelgen deterministic:', L1 === L2);
   for (let i = 0; i < 400 && g.modeName === 'yard'; i++) g.update(1 / 60, { steer: { x: (2.2 - g.mower.x) * 10, y: -20, mag: 1 } });
   console.log('drive back in ->', g.modeName, g.control, g.mowerIn, 'cut in yard before', g.grass.cut === undefined ? '-' : 'ok');
   if (g.modeName !== 'home' || g.mowerIn !== 'home') ok = false;
+  // the yard keeps its stripes between visits, and some grass grows back overnight
+  g.goYard({ walker: [0, 0, 0] }, false); const cutBefore = g.grass.cut;
+  g.goHome(0.5); g.goYard({ walker: [0, 0, 0] }, false); const cutSame = g.grass.cut;
+  g.cal.advance(); g.goYard({ walker: [0, 0, 0] }, false); const cutNext = g.grass.cut;
+  console.log('yard cut cells', cutBefore, '-> same day', cutSame, '-> next day', cutNext);
+  if (!(cutBefore > 0) || cutSame !== cutBefore || !(cutNext < cutBefore && cutNext > 0)) ok = false;
   g.goHome(0.06);
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
-  if (g.cal.day !== 31 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;
+  if (g.cal.day !== 32 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;
 }
 process.exit(ok && L1 === L2 ? 0 : 1);
