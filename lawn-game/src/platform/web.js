@@ -69,6 +69,7 @@
       if (e.type === 'milestone') buzz(12);
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
       else if (e.type === 'finishing') hud.dirty = true;
+      else if (e.type === 'flowers') buzz(40);
     }
   }
 
@@ -84,7 +85,7 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
   let last = performance.now(), frames = 0, fpsT = 0, wall = 0;
@@ -94,7 +95,7 @@
     game.update(dt, readInput());
     handleEvents();
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t,
+    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout,
       showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {

@@ -50,8 +50,11 @@ def art(rows, top):
     bits = [int(r[::-1].replace("#", "1").replace(".", "0"), 2) for r in rows]
     return [len(rows[0]), [0] * top + bits + [0] * (11 - top - len(rows))]
 # schwa drawn by hand so it does not read as "a" at 1x
-glyphs["ə"] = art(["..####.", ".....##", "#######", "##...##", ".#####."], 3)
+glyphs["ə"] = art([".###...", "....##.", ".....##", "#######", "##...##", ".#####."], 2)
 glyphs["Ə"] = art([".#####.", "##...##", ".....##", "#######", "##...##", "##...##", ".#####."], 1)
+# capital umlauts: the font squeezes them to lowercase height; redraw at 6 rows with dots above the cap line
+glyphs["Ö"] = art([".##.##.", ".......", ".#####.", "##...##", "##...##", "##...##", "##...##", ".#####."], 0)
+glyphs["Ü"] = art([".##.##.", ".......", "##...##", "##...##", "##...##", "##...##", "##...##", ".#####."], 0)
 json.dump(glyphs, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
 for ch in (sys.argv[3] if len(sys.argv) > 3 else ""):
     w, rows = glyphs[ch]; print(ch, w)

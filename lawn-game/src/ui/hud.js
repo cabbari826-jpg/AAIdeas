@@ -30,11 +30,23 @@ B.Hud = class {
   }
   ring(t, cx, cy, r, col) { t.fillStyle = col; for (let a = 0; a < 360; a += 3) { const q = a * Math.PI / 180; t.fillRect(Math.round(cx + Math.cos(q) * r), Math.round(cy + Math.sin(q) * r), 1, 1); } }
   disc(t, cx, cy, r, col) { t.fillStyle = col; for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); t.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+  // a pixel coin: the game's money
+  coin(t, x, y) {
+    this.disc(t, x + 3, y + 3, 3, '#a8782a'); this.disc(t, x + 3, y + 3, 2, '#e2b84a');
+    t.fillStyle = '#f6e3a4'; t.fillRect(x + 2, y + 2, 1, 2);
+  }
+  // "label ... value (coin)" across a card row
+  money(t, label, v, x, w, y, col, sign) {
+    this.text(t, label, x, y - 1, 1, col, null);
+    const s = (sign && v > 0 ? '+' : '') + v;
+    this.text(t, s, x + w - 9 - this.textW(s, 1), y - 1, 1, col, null);
+    this.coin(t, x + w - 7, y);
+  }
   static fmtTime(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   // view = { w, h, progress, phase, doneT, jobTime, showHint, stick: {ox,oy,x,y}|null }
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
-    const key = [pct, v.phase, v.showHint, v.w, v.h].join();
+    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
@@ -46,6 +58,15 @@ B.Hud = class {
     const bw = pw - 12, fill = Math.round(bw * pct / 100);
     t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(px + 6, py + ph - 4, bw, 1);
     t.fillStyle = '#e2b84a'; t.fillRect(px + 6, py + ph - 4, fill, 1);
+    // the job under the pill: when the client wants it (by the sun) and the pay
+    if (v.contract && v.phase === 'play') {
+      const c = v.contract, s1 = this.S.by[c.deadlineId], s2 = String(c.base);
+      const tw = this.textW(s1, 1) + 10 + this.textW(s2, 1) + 9, x0 = Math.round(W / 2 - tw / 2), y0 = py + ph + 6;
+      this.text(t, s1, x0, y0 - 1, 1, this.INK, this.SHADE);
+      const x1 = x0 + this.textW(s1, 1) + 10;
+      this.text(t, s2, x1, y0 - 1, 1, this.INK, this.SHADE);
+      this.coin(t, x1 + this.textW(s2, 1) + 3, y0);
+    }
     if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
@@ -55,11 +76,17 @@ B.Hud = class {
     }
     if (v.phase === 'done' && v.doneT > 1.0) {
       t.globalAlpha = Math.min(1, (v.doneT - 1.0) * 3);
-      const sub = this.S.sub + B.Hud.fmtTime(v.jobTime);
-      const cw = Math.max(this.textW(this.S.done, 2), this.textW(sub, 1)) + 32, chh = 86, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+      const sub = this.S.sub + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
+      const cw = Math.max(this.textW(this.S.done, 2) + 32, 176), rows = P.lines.length, rh = 11;
+      const chh = 52 + rows * rh + 16 + 30, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
       this.textC(t, this.S.done, W / 2, cy + 12, 2, this.INK, null);
-      this.textC(t, sub, W / 2, cy + 36, 1, '#d6d2e6', null);
+      this.textC(t, sub, W / 2, cy + 34, 1, '#d6d2e6', null);
+      // the pay slip: base, bonus or late cut, flower damage, total
+      const lx = cx + 20, lw = cw - 40; let y = cy + 50;
+      for (const l of P.lines) { this.money(t, this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' ? this.INK : '#b8d68a'), l.id !== 'pay'); y += rh; }
+      t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
+      this.money(t, this.S.total, P.total, lx, lw, y, '#f3dc9a', false);
       // two equal buttons: replay this lawn, or a new generated one
       const bw2 = 76, bh = 20, gap = 8, by = cy + chh - bh - 10, bx1 = Math.round(W / 2 - bw2 - gap / 2), bx2 = Math.round(W / 2 + gap / 2);
       this.panel(t, bx1, by, bw2, bh, 'rgba(255,255,255,0.08)', this.LINE);

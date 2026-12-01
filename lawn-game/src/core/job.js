@@ -8,14 +8,19 @@ B.modes.mow = {
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
-    g.job = { phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0 };
+    g.job = { phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, touching: null, payout: null };
+    g.contract = B.contract.make(g.level, g.grass, g.day);
   },
   update(g, dt, input) {
     const j = g.job, m = g.mower, grass = g.grass;
     j.grow = Math.min(1, j.grow + dt * 0.8);
     if (j.phase === 'play') j.t += dt;
     const hit = m.step(dt, input.steer, g.level.lawn, g.obstacles, j.phase === 'play');
-    if (hit) g.emit('bump', hit);
+    if (hit && hit !== j.touching) {               // a new contact, not leaning on the same thing
+      g.emit('bump', hit);
+      if (hit.kind === 'bed' && j.phase === 'play' && Math.abs(m.v) > 0.6) { j.flowers++; g.emit('flowers', j.flowers); }
+    }
+    j.touching = hit;
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
       grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip);
@@ -25,7 +30,11 @@ B.modes.mow = {
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
-      if (!left) { j.phase = 'done'; j.doneT = 0; g.emit('done', { time: j.t }); }
+      if (!left) {
+        j.phase = 'done'; j.doneT = 0;
+        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, endFrac: g.day.frac });
+        g.emit('done', { time: j.t, payout: j.payout });
+      }
     } else j.doneT += dt;
   },
   overview(g) { return g.job.phase !== 'play'; },

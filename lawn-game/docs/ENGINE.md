@@ -53,7 +53,7 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 | Module | Core file | What it holds |
 |---|---|---|
 | Sun / day cycle (**done, v0.6**) | `core/sun.js` | `DayClock {t, dayStart, dayEnd}` from season + level; sun direction, light colour and shadow length are derived from it. Renderer reads light direction, shadow direction, tint and sky colour from `game.day.state`; the big shadow map is redrawn only when the sun has moved ~0.6°. Winter = shorter, lower day. No on-screen clock. Debug: `#sun=0..1`, `#season=winter`. |
-| Jobs and pay | `core/contract.js` | `Contract {client, deadlineSun, basePay, bonuses, deductions}`; evaluated on `done` into a `Payout` record. |
+| Jobs and pay (**done, v0.7**) | `core/contract.js` | `Contract {base, deadline, deadlineId, flowerCost}` made from the lawn size and the day length; the deadline is a named sun position (late morning, noon, evening, sunset). On `done` it becomes `Payout {lines, total}`: base, on-time bonus +25% or late cut -20%, flower-bed hits -3 each (max -40%), never below half the base. Debug: `#done=2&flowers=N&late=1`. |
 | Character on foot | `core/walker.js` | `Walker {x, z, a, speed}` with the same steer input and collision as the mower. |
 | Vehicle mounting | `core/control.js` | which body the input drives (`mower` or `walker`); `mount`/`dismount` events; camera follows the active body. |
 | Interactions | `core/interact.js` | `Interactable {id, kind, x, z, r, action}` list inside LevelData; nearest one in reach shows the context button; `interact` event goes to the owning mode. |
