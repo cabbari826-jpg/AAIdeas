@@ -67,6 +67,20 @@ console.log('levelgen deterministic:', L1 === L2);
   g.cal.advance(); g.goYard({ walker: [0, 0, 0] }, false); const cutNext = g.grass.cut;
   console.log('yard cut cells', cutBefore, '-> same day', cutSame, '-> next day', cutNext);
   if (!(cutBefore > 0) || cutSame !== cutBefore || !(cutNext < cutBefore && cutNext > 0)) ok = false;
+  // a save and a fresh game restore the yard's stripes and the doors
+  // colourings: recolour the rug twice and the bed once, walk up to the rug and see it offered
+  g.goHome(0.5); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'bed');
+  const pcStyle = B.modes.home.restyle(g, 'pc'), sofaStyle = B.modes.home.restyle(g, 'sofa');
+  g.walker.place(-2.6, 1.2, 0); g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  console.log('style', JSON.stringify(g.style), 'room', JSON.stringify(g.level.home.style), 'near', g.near, 'pc', pcStyle, 'unowned sofa', sofaStyle);
+  if (g.style.rug !== 2 || g.style.bed !== 1 || g.level.home.style.rug !== 2 || pcStyle || sofaStyle || g.near !== 'style:rug') ok = false;
+  g.goHome(0.5); g.doors.entry = true;
+  const sv = JSON.parse(JSON.stringify(g.serialize(), (k, v) => v instanceof Uint8Array ? Array.from(v) : v));
+  sv.cells = new Uint8Array(sv.cells); if (sv.yard) sv.yard.bits = new Uint8Array(sv.yard.bits);
+  const g2 = new B.Game(1); g2.restore(sv); g2.goYard({ walker: [0, 0, 0] }, false);
+  console.log('restored yard cut', g2.grass.cut, '(was', cutNext + ')', 'doors', JSON.stringify(g2.doors));
+  if (g2.grass.cut !== cutNext || !g2.doors.entry) ok = false;
+  g2.goHome(0.5); console.log('restored style', JSON.stringify(g2.level.home.style)); if (g2.level.home.style.rug !== 2) ok = false;
   g.goHome(0.06);
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
   if (g.cal.day !== 32 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;

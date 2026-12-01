@@ -193,6 +193,7 @@ B.meshes = (() => {
     m.box(3.85, 0.45, -3.35, 1.5, 0.08, 0.5, [0.55, 0.4, 0.26]);                      // workbench
     for (const sx of [-1, 1]) m.box(3.85 + sx * 0.65, 0.22, -3.35, 0.08, 0.44, 0.44, [0.45, 0.32, 0.22]);
     m.box(3.5, 0.55, -3.35, 0.3, 0.12, 0.2, [0.7, 0.3, 0.24]); m.box(4.2, 0.53, -3.3, 0.28, 0.08, 0.12, [0.5, 0.52, 0.5]);
+    STY = H.style || {};
     for (const id of H.owned) { const f = B.furniture.item(id); if (f && ITEMS[id]) ITEMS[id](m, f); }
     // empty places where something can be bought: a light taped outline on the floor
     for (const f of B.furniture.forSale(H.owned)) {
@@ -202,13 +203,16 @@ B.meshes = (() => {
     }
   }
   // furniture, each built in its slot (see core/furniture.js)
+  let STY = {};   // the colourings of the room being built
+  const pal = id => B.STYLES[id][STY[id] || 0] || B.STYLES[id][0];
   const ITEMS = {
     bed(m, f) {
-      const x = f.x, z = f.z;
+      const x = f.x, z = f.z, P = pal('bed');
       m.box(x, 0.18, z, f.w, 0.26, f.d, [0.5, 0.36, 0.25]);
       m.box(x, 0.36, z + 0.1, f.w - 0.1, 0.12, f.d - 0.3, [0.92, 0.9, 0.84]);
-      m.box(x, 0.43, z + 0.35, f.w - 0.06, 0.06, f.d - 0.75, [0.42, 0.55, 0.7]);           // blanket
-      m.box(x, 0.45, z - f.d / 2 + 0.3, f.w - 0.5, 0.1, 0.32, [0.98, 0.96, 0.9]);          // pillow
+      m.box(x, 0.43, z + 0.35, f.w - 0.06, 0.06, f.d - 0.75, P[0]);           // blanket
+      m.box(x, 0.465, z - 0.38, f.w - 0.04, 0.02, 0.12, P[1]);                          // its turned-down hem
+      m.box(x, 0.45, z - f.d / 2 + 0.3, f.w - 0.5, 0.1, 0.32, P[1]);          // pillow
       m.box(x, 0.55, z - f.d / 2 + 0.04, f.w, 0.6, 0.08, [0.45, 0.32, 0.22]);             // headboard
     },
     kitchen(m, f) {
@@ -252,12 +256,13 @@ B.meshes = (() => {
       for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; m.box(f.x + Math.cos(a) * 0.26, 0.08, f.z + Math.sin(a) * 0.26, 0.12, 0.16, 0.08, c, -a); }
       m.box(f.x, 0.05, f.z, 0.46, 0.06, 0.46, [0.86, 0.5, 0.46]);
     },
-    bowl(m, f) { m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, [0.6, 0.6, 0.62]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, [0.6, 0.42, 0.28]); },
+    bowl(m, f) { const P = pal('bowl'); m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, P[0]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, P[1]); },
     fancyBowl(m, f) { m.box(f.x, 0.05, f.z, 0.3, 0.09, 0.3, [0.3, 0.5, 0.72]); m.box(f.x, 0.1, f.z, 0.22, 0.02, 0.22, [0.85, 0.78, 0.6]); m.box(f.x, 0.06, f.z + 0.16, 0.08, 0.04, 0.02, [0.95, 0.85, 0.4]); },
     rug(m, f) {
-      m.box(f.x, 0.015, f.z, f.w, 0.02, f.d, [0.66, 0.3, 0.26]);
-      m.box(f.x, 0.022, f.z, f.w - 0.3, 0.02, f.d - 0.3, [0.86, 0.66, 0.36]);
-      m.box(f.x, 0.028, f.z, f.w - 0.7, 0.02, f.d - 0.7, [0.4, 0.5, 0.62]);
+      const P = pal('rug');
+      m.box(f.x, 0.015, f.z, f.w, 0.02, f.d, P[0]);
+      m.box(f.x, 0.022, f.z, f.w - 0.3, 0.02, f.d - 0.3, P[1]);
+      m.box(f.x, 0.028, f.z, f.w - 0.7, 0.02, f.d - 0.7, P[2]);
     },
     ball(m, f) { m.box(f.x, 0.07, f.z, 0.14, 0.14, 0.14, [0.9, 0.3, 0.3], 0.6); m.box(f.x, 0.07, f.z, 0.15, 0.04, 0.15, [0.98, 0.85, 0.35], 0.6); },
     lamp(m, f) { m.box(f.x, 0.03, f.z, 0.3, 0.06, 0.3, [0.3, 0.28, 0.3]); m.box(f.x, 0.75, f.z, 0.05, 1.45, 0.05, [0.3, 0.28, 0.3]); m.box(f.x, 1.5, f.z, 0.42, 0.3, 0.42, [1, 0.84, 0.52], 0, 5); },
@@ -268,7 +273,7 @@ B.meshes = (() => {
     },
     console(m, f) { m.box(f.x, 0.25, f.z, f.w, 0.5, f.d, [0.45, 0.32, 0.22]); m.box(f.x, 0.55, f.z, 0.34, 0.1, 0.4, [0.9, 0.9, 0.92]); m.box(f.x + 0.1, 0.62, f.z + 0.1, 0.12, 0.04, 0.08, [0.2, 0.2, 0.24]); },
     sofa(m, f) {
-      const c = [0.36, 0.5, 0.42], cl = [0.42, 0.58, 0.48];
+      const P = pal('sofa'), c = P[0], cl = P[1];
       m.box(f.x, 0.22, f.z, f.w, 0.3, f.d, c);
       m.box(f.x + f.w / 2 - 0.12, 0.55, f.z, 0.24, 0.5, f.d, c);                              // back (faces the TV)
       for (const sz of [-1, 1]) m.box(f.x, 0.42, f.z + sz * (f.d / 2 - 0.1), f.w, 0.24, 0.2, c);

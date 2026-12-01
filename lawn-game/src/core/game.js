@@ -12,6 +12,7 @@ B.Game = class {
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
     this.taken = [];   // seeds of today's offers already done
     this.owned = B.furniture.starter();   // what stands in the home
+    this.style = {};                      // chosen colourings, by item id
     this.doors = { entry: false, garage: true }; this.mowerIn = 'home';   // home doors, where the mower is parked
     this.flow = new B.DayFlow(this);
     this.particles = new B.Particles();
@@ -20,7 +21,7 @@ B.Game = class {
   }
   load(seed, mode = 'mow') {
     this.seed = seed;
-    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
+    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors, this.style) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
@@ -33,17 +34,32 @@ B.Game = class {
   pushMode(name) { this.stack.push([this.mode, this.modeName]); this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
   popMode() { this.mode.exit(this); [this.mode, this.modeName] = this.stack.pop(); }
   // a save is plain data (cells as raw bytes); the platform decides how to store it
+  // the own yard's mown cells as a bitset (1 bit per cell), so stripes survive a restart
+  yardSave() {
+    const Y = this.yardLawn; if (!Y) return null;
+    const n = Y.cells.length / 4, bits = new Uint8Array((n + 7) >> 3);
+    for (let i = 0; i < n; i++) if (Y.cells[i * 4]) bits[i >> 3] |= 1 << (i & 7);
+    return { day: Y.day, n, bits };
+  }
+  yardLoad(y) {
+    if (!y || !y.bits) return;
+    const L = B.levelgen.yard(this.cal.day, this.cal.season, this.doors), G = new B.GrassField(L);
+    if (G.cells.length / 4 !== y.n) return;
+    for (let i = 0; i < y.n; i++) if (y.bits[i >> 3] >> (i & 7) & 1 && !G.cells[i * 4 + 2]) G.cells[i * 4] = 255;
+    this.yardLawn = { day: y.day, cells: G.cells };
+  }
   serialize() {
-    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.doors) this.doors = d.doors;
+    this.yardLoad(d.yard);
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
     this.opts = d.opts || {};
     this.load(d.seed);

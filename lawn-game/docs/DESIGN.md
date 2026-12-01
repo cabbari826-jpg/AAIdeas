@@ -245,3 +245,9 @@ premium options later.
 1. How harsh should deductions be (flowers, gnomes)? Proposal: visible, but small.
 2. Does the cat ever appear outside the garage (e.g. a photo on the HUD)?
 3. Progression length: how many jobs per season, how many seasons per year of play.
+
+### 0.24: saves, settings, colourings
+- The yard keeps its stripes and the doors keep their state after the game is closed (saved as a bitset).
+- Settings (title and pager page 3): language az/ru/en, vibration on/off; stored apart from the save.
+- Colourings: bed, sofa, rug and cat bowl each have 3-4 multi-colour palettes (B.STYLES). Walk up to the owned
+  thing, «Сменить расцветку» cycles them for free; swatches on the button show all of them, the current one raised.

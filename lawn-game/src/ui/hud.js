@@ -153,13 +153,14 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    if (v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
+    if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
-    if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
+    if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); if (v.settings) this.drawSettings(t, v, W, H); return; }
+    if (v.settings) { this.drawSettings(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
@@ -271,6 +272,21 @@ B.Hud = class {
       this.button(t, 'ctx_cat', S.pet, W / 2 - bw / 2 - 4, H - 38, bw, false);
       this.button(t, 'ctx_treat', t2, W / 2 + bw / 2 + 4, H - 38, bw, true);
     } else if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
+    else if (near.startsWith('style:')) {   // an owned thing: its colourings as swatches, the chosen one raised
+      const id = near.slice(6), V = B.STYLES[id], cur = (v.style && v.style[id]) || 0, n = V.length;
+      this.textC(t, S.items[id] || '', W / 2, H - 52, 1, this.INK, this.SHADE);
+      const sq = 10, gap = 4, swW = n * sq + (n - 1) * gap, lw = this.textW(S.restyle, 1), bw = Math.max(96, lw + swW + 34), bx = Math.round(W / 2 - bw / 2), by = H - 38;
+      this.panel(t, bx, by, bw, 20, '#e2b84a', '#f3dc9a');
+      this.text(t, S.restyle, bx + 10, by + 7, 1, '#2a2438', null);
+      const rgb = c => 'rgb(' + c.map(k => Math.round(Math.min(1, k) * 255)).join(',') + ')';
+      for (let i = 0; i < n; i++) {
+        const sx = bx + bw - 10 - swW + i * (sq + gap), sy = by + 5 - (i === cur ? 1 : 0);
+        t.fillStyle = i === cur ? '#2a2438' : 'rgba(42,36,56,0.35)'; t.fillRect(sx - 1, sy - 1, sq + 2, sq + 2);
+        t.fillStyle = rgb(V[i][0]); t.fillRect(sx, sy, sq, sq);
+        t.fillStyle = rgb(V[i][1]); t.fillRect(sx, sy + sq - 3, sq, 3);
+      }
+      this.buttons.push({ id: 'ctx_style', x: bx, y: by, w: bw, h: 20 });
+    }
     else if (near.startsWith('buy:')) {   // an empty place: what could stand here, and its price
       const f = B.furniture.item(near.slice(4)), can = v.money >= f.price, name = S.items[f.id];
       this.textC(t, name, W / 2, H - 52, 1, this.INK, this.SHADE);
@@ -355,6 +371,32 @@ B.Hud = class {
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
     this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, false);
+  }
+  // settings: language as three equal segments, vibration as a switch, then Done
+  drawSettings(t, v, W, H) {
+    const S = this.S, st = v.settings, ink = this.INK;
+    this.buttons = [];
+    t.fillStyle = 'rgba(20,18,30,0.7)'; t.fillRect(0, 0, W, H);
+    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = 132, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
+    this.textC(t, S.settings, W / 2, cy + 12, 2, ink, null);
+    // language
+    this.text(t, S.language, cx + 16, cy + 40, 1, '#d6d2e6', null);
+    const langs = [['az', 'Azərbaycan'], ['ru', 'Русский'], ['en', 'English']], sw = Math.floor((cw - 32) / 3), sy = cy + 52;
+    langs.forEach(([id, name], i) => {
+      const x = cx + 16 + i * sw, on = st.lang === id;
+      this.panel(t, x, sy, sw - (i < 2 ? 2 : 0), 18, on ? '#e2b84a' : 'rgba(255,255,255,0.06)', on ? '#f3dc9a' : 'rgba(201,197,230,0.5)');
+      this.textC(t, name, x + (sw - 2) / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
+      this.buttons.push({ id: 'lang_' + id, x, y: sy, w: sw - 2, h: 18 });
+    });
+    // vibration switch: green when on, grey when off
+    const vy = cy + 82;
+    this.text(t, S.vibration, cx + 16, vy + 4, 1, '#d6d2e6', null);
+    const tx = cx + cw - 16 - 26;
+    this.round(t, tx, vy, 26, 14, 4, st.vibro ? '#7fb35a' : '#5a5966');
+    this.disc(t, st.vibro ? tx + 19 : tx + 7, vy + 7, 5, '#f2efe6');
+    this.buttons.push({ id: 'vibro', x: cx + 10, y: vy - 3, w: cw - 20, h: 20 });
+    this.button(t, 'setDone', S.done2, W / 2, cy + chh - 28, 96, true);
   }
   // the evening receipt: what the day brought and what living costs, then the calendar
   drawDayEnd(t, v, W, H) {
@@ -465,7 +507,7 @@ B.Hud = class {
     } else if (page > 0) {
       const label = [null, S.cont, S.restart, S.settings, S.exit][page];
       this.textC(p, label, cx, ly + lh / 2 - 6, 1, LCD, null);
-      if (page === 3) this.textC(p, S.soon, cx, ly + lh / 2 + 6, 1, 'rgba(44,58,36,0.6)', null);
+      // page 3 opens the settings card
     } else {
       this.textC(p, S.save, cx, ly + 9, 1, LCD, null);
       const opts = [S.yes, S.no], ow = 40;

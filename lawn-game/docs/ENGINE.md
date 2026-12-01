@@ -93,3 +93,6 @@ Mower models: `mower.model = 'starter' | 'deluxe'` (deluxe = later shop upgrade;
 
 - `node tools/test_core.js` — runs the core headless for several seeds, checks determinism (same seed + same input = same result) and the level generator.
 - `node tools/shot.js` — screenshots through headless Chromium (hash params `seed`, `demo`, `done`, `lang`, ...).
+
+- Furniture colourings: `B.STYLES[id]` = list of palettes; `g.style[id]` = index (saved); `levelgen.home(..., style)` copies it
+  into `L.home.style`; meshes read it via `pal(id)`. `B.modes.home.restyle(g, id)`; near id `style:<id>`; debug `#style=bed2,rug1`.

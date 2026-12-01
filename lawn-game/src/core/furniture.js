@@ -1,6 +1,7 @@
 // core/furniture.js — what can stand in the gardener's home, where, and what it costs.
 // Starter things come with the house; the rest is bought with money from jobs.
-// Each item has a fixed place (a slot) in the room; looks/variants come later.
+// Each item has a fixed place (a slot) in the room; some come in several colourings,
+// changed for free at the item itself (B.STYLES; g.style holds the chosen index).
 // Rust: `struct Item { id, price, slot: Rect, starter, needs }`.
 // slot: centre x/z, size w (along x) by d (along z), in metres; rot: 0 faces +z (the camera)
 B.FURNITURE = [
@@ -21,11 +22,25 @@ B.FURNITURE = [
   { id: 'scratcher', price: 45,  x: 1.9,  z: 1.9, w: 0.6, d: 0.6, cat: true },
   { id: 'pc',        price: 150, x: 0.9,  z: 0.9, w: 1.2, d: 0.6 },
 ];
+// colourings: each variant is a small palette [main, accent, (third)] read by the mesh builder
+B.STYLES = {
+  bed:  [[[0.42, 0.55, 0.7], [0.98, 0.96, 0.9]], [[0.78, 0.42, 0.32], [0.96, 0.88, 0.72]], [[0.5, 0.64, 0.46], [0.94, 0.92, 0.8]], [[0.86, 0.68, 0.32], [0.62, 0.42, 0.5]]],
+  sofa: [[[0.36, 0.5, 0.42], [0.42, 0.58, 0.48]], [[0.72, 0.52, 0.3], [0.8, 0.62, 0.38]], [[0.5, 0.36, 0.5], [0.6, 0.44, 0.58]], [[0.4, 0.48, 0.6], [0.86, 0.7, 0.42]]],
+  rug:  [[[0.66, 0.3, 0.26], [0.86, 0.66, 0.36], [0.4, 0.5, 0.62]], [[0.36, 0.48, 0.38], [0.9, 0.84, 0.66], [0.72, 0.42, 0.3]], [[0.32, 0.38, 0.56], [0.82, 0.72, 0.5], [0.66, 0.36, 0.42]], [[0.6, 0.5, 0.36], [0.94, 0.9, 0.8], [0.46, 0.6, 0.66]]],
+  bowl: [[[0.6, 0.6, 0.62], [0.6, 0.42, 0.28]], [[0.78, 0.34, 0.3], [0.96, 0.86, 0.6]], [[0.36, 0.52, 0.72], [0.98, 0.94, 0.86]], [[0.88, 0.72, 0.32], [0.5, 0.36, 0.3]]],
+};
 B.furniture = {
   item(id) { return B.FURNITURE.find(f => f.id === id); },
   starter() { return B.FURNITURE.filter(f => f.starter).map(f => f.id); },
   // can be bought now: not owned, and whatever it needs is already there
   forSale(owned) { return B.FURNITURE.filter(f => !owned.includes(f.id) && (!f.needs || owned.includes(f.needs))); },
+  // the chosen colouring of an item, and the next one round
+  style(g, id) { return (g.style && g.style[id]) || 0; },
+  restyle(g, id) {
+    const n = B.STYLES[id] ? B.STYLES[id].length : 0;
+    if (!n || !g.owned.includes(id)) return false;
+    g.style[id] = (this.style(g, id) + 1) % n; g.emit('restyled', id); return true;
+  },
   rect(f) { return { x0: f.x - f.w / 2, z0: f.z - f.d / 2, x1: f.x + f.w / 2, z1: f.z + f.d / 2 }; },
   buy(g, id) {
     const f = this.item(id);

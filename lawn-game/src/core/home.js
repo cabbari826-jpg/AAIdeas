@@ -3,12 +3,12 @@
 // parked by the big roll-up door on the right. The cat lives here. Things bought with
 // job money appear in their places (core/furniture.js).
 // home(seed, season, owned) returns LevelData like levelgen.generate, plus L.home.
-B.levelgen.home = (seed, season, owned, doors = { entry: false, garage: true }) => {
+B.levelgen.home = (seed, season, owned, doors = { entry: false, garage: true }, style = {}) => {
   const hx = 5, hz = 3.6;
   const L = { seed, season: season || 'summer', time: 'day', lawn: { hx, hz }, start: { x: 3.7, z: -1.3, a: 0.2 },
     beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 }, noGrass: true,
     growth: { style: 'even', base: 0.3, lean: [1, 0], patches: [] }, rects: [],
-    home: { wallH: 2.4, owned: owned.slice(), doors: Object.assign({}, doors),
+    home: { wallH: 2.4, owned: owned.slice(), doors: Object.assign({}, doors), style: Object.assign({}, style),
       spots: [{ id: 'calendar', x: -2.35, z: -2.95 }, { id: 'board', x: 3.4, z: -2.95 }], door: { z: -0.6, w: 2.6 }, entry: { x: 2.35, w: 0.95 } } };
   for (const id of owned) { const f = B.furniture.item(id); if (f && !f.low) L.rects.push(B.furniture.rect(f)); }
   L.rects.push({ x0: 3.1, z0: -3.6, x1: 4.6, z1: -3.1 });   // the workbench under the job board
@@ -78,12 +78,11 @@ B.modes.home = {
       if (!near && dn.near) near = 'door:' + dn.near.id;
       if (!near && g.mowerHere && Math.hypot(w.x - g.mower.x, w.z - g.mower.z) < 1.3) near = 'mount';
       if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
-      if (!near) {
+      if (!near) {   // the nearest empty place to buy for, or an owned thing to recolour
         let best = 1.3;
-        for (const f of B.furniture.forSale(g.owned)) {
-          const q = B.furniture.rect(f), dx = Math.max(q.x0 - w.x, 0, w.x - q.x1), dz = Math.max(q.z0 - w.z, 0, w.z - q.z1), d = Math.hypot(dx, dz);
-          if (d < best) { best = d; near = 'buy:' + f.id; }
-        }
+        const dist = f => { const q = B.furniture.rect(f); return Math.hypot(Math.max(q.x0 - w.x, 0, w.x - q.x1), Math.max(q.z0 - w.z, 0, w.z - q.z1)); };
+        for (const f of B.furniture.forSale(g.owned)) { const d = dist(f); if (d < best) { best = d; near = 'buy:' + f.id; } }
+        for (const id of g.owned) if (B.STYLES[id]) { const d = dist(B.furniture.item(id)) + 0.35; if (d < best && d < 0.95) { best = d; near = 'style:' + id; } }
       }
     }
     if (near !== g.near) { g.near = near; g.emit('near', near); }
@@ -97,11 +96,19 @@ B.modes.home = {
   treat(g) { if (!(g.inv.treats > 0)) return false; g.pushMode('treat'); return true; },
   buy(g, id) {
     if (!B.furniture.buy(g, id)) return false;
-    const owned = g.owned, L = B.levelgen.home(g.seed, g.cal.season, owned, g.doors);
+    const owned = g.owned, L = B.levelgen.home(g.seed, g.cal.season, owned, g.doors, g.style);
     g.level = L; g.levelVersion++;   // the renderer rebuilds the room with the new thing in it
     const f = B.furniture.item(id);
     for (let i = 0; i < 14; i++) g.particles.spawn(f.x, f.z, 0, 0, i % 2 ? [0.95, 0.86, 0.55] : [1, 1, 0.9], 2);
     g.near = null; return true;
+  },
+  // the next colouring of a thing in the room; free, and the room is rebuilt to show it
+  restyle(g, id) {
+    if (!B.furniture.restyle(g, id)) return false;
+    g.level.home.style = Object.assign({}, g.style); g.levelVersion++;
+    const f = B.furniture.item(id);
+    for (let i = 0; i < 8; i++) g.particles.spawn(f.x, f.z, 0, 0, B.STYLES[id][g.style[id]][0], 2);
+    return true;
   },
   overview() { return false; },
   exit(g) { g.camera.near = 1; },
