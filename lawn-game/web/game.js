@@ -100,13 +100,14 @@ float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
 float shadowAt(vec3 wp){ return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
 vec3 toon(vec3 alb, float l){
   float b = l>.55 ? 1. : (l>.16 ? .58 : 0.);
-  vec3 amb = alb*vec3(.40,.5,.64);
-  vec3 sun = alb*vec3(1.13,1.05,.86);
+  vec3 amb = alb*vec3(.34,.42,.62)+vec3(.015,.025,.07);
+  vec3 sun = alb*vec3(1.04,1.,.9);
   return mix(amb, sun, b);
 }
 vec3 finish(vec3 c){
   vec2 q = gl_FragCoord.xy/uRes - .5;
-  c *= 1. - dot(q,q)*.38;
+  c *= 1. - dot(q,q)*.26;
+  c = mix(vec3(dot(c,vec3(.3,.55,.15))), c, .88);
   return floor(c*22.+.5)/22.;
 }
 `;
@@ -149,7 +150,7 @@ void main(){
     float l=max(dot(N,uSun),0.)*shadowAt(vW);
     vec3 alb=vC.rgb*(.9+.22*hash13(floor(vW*4.)));
     vec3 c=toon(alb,l);
-    if(l>.82) c=mix(c,vec3(.93,.9,.48),.28);
+    if(l>.82) c=mix(c,vec3(.86,.84,.6),.18);
     o=vec4(finish(c),1.); return;
   }
   if(uDepthOnly>.5){ o=vec4(0.); return; }
@@ -177,19 +178,21 @@ void main(){
     if(m.b>.5){ // flower bed soil
       alb=mix(vec3(.36,.24,.17),vec3(.45,.31,.2),step(.55,n2));
     } else if(m.r>.5){
-      vec3 a=vec3(.47,.66,.27), b=vec3(.60,.76,.33);
+      vec3 a=vec3(.35,.55,.29), b=vec3(.43,.61,.32);
       alb=mix(a,b,m.g);
       alb*=.93+.12*step(.5,n1)+.05*(n2-.5);
+      float sp3=hash12(floor(p*5.)+9.7);
+      if(sp3>.975) alb=mix(alb,vec3(.86,.76,.46),.7);
     } else {
-      alb=mix(vec3(.20,.35,.14),vec3(.26,.42,.16),step(.55,n1));
+      alb=mix(vec3(.19,.33,.2),vec3(.23,.38,.22),step(.55,n1));
     }
   } else {
     // meadow outside the fence with sandy patches and a path to the gate
     float path = step(abs(p.x+sin(p.y*.35)*.4),1.05)*step(uLawn.y+.15,p.y);
     float dirt = step(.62, n3+.18*(n1-.5));
-    vec3 mg = mix(vec3(.42,.56,.22),vec3(.56,.62,.26),step(.5,n1));
-    mg = mix(mg, vec3(.66,.6,.36), dirt);
-    vec3 pd = mix(vec3(.72,.62,.44),vec3(.64,.54,.38),step(.6,n2));
+    vec3 mg = mix(vec3(.33,.52,.27),vec3(.39,.57,.3),step(.5,n1));
+    mg = mix(mg, vec3(.8,.7,.45), dirt);
+    vec3 pd = mix(vec3(.78,.68,.5),vec3(.7,.6,.45),step(.6,n2));
     alb = mix(mg, pd, path);
     float sp2=hash12(floor(p*5.)+3.1);
     if(path<.5 && sp2>.985) alb=mix(vec3(.95,.93,.85),vec3(.98,.82,.36),step(.993,sp2));
@@ -227,8 +230,8 @@ void main(){
 const GRASS_FS = COMMON + `
 in vec3 vW; in float vH; in float vT; out vec4 o;
 void main(){
-  vec3 base=mix(vec3(.17,.33,.13),vec3(.25,.4,.15),step(.5,vT));
-  vec3 tip=mix(vec3(.55,.72,.27),vec3(.74,.76,.32),step(.72,vT));
+  vec3 base=mix(vec3(.18,.32,.2),vec3(.23,.37,.22),step(.5,vT));
+  vec3 tip=mix(vec3(.42,.6,.31),vec3(.66,.64,.38),step(.78,vT));
   vec3 alb=mix(base,tip,smoothstep(.15,1.,vH));
   float l=(.45+.55*vH)*shadowAt(vW);
   o=vec4(finish(toon(alb,l)),1.);
@@ -311,7 +314,7 @@ function upload(mesh) {
 }
 
 // ---------------------------------------------------------------- world
-const TREE_TONES = [[0.36, 0.58, 0.22], [0.45, 0.6, 0.2], [0.62, 0.62, 0.2], [0.27, 0.5, 0.3], [0.7, 0.56, 0.2]];
+const TREE_TONES = [[0.34, 0.54, 0.28], [0.42, 0.58, 0.3], [0.62, 0.62, 0.34], [0.28, 0.46, 0.32], [0.72, 0.56, 0.34]];
 const obstacles = []; // circles {x,z,r}
 const BED_R = 1.55;
 
@@ -540,7 +543,7 @@ gl.bufferData(gl.ARRAY_BUFFER, pBuf.byteLength, gl.DYNAMIC_DRAW);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
 gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
 gl.bindVertexArray(null);
-const CLIP = [[0.55, 0.74, 0.28], [0.7, 0.8, 0.32], [0.4, 0.6, 0.2], [0.82, 0.84, 0.42]];
+const CLIP = [[0.4, 0.56, 0.3], [0.55, 0.6, 0.36], [0.3, 0.45, 0.26], [0.8, 0.72, 0.46]];
 function spawn(x, z, vx, vz, sparkle) {
   if (parts.length >= PMAX) return;
   const c = sparkle && Math.random() < 0.35 ? [1, 0.96, 0.7] : CLIP[(Math.random() * 4) | 0];
@@ -653,7 +656,7 @@ function render() {
   if (staticShadowFrames < 2) { drawShadow(SH1, SUNVP1, [[WORLD, IDENT]]); staticShadowFrames++; }
 
   gl.viewport(0, 0, W, H);
-  gl.clearColor(0.2, 0.3, 0.16, 1);
+  gl.clearColor(0.16, 0.24, 0.18, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   const vp = mul(perspective(40 * Math.PI / 180, W / H, 0.5, 120), lookAt(camPos, camT, [0, 1, 0]));
@@ -728,7 +731,7 @@ function disc(cx, cy, r, col) {
   ctx.fillStyle = col;
   for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); }
 }
-const INK = '#f4f1e6', SHADE = 'rgba(20,24,20,0.85)', PANEL = 'rgba(24,30,28,0.72)', LINE = '#cfd6c4';
+const INK = '#f2efe6', SHADE = 'rgba(22,20,36,0.85)', PANEL = 'rgba(26,24,42,0.78)', LINE = '#c9c5e6';
 let uiDirty = true, lastPct = -1, button = null;
 function fmtTime(t) { t = Math.round(t); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
 function drawUI() {
@@ -743,7 +746,7 @@ function drawUI() {
   textC(label, W / 2, py + 5, 2, INK, null);
   const bw = pw - 12, fill = Math.round(bw * pct / 100);
   ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(px + 6, py + ph - 4, bw, 1);
-  ctx.fillStyle = '#b8e07a'; ctx.fillRect(px + 6, py + ph - 4, fill, 1);
+  ctx.fillStyle = '#e2b84a'; ctx.fillRect(px + 6, py + ph - 4, fill, 1);
 
   if (!moved && state === 'play') textC(STR.hint, W / 2, H - 20, 1, INK, SHADE);
 
@@ -760,12 +763,12 @@ function drawUI() {
     ctx.globalAlpha = a;
     const sub = STR.sub + fmtTime(playT);
     const cw = Math.max(textW(STR.done, 2), textW(sub, 1)) + 32, chh = 86, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
-    panel(cx, cy, cw, chh, 'rgba(24,30,28,0.82)', LINE);
+    panel(cx, cy, cw, chh, 'rgba(26,24,42,0.86)', LINE);
     textC(STR.done, W / 2, cy + 12, 2, INK, null);
-    textC(sub, W / 2, cy + 36, 1, '#d9dfcf', null);
+    textC(sub, W / 2, cy + 36, 1, '#d6d2e6', null);
     const bw2 = 84, bh = 20, bx = Math.round(W / 2 - bw2 / 2), by = cy + chh - bh - 10;
-    panel(bx, by, bw2, bh, '#5d8a3a', '#d8efb0');
-    textC(STR.again, W / 2, by + 7, 1, INK, null);
+    panel(bx, by, bw2, bh, '#e2b84a', '#f3dc9a');
+    textC(STR.again, W / 2, by + 7, 1, '#2a2438', null);
     button = { x: bx, y: by, w: bw2, h: bh };
     ctx.globalAlpha = 1;
   }
