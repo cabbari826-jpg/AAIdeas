@@ -158,8 +158,9 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 ## 12. Controls and accessibility
 
 - Drag anywhere to drive (floating joystick); keyboard/gamepad on PC.
-- HUD: two equal corner panels — job progress, deadline and pay on the left; a gasoline
-  gauge (needle dial, tap it to refuel) on the right. The middle of the screen stays free.
+- HUD is drawn as objects from the world: top-left the gardener's **pager** (green LCD:
+  progress, the client's wish, pay), top-right a piece of the **mower's red bodywork with a
+  round fuel dial** (tap it to refuel). Both the same size; the middle stays free.
 - Base UI language for menus is English; az/ru are translations (menus in English come later).
 - Big UI, no pinch-zoom, no tiny targets. Language follows the system (az/ru/en).
 - Must run on low-end phones (reference: Redmi 8); automatic quality steps.

@@ -59,27 +59,71 @@ B.Hud = class {
       t.fillRect(x + 10 + i * 5, y + 2, 4, 5);
     }
   }
-  // a gasoline gauge: half dial E..F, red reserve zone, needle, pump icon
+  // filled rectangle with pixel-rounded corners (r = 1..4)
+  round(t, x, y, w, h, r, col) {
+    const cut = [[0], [1], [2, 1], [3, 1, 1], [4, 2, 1, 1]][Math.min(4, r)] || [0];
+    t.fillStyle = col;
+    for (let i = 0; i < h; i++) {
+      const k = i < r ? cut[i] : (i >= h - r ? cut[h - 1 - i] : 0);
+      t.fillRect(x + k, y + i, w - 2 * k, 1);
+    }
+  }
+  // the gardener's little pager: dark plastic, green LCD with the client's order
+  pager(t, x, y, w, h, time) {
+    this.round(t, x + 1, y + 2, w, h, 4, 'rgba(20,18,30,0.35)');
+    this.round(t, x, y, w, h, 4, '#24232c');
+    this.round(t, x, y, w, h - 2, 4, '#3d3c48');
+    this.round(t, x + 2, y + 1, w - 4, 1, 1, '#5a5966');
+    this.round(t, x + 6, y + 4, w - 12, h - 16, 2, '#1c2018');               // screen frame
+    this.round(t, x + 7, y + 5, w - 14, h - 18, 1, '#a9b97c');               // LCD
+    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(x + 8, y + 6, w - 16, 1);
+    // three rubber buttons and a small LED
+    for (let i = 0; i < 3; i++) this.round(t, x + 10 + i * 12, y + h - 9, 9, 4, 1, i === 1 ? '#c8644e' : '#6b6a78');
+    t.fillStyle = (time * 1.2 | 0) % 2 ? '#7fd36a' : '#3f6a36'; t.fillRect(x + w - 10, y + h - 8, 2, 2);
+  }
+  // the client's job card: cream paper on a little wooden clipboard with a clip
+  clipboard(t, x, y, w, h) {
+    this.round(t, x + 1, y + 2, w, h, 4, 'rgba(20,18,30,0.35)');           // soft drop shadow
+    this.round(t, x, y, w, h, 4, '#8a5a36');
+    this.round(t, x + 1, y + 1, w - 2, 1, 1, '#a8744a');
+    this.round(t, x + 4, y + 5, w - 8, h - 9, 2, '#f0e4c4');
+    t.fillStyle = '#e2d4ae'; t.fillRect(x + 6, y + h - 6, w - 12, 1);
+    const cx = Math.round(x + w / 2);
+    this.round(t, cx - 10, y - 2, 20, 7, 2, '#7a7f86');
+    this.round(t, cx - 9, y - 1, 18, 2, 1, '#c3c7cc');
+    t.fillStyle = '#4a4e55'; t.fillRect(cx - 3, y + 1, 6, 1);
+  }
+  // a piece of the mower's red bodywork with four screws, the gauge sits in it
+  dashboard(t, x, y, w, h) {
+    this.round(t, x + 1, y + 2, w, h, 4, 'rgba(20,18,30,0.35)');
+    this.round(t, x, y, w, h, 4, '#7c3128');
+    this.round(t, x, y, w, h - 2, 4, '#a4483a');
+    this.round(t, x + 2, y + 1, w - 4, 2, 1, '#c8644e');
+    for (const [sx, sy] of [[x + 5, y + 5], [x + w - 7, y + 5], [x + 5, y + h - 8], [x + w - 7, y + h - 8]]) {
+      t.fillStyle = '#e6d8b0'; t.fillRect(sx, sy, 2, 2); t.fillStyle = '#6a2a22'; t.fillRect(sx + 1, sy + 1, 1, 1);
+    }
+  }
+  // round fuel dial: chrome bezel, cream face, E..F arc with a red reserve, needle on a hub
   gasGauge(t, cx, cy, f, blink) {
-    const R = 22, px = (x, y, c) => { t.fillStyle = c; t.fillRect(Math.round(x), Math.round(y), 1, 1); };
-    for (let a = 0; a <= 180; a += 2) {
-      const q = Math.PI - a / 180 * Math.PI, red = a < 45;
-      const col = red ? (blink ? '#f08a6a' : '#b8524a') : '#c9c5e6';
-      px(cx + Math.cos(q) * R, cy - Math.sin(q) * R, col);
-      if (red) px(cx + Math.cos(q) * (R - 1), cy - Math.sin(q) * (R - 1), col);
+    const R = 20, px = (x, y, c) => { t.fillStyle = c; t.fillRect(Math.round(x), Math.round(y), 1, 1); };
+    this.disc(t, cx, cy, R + 2, '#5a2520');
+    this.disc(t, cx, cy, R + 1, '#d8d6cc');
+    this.disc(t, cx, cy, R, '#9a9890');
+    this.disc(t, cx, cy, R - 1, '#f3ead0');
+    const A0 = Math.PI * 1.17, A1 = -Math.PI * 0.17;              // E lower-left, F lower-right
+    const ang = k => A0 + (A1 - A0) * k;
+    for (let k = 0; k <= 1.001; k += 0.01) {
+      const q = ang(k), red = k < 0.25, col = red ? (blink ? '#e0583e' : '#b8443a') : '#3b3050';
+      for (let r = R - 4; r <= R - 3; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, col);
     }
-    for (let i = 0; i <= 4; i++) {
-      const q = Math.PI - i / 4 * Math.PI;
-      for (let r = R - 4; r <= R - 2; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c9c5e6');
-    }
-    this.text(t, 'E', cx - R - 2, cy - 2, 1, '#e8a48c', null);
-    this.text(t, 'F', cx + R - 3, cy - 2, 1, this.INK, null);
-    const q = Math.PI - Math.max(0, Math.min(1, f)) * Math.PI;
-    for (let r = 0; r <= R - 5; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#f3dc9a');
-    this.disc(t, cx, cy, 2, '#e2b84a');
-    // little pump under the hub
-    t.fillStyle = '#c4553f'; t.fillRect(cx - 3, cy + 4, 5, 6); t.fillRect(cx + 2, cy + 5, 2, 1); t.fillRect(cx + 3, cy + 6, 1, 3);
-    t.fillStyle = '#f2efe6'; t.fillRect(cx - 2, cy + 5, 3, 2);
+    for (let i = 0; i <= 4; i++) { const q = ang(i / 4); for (let r = R - 7; r <= R - 5; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#3b3050'); }
+    this.text(t, 'E', cx - 14, cy + 6, 1, '#b8443a', null);
+    this.text(t, 'F', cx + 9, cy + 6, 1, '#3b3050', null);
+    // tiny pump on the face
+    t.fillStyle = '#8a7f70'; t.fillRect(cx - 2, cy + 8, 4, 5); t.fillRect(cx + 2, cy + 9, 1, 3); t.fillStyle = '#f3ead0'; t.fillRect(cx - 1, cy + 9, 2, 1);
+    const q = ang(Math.max(0, Math.min(1, f)));
+    for (let r = -2; r <= R - 6; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c0392b');
+    this.disc(t, cx, cy, 2, '#3b3050'); px(cx, cy, '#d8d6cc');
   }
   button(t, id, label, cx, y, w, primary) {
     const x = Math.round(cx - w / 2), h = 20;
@@ -97,22 +141,25 @@ B.Hud = class {
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
-    // two equal corner panels: the job on the left, the fuel gauge on the right
-    const PW = 104, PH = 42, M = 6, lx = M, rx = W - M - PW, py = M;
-    this.panel(t, lx, py, PW, PH, this.PANEL, this.LINE);
-    this.text(t, pct + '%', lx + 8, py + 5, 1, this.INK, null);
-    const bx0 = lx + 8 + this.textW('100%', 1) + 6, bw = lx + PW - 8 - bx0, fill = Math.round(bw * pct / 100);
-    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(bx0, py + 8, bw, 3);
-    t.fillStyle = '#e2b84a'; t.fillRect(bx0, py + 8, fill, 3);
+    // two equal corner pieces: the client's job card on a clipboard (left) and the
+    // mower's own dashboard with its fuel dial (right)
+    const PW = Math.max(110, v.contract ? this.textW(this.S.by[v.contract.deadlineId], 1) + 26 : 0), PH = 54, M = 6, lx = M, rx = W - M - PW, py = M + 2;
+    this.pager(t, lx, py, PW, PH, v.wall);
+    const LCD = '#2c3a24', tx = lx + 11;
+    this.text(t, pct + '%', tx, py + 8, 1, LCD, null);
+    const bx0 = tx + this.textW('100%', 1) + 5, bw = lx + PW - 12 - bx0, fill = Math.round(bw * pct / 100);
+    t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(bx0, py + 10, bw, 4);
+    t.fillStyle = LCD; for (let i = 0; i < fill; i += 2) t.fillRect(bx0 + i, py + 10, 1, 4);   // segmented LCD bar
     if (v.contract) {
       const c = v.contract, s1 = this.S.by[c.deadlineId], s2 = String(c.base);
-      this.text(t, s1, lx + 8, py + 19, 1, '#d6d2e6', null);
-      this.text(t, s2, lx + 8, py + 30, 1, this.INK, null);
-      this.coin(t, lx + 8 + this.textW(s2, 1) + 3, py + 31);
+      this.text(t, s1, tx, py + 20, 1, LCD, null);
+      this.text(t, s2, tx, py + 31, 1, LCD, null);
+      const ox = tx + this.textW(s2, 1) + 3;
+      this.disc(t, ox + 3, py + 35, 3, LCD); this.disc(t, ox + 3, py + 35, 1, '#a9b97c');
     }
-    this.panel(t, rx, py, PW, PH, this.PANEL, this.LINE);
-    this.gasGauge(t, rx + PW / 2, py + 30, v.fuel, blink);
-    if (v.mode === 'mow' && v.phase === 'play' && v.fuel < 1) this.buttons.push({ id: 'refuel', x: rx, y: py, w: PW, h: PH });
+    this.dashboard(t, rx, py, PW, PH);
+    this.gasGauge(t, rx + PW / 2, py + PH / 2 + 1, v.fuel, blink);
+    if (v.mode === 'mow' && v.phase === 'play' && v.fuel < 1) this.buttons.push({ id: 'refuel', x: rx, y: py - 2, w: PW, h: PH + 4 });
     // an empty tank says so in the middle and points at the gauge
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
       this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
