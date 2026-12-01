@@ -42,12 +42,36 @@ B.Hud = class {
     this.text(t, s, x + w - 9 - this.textW(s, 1), y - 1, 1, col, null);
     this.coin(t, x + w - 7, y);
   }
+  // a red petrol can, 7x8 UI pixels
+  can(t, x, y) {
+    const R = '#c4553f', D = '#7e2f28', H = '#e88a6a';
+    t.fillStyle = D; t.fillRect(x + 1, y, 3, 1); t.fillRect(x + 5, y, 1, 2);
+    t.fillStyle = R; t.fillRect(x, y + 1, 6, 7); t.fillRect(x + 6, y + 2, 1, 5);
+    t.fillStyle = H; t.fillRect(x + 1, y + 2, 1, 4);
+    t.fillStyle = D; t.fillRect(x + 2, y + 3, 3, 1); t.fillRect(x + 2, y + 5, 3, 1);
+  }
+  // can + 5 segments; low fuel blinks
+  fuelGauge(t, x, y, f, blink) {
+    this.can(t, x, y);
+    for (let i = 0; i < 5; i++) {
+      const on = f > i * 0.2 + 0.02;
+      t.fillStyle = on ? (f < 0.25 ? (blink ? '#f08a6a' : '#b8524a') : '#e2b84a') : 'rgba(255,255,255,0.22)';
+      t.fillRect(x + 10 + i * 5, y + 2, 4, 5);
+    }
+  }
+  button(t, id, label, cx, y, w, primary) {
+    const x = Math.round(cx - w / 2), h = 20;
+    this.panel(t, x, y, w, h, primary ? '#e2b84a' : 'rgba(255,255,255,0.08)', primary ? '#f3dc9a' : this.LINE);
+    this.textC(t, label, cx, y + 7, 1, primary ? '#2a2438' : this.INK, null);
+    this.buttons.push({ id, x, y, w, h });
+  }
   static fmtTime(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   // view = { w, h, progress, phase, doneT, jobTime, showHint, stick: {ox,oy,x,y}|null }
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
-    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base].join();
-    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done') return;
+    const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
+    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode].join();
+    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
@@ -61,12 +85,20 @@ B.Hud = class {
     // the job under the pill: when the client wants it (by the sun) and the pay
     if (v.contract && v.phase === 'play') {
       const c = v.contract, s1 = this.S.by[c.deadlineId], s2 = String(c.base);
-      const tw = this.textW(s1, 1) + 10 + this.textW(s2, 1) + 9, x0 = Math.round(W / 2 - tw / 2), y0 = py + ph + 6;
+      const w1 = this.textW(s1, 1), w2 = this.textW(s2, 1);
+      const tw = w1 + 10 + w2 + 9 + 12 + 34, x0 = Math.round(W / 2 - tw / 2), y0 = py + ph + 6;
       this.text(t, s1, x0, y0 - 1, 1, this.INK, this.SHADE);
-      const x1 = x0 + this.textW(s1, 1) + 10;
+      const x1 = x0 + w1 + 10;
       this.text(t, s2, x1, y0 - 1, 1, this.INK, this.SHADE);
-      this.coin(t, x1 + this.textW(s2, 1) + 3, y0);
+      this.coin(t, x1 + w2 + 3, y0);
+      this.fuelGauge(t, x1 + w2 + 9 + 12, y0 - 1, v.fuel, blink);
     }
+    // low or empty tank: offer the can (bottom centre, where the hint lives)
+    if (v.mode === 'mow' && v.phase === 'play' && low) {
+      if (v.fuel <= 0) this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
+      this.button(t, 'refuel', this.S.refuel, W / 2, H - 38, 96, true);
+    }
+    if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
@@ -96,6 +128,22 @@ B.Hud = class {
       this.buttons.push({ id: 'again', x: bx1, y: by, w: bw2, h: bh }, { id: 'next', x: bx2, y: by, w: bw2, h: bh });
       t.globalAlpha = 1;
     }
+  }
+  drawRefuel(t, v, W, H) {
+    const r = v.refuel, cw = 200, chh = 84, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
+    this.textC(t, this.S.refTitle, W / 2, cy + 12, 2, this.INK, null);
+    // the tank: a long bar with the "full" zone marked, the can tilts while pouring
+    const bx = cx + 30, bw = cw - 48, by = cy + 38, bh = 12;
+    this.can(t, cx + 12 + (r.pouring ? 2 : 0), by + 2 - (r.pouring ? 2 : 0));
+    if (r.pouring) { t.fillStyle = '#e2b84a'; t.fillRect(cx + 21, by + 3, 1, 3); t.fillRect(cx + 22, by + 5, 1, 2); }
+    this.panel(t, bx, by, bw, bh, 'rgba(255,255,255,0.08)', this.LINE);
+    const zone = Math.round(bw * 0.9);
+    t.fillStyle = 'rgba(184,214,138,0.28)'; t.fillRect(bx + zone, by + 1, bw - zone - 1, bh - 2);
+    t.fillStyle = r.spilled ? '#e8a48c' : '#e2b84a'; t.fillRect(bx + 2, by + 2, Math.round((bw - 4) * Math.min(1, v.fuel)), bh - 4);
+    t.fillStyle = '#b8d68a'; t.fillRect(bx + zone, by - 2, 1, bh + 4);
+    const msg = r.done ? (r.spilled ? this.S.spilled : this.S.full) : this.S.hold;
+    this.textC(t, msg, W / 2, cy + 64, 1, r.done ? (r.spilled ? '#e8a48c' : '#b8d68a') : '#d6d2e6', null);
   }
   hit(x, y) { return (this.buttons.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) || {}).id || null; }
 };

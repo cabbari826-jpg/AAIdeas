@@ -32,14 +32,16 @@
 
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
-  let moved = false;
+  let moved = false, holding = false;
   const toUI = e => { const r = ui.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
   ui.addEventListener('pointerdown', e => {
     const [x, y] = toUI(e);
     const b = hud.hit(x, y);
     if (b === 'again') { game.setMode('mow'); hud.dirty = true; return; }
     if (b === 'next') { seed += 1; game.load(seed); hud.dirty = true; return; }
-    if (game.job.phase !== 'play' || stick.active) return;
+    if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
+    holding = true;
+    if (game.modeName !== 'mow' || game.job.phase !== 'play' || stick.active) return;
     Object.assign(stick, { active: true, id: e.pointerId, ox: x, oy: y, x, y });
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
   });
@@ -49,7 +51,7 @@
     const dx = x - stick.ox, dy = y - stick.oy, l = Math.hypot(dx, dy);
     if (l > 30) { stick.ox = x - dx / l * 30; stick.oy = y - dy / l * 30; }   // base follows the finger
   });
-  const end = e => { if (e.pointerId === stick.id) { stick.active = false; hud.dirty = true; } };
+  const end = e => { holding = false; if (e.pointerId === stick.id) { stick.active = false; hud.dirty = true; } };
   ui.addEventListener('pointerup', end); ui.addEventListener('pointercancel', end);
   addEventListener('keydown', e => { keys[e.key] = true; });
   addEventListener('keyup', e => { keys[e.key] = false; });
@@ -61,7 +63,7 @@
     const len = Math.hypot(dx, dy), dead = 2, full = 26;
     const mag = len > dead ? Math.min(1, (len - dead) / (full - dead)) : 0;
     if (mag > 0 && !moved) { moved = true; hud.dirty = true; }
-    return { steer: { x: dx, y: dy, mag } };
+    return { steer: { x: dx, y: dy, mag }, hold: holding || !!keys[' '] || !!Q.get('hold') };
   }
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   function handleEvents() {
@@ -70,6 +72,8 @@
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
       else if (e.type === 'finishing') hud.dirty = true;
       else if (e.type === 'flowers') buzz(40);
+      else if (e.type === 'fuelEmpty' || e.type === 'spill') { buzz(60); hud.dirty = true; }
+      else if (e.type === 'fuelLow' || e.type === 'refuelled') { buzz(20); hud.dirty = true; }
     }
   }
 
@@ -85,7 +89,10 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
+  if (Q.get('refuel')) game.pushMode('refuel');
+  if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
   let last = performance.now(), frames = 0, fpsT = 0, wall = 0;
@@ -95,8 +102,8 @@
     game.update(dt, readInput());
     handleEvents();
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout,
-      showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' ? stick : null });
+    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName, refuel: game.refuel, wall,
+      showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' && game.modeName === 'mow' ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;

@@ -57,10 +57,14 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 | Character on foot | `core/walker.js` | `Walker {x, z, a, speed}` with the same steer input and collision as the mower. |
 | Vehicle mounting | `core/control.js` | which body the input drives (`mower` or `walker`); `mount`/`dismount` events; camera follows the active body. |
 | Interactions | `core/interact.js` | `Interactable {id, kind, x, z, r, action}` list inside LevelData; nearest one in reach shows the context button; `interact` event goes to the owning mode. |
-| Machine wear | `core/machine.js` | fuel use, blade wear, jams and engine damage on hits; emits `breakdown` events that open repair modes. |
+| Machine wear | `core/machine.js` | **Fuel done (v0.8):** burn by speed (tank = 150 s at full speed), engine sputters under 5%, stops at 0 (`fuelLow`, `fuelEmpty` events). Refuel minigame `B.modes.refuel` runs on top of the job via `game.pushMode/popMode`: hold to pour, slows near the top, overfill spills (-2 on the pay slip). Next: blade wear, jams, engine damage. Debug: `#fuel=0.1`, `#refuel=1&hold=1`. |
 
 Each one is pure data + step functions, ticked by `Game` at the fixed step, and
 each has its own entry in `src/manifest.txt`.
+
+## Mode stack
+
+`game.setMode(name)` starts a job from scratch. `game.pushMode(name)` runs a minigame on top of it and `game.popMode()` returns to the job exactly where it was.
 
 ## Testing
 

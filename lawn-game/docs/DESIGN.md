@@ -47,6 +47,15 @@ Each job is a data file: map, task type, pay, deadline, client rules, hazards, t
 
 **Task types (planned)**
 - Mowing (prototype exists): cut all grass in the marked area. Stripes and clippings, auto-finish of the last few tufts.
+  - **Grass height varies.** Some lawns are neglected: patches have grown as tall as
+    the gardener. The mower cannot take them; the gardener gets off, cuts them down
+    with a **scythe** on foot, then levels the lawn with the mower.
+  - **Overgrown lawns look different from each other**: not only swirling waves, but
+    clumps, tussocks, patchy bald spots, weedy corners, flattened tracks, meadow flowers.
+  - **Pattern orders.** Some clients want a mowing pattern: stripes, checks,
+    diagonals, circles, a logo. Patterns need **special blades / rollers** bought in the shop.
+  - **Football pitch** levels: a big field with lines, mowed in exact stripes or checks
+    for a match day.
 - Autumn leaves, in stages: blow the leaves into piles with a leafblower, rake the
   piles in, collect them into bags or a cart, then take them away (compost or the
   truck). Each stage is a short, satisfying task of its own.
@@ -69,7 +78,7 @@ The mower has simple, visible stats:
 
 | Stat | What happens | Fix (minigame) |
 |---|---|---|
-| Fuel | Runs out over time; mower coughs and stops | Refuel from a can: tilt and pour without spilling |
+| Fuel (petrol; electric/battery mowers as later upgrades) | Burns while driving, faster in tall grass; a gauge on the HUD; when empty the mower coughs and stops | Refuel from a can: tilt and pour without spilling. A can is kept near the gate |
 | Blade sharpness | Dull blades leave uneven, uncut patches | Sharpen: rhythm/drag minigame on a whetstone |
 | Blade jam | Thick grass, branches or stones jam the blade | Clear it: tap out the twigs/stones in order |
 | Engine health | Hitting a rock or a tree damages the engine; heavy damage stalls it | Repair: swap or tighten parts, a short puzzle |
@@ -137,6 +146,9 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 
 ## 11. Visual direction (agreed so far)
 
+- The mower model should be more detailed and charming: seat, steering wheel,
+  engine hood, grass catcher, headlights, real wheels.
+
 - 3D geometry with pixel-sized marks painted into materials, not a screen pixel filter.
 - Monet palette: warm yellow light, lilac/violet shadows, broken colour dabs.
 - Van Gogh flow: brushstrokes follow swirling flow fields; gusts of wind travel as waves.
@@ -146,6 +158,7 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 ## 12. Controls and accessibility
 
 - Drag anywhere to drive (floating joystick); keyboard/gamepad on PC.
+- Base UI language for menus is English; az/ru are translations (menus in English come later).
 - Big UI, no pinch-zoom, no tiny targets. Language follows the system (az/ru/en).
 - Must run on low-end phones (reference: Redmi 8); automatic quality steps.
 

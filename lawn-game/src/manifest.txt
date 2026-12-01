@@ -8,6 +8,7 @@ core/camera.js
 core/sun.js
 core/contract.js
 core/job.js
+core/machine.js
 core/game.js
 render/palette.js
 render/shaders.js

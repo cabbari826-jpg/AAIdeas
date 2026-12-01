@@ -21,6 +21,7 @@ B.contract = {
     if (job.endFrac <= c.deadline) lines.push({ id: 'onTime', v: Math.round(c.base * 0.25) });
     else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });
     if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
+    if (job.spills > 0) lines.push({ id: 'spill', v: -2 * job.spills });
     const total = Math.max(Math.round(c.base * 0.5), lines.reduce((s, l) => s + l.v, 0));   // never below half
     return { lines, total };
   },

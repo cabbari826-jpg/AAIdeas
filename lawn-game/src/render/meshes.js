@@ -133,31 +133,73 @@ B.meshes = (() => {
     }
     return m.v;
   }
+  // octagonal wheel along the x axis: tyre, side wall and a hub cap
+  Mesh.prototype.wheel = function (cx, cy, cz, r, w, tyre, hub) {
+    const n = 10, P = (a, x, rr) => [cx + x, cy + Math.sin(a) * rr, cz + Math.cos(a) * rr];
+    for (let i = 0; i < n; i++) {
+      const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283, tread = i % 2 ? tyre : tyre.map(v => v * 0.8);
+      this.quad(P(a0, -w / 2, r), P(a0, w / 2, r), P(a1, w / 2, r), P(a1, -w / 2, r), tread, 0);
+      for (const sx of [-1, 1]) {
+        const x = sx * w / 2, A = P(a0, x, r), Bp = P(a1, x, r), C = [cx + x, cy, cz];
+        if (sx > 0) this.tri(C, Bp, A, [1, 0, 0], tyre, 0); else this.tri(C, A, Bp, [-1, 0, 0], tyre, 0);
+      }
+    }
+    for (const sx of [-1, 1]) this.box(cx + sx * (w / 2 + 0.005), cy, cz, 0.012, r * 0.9, r * 0.9, hub);
+  };
+  // ride-on mower, forward = +z. Hood and engine in front, seat over the rear
+  // wheels, grass catcher behind. Built from simple parts, painted by the shader.
   function mower() {
     const m = new Mesh();
-    const red = [0.6, 0.27, 0.22], dark = [0.16, 0.17, 0.17], deck = [0.3, 0.33, 0.31];
-    m.box(0, 0.2, 0.12, 0.98, 0.14, 1.1, deck);
-    m.box(0, 0.44, 0.38, 0.78, 0.3, 0.58, red);
-    m.box(0, 0.41, -0.3, 0.86, 0.24, 0.62, red);
-    m.box(0, 0.6, 0.38, 0.6, 0.06, 0.4, [0.68, 0.32, 0.25]);
-    m.box(0, 0.5, 0.68, 0.3, 0.09, 0.04, [0.83, 0.75, 0.5]);
-    m.box(0, 0.6, -0.3, 0.46, 0.1, 0.42, [0.27, 0.22, 0.18]);
-    m.box(0, 0.8, -0.52, 0.46, 0.34, 0.08, [0.27, 0.22, 0.18]);
-    m.box(0, 0.72, 0.16, 0.06, 0.34, 0.06, dark);
-    m.box(0, 0.88, 0.12, 0.3, 0.04, 0.2, dark);
-    for (const s of [-1, 1]) {
-      m.box(s * 0.46, 0.16, 0.44, 0.12, 0.32, 0.32, dark);
-      m.box(s * 0.48, 0.21, -0.38, 0.16, 0.42, 0.42, dark);
-      m.box(s * 0.49, 0.21, -0.38, 0.17, 0.14, 0.14, [0.66, 0.6, 0.46]);
+    const red = [0.64, 0.25, 0.2], redHi = [0.74, 0.33, 0.25], redLo = [0.46, 0.18, 0.16];
+    const dark = [0.15, 0.15, 0.16], steel = [0.42, 0.44, 0.43], cream = [0.88, 0.8, 0.58], tyre = [0.13, 0.13, 0.14];
+    const khaki = [0.5, 0.52, 0.36], khakiLo = [0.38, 0.4, 0.28], seat = [0.22, 0.19, 0.17];
+    // chassis and cutting deck with side chute
+    m.box(0, 0.24, 0.05, 0.7, 0.1, 1.4, dark);
+    m.box(0, 0.14, 0.12, 1.12, 0.1, 0.72, steel);
+    m.box(0, 0.19, 0.12, 1.04, 0.04, 0.64, [0.5, 0.52, 0.5]);
+    m.box(0.62, 0.15, 0.1, 0.18, 0.08, 0.3, steel, 0.3);
+    // engine hood, stepped so it reads as rounded, with grille and headlights
+    m.box(0, 0.42, 0.5, 0.66, 0.28, 0.62, red);
+    m.box(0, 0.58, 0.46, 0.56, 0.06, 0.52, redHi);
+    m.box(0, 0.4, 0.82, 0.58, 0.22, 0.06, redLo);
+    for (let i = 0; i < 4; i++) m.box(0, 0.33 + i * 0.05, 0.855, 0.38, 0.018, 0.02, dark);
+    for (const sx of [-1, 1]) m.box(sx * 0.22, 0.52, 0.84, 0.1, 0.07, 0.04, [0.98, 0.92, 0.64]);
+    m.box(0.14, 0.63, 0.34, 0.07, 0.04, 0.07, cream);           // fuel cap
+    m.box(0, 0.3, 0.86, 0.72, 0.06, 0.05, steel);                // bumper
+    // dashboard, steering column and a ring-shaped wheel
+    m.box(0, 0.58, 0.17, 0.6, 0.18, 0.12, red);
+    m.box(0, 0.74, 0.12, 0.05, 0.3, 0.05, dark);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * 6.283, a2 = a + 6.283 / 16;
+      m.box(Math.sin(a2) * 0.13, 0.9, 0.1 + Math.cos(a2) * 0.13, 0.11, 0.035, 0.035, dark, a2 + Math.PI / 2);
     }
+    // rear body with fenders over the big wheels, seat with backrest
+    m.box(0, 0.42, -0.36, 0.78, 0.2, 0.66, red);
+    for (const sx of [-1, 1]) { m.box(sx * 0.44, 0.52, -0.36, 0.14, 0.06, 0.6, redHi); m.box(sx * 0.44, 0.42, -0.36, 0.14, 0.16, 0.08, redLo); }
+    m.box(0, 0.6, -0.32, 0.48, 0.1, 0.44, seat);
+    m.box(0, 0.66, -0.32, 0.4, 0.03, 0.36, [0.3, 0.26, 0.22]);
+    m.box(0, 0.84, -0.55, 0.46, 0.36, 0.08, seat);
+    // wheels: small in front, big at the back
+    for (const sx of [-1, 1]) {
+      m.wheel(sx * 0.44, 0.17, 0.56, 0.17, 0.14, tyre, cream);
+      m.wheel(sx * 0.46, 0.24, -0.38, 0.24, 0.2, tyre, cream);
+    }
+    // grass catcher bag on a frame behind the seat
+    m.box(0, 0.5, -0.86, 0.72, 0.4, 0.42, khaki);
+    m.box(0, 0.72, -0.86, 0.74, 0.05, 0.44, khakiLo);
+    m.box(0, 0.5, -1.08, 0.66, 0.34, 0.03, khakiLo);
+    m.box(0, 0.55, -0.66, 0.5, 0.06, 0.04, steel);
+    // exhaust
+    m.box(-0.26, 0.7, 0.26, 0.05, 0.16, 0.05, dark);
+    // the gardener
     const blue = [0.22, 0.38, 0.44], skin = [0.82, 0.66, 0.52], straw = [0.76, 0.68, 0.45], shirt = [0.8, 0.77, 0.66];
-    m.box(0, 0.72, -0.08, 0.34, 0.13, 0.36, blue);
-    m.box(0, 0.98, -0.28, 0.38, 0.38, 0.24, blue);
-    for (const s of [-1, 1]) m.box(s * 0.22, 0.95, -0.06, 0.1, 0.1, 0.36, shirt);
-    m.box(0, 1.29, -0.27, 0.26, 0.26, 0.26, skin);
-    m.box(0, 1.43, -0.27, 0.54, 0.04, 0.54, straw);
-    m.box(0, 1.5, -0.27, 0.28, 0.12, 0.28, straw);
-    m.box(0, 1.47, -0.27, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
+    m.box(0, 0.76, -0.12, 0.34, 0.13, 0.36, blue);
+    m.box(0, 1.02, -0.32, 0.38, 0.38, 0.24, blue);
+    for (const sx of [-1, 1]) { m.box(sx * 0.22, 0.98, -0.1, 0.1, 0.1, 0.36, shirt); m.box(sx * 0.12, 0.5, 0.05, 0.1, 0.36, 0.1, blue); }
+    m.box(0, 1.33, -0.31, 0.26, 0.26, 0.26, skin);
+    m.box(0, 1.47, -0.31, 0.54, 0.04, 0.54, straw);
+    m.box(0, 1.54, -0.31, 0.28, 0.12, 0.28, straw);
+    m.box(0, 1.51, -0.31, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
     return m.v;
   }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];

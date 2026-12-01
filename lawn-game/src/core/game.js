@@ -20,7 +20,10 @@ B.Game = class {
     this.setMode('mow');
     this.camera.snap(this.mower.x, this.mower.z);
   }
-  setMode(name) { if (this.mode) this.mode.exit(this); this.mode = B.modes[name]; this.mode.enter(this); }
+  setMode(name) { if (this.mode) this.mode.exit(this); this.stack = []; this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
+  // minigames (refuel, repairs) run on top of the job and return to it unchanged
+  pushMode(name) { this.stack.push([this.mode, this.modeName]); this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
+  popMode() { this.mode.exit(this); [this.mode, this.modeName] = this.stack.pop(); }
   emit(type, data) { this.events.push({ type, data }); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   update(dt, input) {
