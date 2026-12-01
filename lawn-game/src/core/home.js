@@ -3,26 +3,55 @@
 // parked by the big roll-up door on the right. The cat lives here. Things bought with
 // job money appear in their places (core/furniture.js).
 // home(seed, season, owned) returns LevelData like levelgen.generate, plus L.home.
-B.levelgen.home = (seed, season, owned) => {
+B.levelgen.home = (seed, season, owned, doors = { entry: false, garage: true }) => {
   const hx = 5, hz = 3.6;
   const L = { seed, season: season || 'summer', time: 'day', lawn: { hx, hz }, start: { x: 3.7, z: -1.3, a: 0.2 },
     beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 }, noGrass: true,
     growth: { style: 'even', base: 0.3, lean: [1, 0], patches: [] }, rects: [],
-    home: { wallH: 2.4, owned: owned.slice(),
+    home: { wallH: 2.4, owned: owned.slice(), doors: Object.assign({}, doors),
       spots: [{ id: 'calendar', x: -2.35, z: -2.95 }, { id: 'board', x: 3.4, z: -2.95 }], door: { z: -0.6, w: 2.6 }, entry: { x: 2.35, w: 0.95 } } };
   for (const id of owned) { const f = B.furniture.item(id); if (f && !f.low) L.rects.push(B.furniture.rect(f)); }
   L.rects.push({ x0: 3.1, z0: -3.6, x1: 4.6, z1: -3.1 });   // the workbench under the job board
   return L;
 };
+// moving about at home and in the yard: on foot, or riding the mower (no pay, no fuel)
+B.homeMove = (g, dt, input, bounds, rects) => {
+  const w = g.walker, m = g.mower;
+  if (g.control === 'mower') {
+    m.step(dt, input.steer, { hx: bounds.hx + 0.35, hz: bounds.hz + 0.35 }, [], true);
+    B.pushOutRects(m, rects, 0.55);
+    w.x = m.x; w.z = m.z;
+  } else {
+    w.step(dt, input.steer, bounds, g.mowerHere ? [{ x: m.x, z: m.z, r: 0.6 }] : [], false);
+    w.x = B.math.clamp(w.x, -bounds.hx, bounds.hx); w.z = B.math.clamp(w.z, -bounds.hz, bounds.hz);
+    B.pushOutRects(w, rects, w.radius);
+  }
+};
+// where you are near a door, and whether you are walking (or driving) through it
+B.doorNear = (g, doorways) => {
+  const b = g.control === 'mower' ? g.mower : g.walker;
+  for (const d of doorways) {
+    const dist = Math.hypot(b.x - d.x, b.z - d.z);
+    if (g.control === 'mower' && d.id === 'entry') continue;                // the mower only fits the garage door
+    const into = Math.sin(b.a) * d.nx + Math.cos(b.a) * d.nz;   // heading out through it, not just standing by
+    if (g.doors[d.id] && dist < d.pass && (b.v || 0) > 0.05 && into > 0.5) return { through: d };
+    if (dist < d.reach) return { near: d };
+  }
+  return {};
+};
 // a day at home: walk around, pet the cat, buy things, end the day at the calendar
 B.modes.home = {
   stillSun: true,
+  // the two ways out: the front door (back wall) and the roll-up garage door (right wall)
+  doorways(L) { const E = L.home.entry, D = L.home.door; return [{ id: 'entry', x: E.x, z: -L.lawn.hz + 0.35, nx: 0, nz: -1, reach: 1.2, pass: 0.45, out: { walker: [-2.0, -2.3, 0] } },
+    { id: 'garage', x: L.lawn.hx - 0.4, z: D.z, nx: 1, nz: 0, reach: 1.6, pass: 0.75, out: { walker: [2.2, -1.7, 0], mower: [2.2, -1.6, 0] } }]; },
   enter(g) {
-    const L = g.level;
+    const L = g.level, sp = g.opts.spawn || {};
     g.particles.clear();
-    g.mower.place(L.start); g.mower.fuel = Math.max(g.mower.fuel, 0);
-    g.walker = g.walker || new B.Walker(); g.control = 'foot';
-    g.walker.place(1.6, 1.6, Math.PI);
+    g.mowerHere = g.mowerIn === 'home';
+    if (g.mowerHere) g.mower.place(sp.mower ? { x: sp.mower[0], z: sp.mower[1], a: sp.mower[2] } : L.start); else g.mower.place({ x: 99, z: 99, a: 0 });
+    g.walker = g.walker || new B.Walker(); g.control = sp.ride && g.mowerHere ? 'mower' : 'foot';
+    const wp = sp.walker || [1.6, 1.6, Math.PI]; g.walker.place(wp[0], wp[1], wp[2]);
     g.day = new B.DayClock(L.season, g.opts.sunStart !== undefined ? g.opts.sunStart : 0.88);
     g.job = { phase: 'home', grow: 1, t: 0, doneT: 0, progress: 1 };
     g.contract = null;
@@ -34,31 +63,41 @@ B.modes.home = {
   },
   update(g, dt, input) {
     const L = g.level, w = g.walker, room = { hx: L.lawn.hx - 0.35, hz: L.lawn.hz - 0.35 };
-    w.step(dt, input.steer, room, [{ x: g.mower.x, z: g.mower.z, r: 0.6 }], false);
-    w.x = B.math.clamp(w.x, -room.hx, room.hx); w.z = B.math.clamp(w.z, -room.hz, room.hz);
-    B.pushOutRects(w, L.rects, w.radius);
+    B.homeMove(g, dt, input, room, L.rects);
     const bed = g.owned.includes('catBed') ? B.furniture.item('catBed') : null;
     g.cat.step(dt, { lawn: room, bed, winter: L.season === 'winter' }, w, L.rects);
     if (g.cat.purr > 0 && g.rng.chance(g.cat.eat > 0 ? 0.2 : 0.08)) g.particles.spawn(g.cat.x, g.cat.z, 0, 0, g.rng.chance(0.5) ? [0.95, 0.55, 0.6] : [0.98, 0.78, 0.8], 2);
-    // what is within reach: the wall spots, then the cat, then an empty place to buy for
+    // through an open door: out into the yard
+    const dn = B.doorNear(g, this.doorways(L));
+    if (dn.through) { g.goYard(dn.through.out, g.control === 'mower'); return; }
+    // what is within reach: a door, the wall spots, the mower, the cat, an empty place to buy for
     let near = null;
-    for (const s of L.home.spots) if (Math.hypot(w.x - s.x, w.z - s.z) < 1.0 && (s.id !== 'board' || g.canTakeAnother)) near = s.id;
-    if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
-    if (!near) {
-      let best = 1.3;
-      for (const f of B.furniture.forSale(g.owned)) {
-        const q = B.furniture.rect(f), dx = Math.max(q.x0 - w.x, 0, w.x - q.x1), dz = Math.max(q.z0 - w.z, 0, w.z - q.z1), d = Math.hypot(dx, dz);
-        if (d < best) { best = d; near = 'buy:' + f.id; }
+    if (g.control === 'mower') near = 'getOff';
+    else {
+      for (const s of L.home.spots) if (Math.hypot(w.x - s.x, w.z - s.z) < 1.0 && (s.id !== 'board' || g.canTakeAnother)) near = s.id;
+      if (!near && dn.near) near = 'door:' + dn.near.id;
+      if (!near && g.mowerHere && Math.hypot(w.x - g.mower.x, w.z - g.mower.z) < 1.3) near = 'mount';
+      if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
+      if (!near) {
+        let best = 1.3;
+        for (const f of B.furniture.forSale(g.owned)) {
+          const q = B.furniture.rect(f), dx = Math.max(q.x0 - w.x, 0, w.x - q.x1), dz = Math.max(q.z0 - w.z, 0, w.z - q.z1), d = Math.hypot(dx, dz);
+          if (d < best) { best = d; near = 'buy:' + f.id; }
+        }
       }
     }
     if (near !== g.near) { g.near = near; g.emit('near', near); }
   },
+  // open or close a door; the room is rebuilt to show it
+  toggleDoor(g, id) { g.doors[id] = !g.doors[id]; g.level.home.doors = Object.assign({}, g.doors); g.levelVersion++; g.emit('door', id); },
+  mount(g) { if (g.mowerHere) { g.control = 'mower'; g.emit('mount'); } },
+  getOff(g) { const m = g.mower; g.control = 'foot'; g.walker.place(m.x + Math.cos(m.a) * 0.9, m.z - Math.sin(m.a) * 0.9, m.a); g.emit('dismount'); },
   pet(g) { g.cat.pet(); g.emit('purr'); },
   // a treat from the shopping list: the cat eats it and purrs for a long while
-  treat(g) { if (!(g.inv.treats > 0)) return false; g.inv.treats--; g.cat.treat(); g.emit('purr'); return true; },
+  treat(g) { if (!(g.inv.treats > 0)) return false; g.pushMode('treat'); return true; },
   buy(g, id) {
     if (!B.furniture.buy(g, id)) return false;
-    const owned = g.owned, L = B.levelgen.home(g.seed, g.cal.season, owned);
+    const owned = g.owned, L = B.levelgen.home(g.seed, g.cal.season, owned, g.doors);
     g.level = L; g.levelVersion++;   // the renderer rebuilds the room with the new thing in it
     const f = B.furniture.item(id);
     for (let i = 0; i < 14; i++) g.particles.spawn(f.x, f.z, 0, 0, i % 2 ? [0.95, 0.86, 0.55] : [1, 1, 0.9], 2);
@@ -67,3 +106,4 @@ B.modes.home = {
   overview() { return false; },
   exit(g) { g.camera.near = 1; },
 };
+

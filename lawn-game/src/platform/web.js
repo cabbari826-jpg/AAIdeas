@@ -32,7 +32,7 @@
 
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
-  let moved = false, holding = false;
+  let moved = false, holding = false, point = null;   // point: the finger in the treat minigame
   // the order of the day lives in core/dayflow.js; here only taps are forwarded
   const flow = game.flow;
   // pause menu on the pager, and the title screen after "exit to menu"
@@ -52,8 +52,8 @@
       d.cells = c; game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
-  window.__back = () => { if (menu.title) return false; if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
-  window.__pause = () => { if (!menu.title && !flow.paused && (game.modeName === 'mow' || game.modeName === 'home')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
+  window.__back = () => { if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  window.__pause = () => { if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
   const paused = () => menu.open || menu.a > 0 || flow.paused;
   // the main menu plays a demo level behind itself; the autopilot mows it
   let pilot = null, demoSeed = 100, playSeed = seed;
@@ -79,6 +79,7 @@
   ui.addEventListener('pointerdown', e => {
     const [x, y] = toUI(e);
     const b = hud.hit(x, y);
+    if (game.modeName === 'treat') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
     if (menu.title) {
       menu.toast = null;
       if (b === 'cont' && loadGame()) leaveTitle();
@@ -88,7 +89,7 @@
       hud.dirty = true; return;
     }
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
-    if (b === 'pager' && (game.modeName === 'mow' || game.modeName === 'home') && !flow.paused) { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
+    if (b === 'pager' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard') && !flow.paused) { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
     if (flow.paused) {
       if (flow.is('calendar')) flow.startDay();
       else if (b === 'tear') flow.tear();
@@ -102,6 +103,9 @@
     if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
     if (b === 'ctx_calendar') { stick.active = false; flow.endDay(); hud.dirty = true; return; }
     if (b === 'ctx_buy' && game.near) { if (B.modes.home.buy(game, game.near.slice(4))) buzz(30); hud.dirty = true; return; }
+    if (b && b.startsWith('ctx_door:')) { B.modes[game.modeName].toggleDoor(game, b.slice(9)); buzz(15); hud.dirty = true; return; }
+    if (b === 'ctx_mount' && B.modes[game.modeName].mount) { stick.active = false; B.modes[game.modeName].mount(game); hud.dirty = true; return; }
+    if (b === 'ctx_getOff' && B.modes[game.modeName].getOff) { stick.active = false; B.modes[game.modeName].getOff(game); hud.dirty = true; return; }
     if (b === 'ctx_treat') { B.modes.home.treat(game); buzz(25); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
@@ -110,12 +114,13 @@
     if (b === 'borrow') { B.modes.mow.borrow(game); stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
-    const walking = game.modeName === 'home' || (game.modeName === 'mow' && game.job.phase === 'play');
+    const walking = game.modeName === 'home' || game.modeName === 'yard' || (game.modeName === 'mow' && game.job.phase === 'play');
     if (!walking || stick.active) return;
     Object.assign(stick, { active: true, id: e.pointerId, ox: x, oy: y, x, y });
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
   });
   ui.addEventListener('pointermove', e => {
+    if (game.modeName === 'treat' && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
     if (!stick.active || e.pointerId !== stick.id) return;
     const [x, y] = toUI(e); stick.x = x; stick.y = y;
     const dx = x - stick.ox, dy = y - stick.oy, l = Math.hypot(dx, dy);
@@ -137,7 +142,7 @@
     const len = Math.hypot(dx, dy), dead = 2, full = 26;
     const mag = len > dead ? Math.min(1, (len - dead) / (full - dead)) : 0;
     if (mag > 0 && !moved) { moved = true; hud.dirty = true; }
-    return { steer: { x: dx, y: dy, mag }, hold: holding || !!keys[' '] || !!Q.get('hold') };
+    return { steer: { x: dx, y: dy, mag }, hold: holding || !!keys[' '] || !!Q.get('hold'), point, aspect: W / H };
   }
   const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   function handleEvents() {
@@ -150,6 +155,7 @@
       else if (e.type === 'scythe') buzz(15);
       else if (e.type === 'near') hud.dirty = true;
       else if (e.type === 'purr') buzz(25);
+      else if (e.type === 'lick') buzz(8);
       else if (e.type === 'tooTall' || e.type === 'mount' || e.type === 'dismount') hud.dirty = true;
       else if (e.type === 'fuelEmpty' || e.type === 'spill') { buzz(60); hud.dirty = true; }
       else if (e.type === 'fuelLow' || e.type === 'refuelled') { buzz(20); hud.dirty = true; }
@@ -195,6 +201,9 @@
   if (Q.get('purr')) B.modes.home.pet(game);
   if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
+  if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }
+  if (Q.get('yard')) { if (Q.get('ride')) game.mowerIn = 'yard'; game.goYard({ walker: [+(Q.get('ywx') || 0), +(Q.get('ywz') || 0), 0], mower: [+(Q.get('ywx') || 2.2), +(Q.get('ywz') || -1.6), 0] }, !!Q.get('ride')); moved = true; }
+  if (Q.get('treatgame')) { game.inv.treats = Math.max(1, game.inv.treats || 0); game.cat.x = +(Q.get('catx') || 0.5); game.cat.z = +(Q.get('catz') || 0.6); game.pushMode('treat'); if (Q.get('pu')) { point = { u: +Q.get('pu'), v: +Q.get('pv') }; holding = true; } if (Q.get('eaten')) game.treatGame.eaten = +Q.get('eaten'); }
   if (Q.get('bill')) { flow.endDay(); for (const id of (Q.get('tick') || '').split(',')) if (id) flow.tick(id); }
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
@@ -216,8 +225,8 @@
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, money: game.cal.money, season: game.cal.season, moved,
-      showHint: !moved && game.job.phase === 'play', stick: stick.active && (game.modeName === 'home' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, money: game.cal.money, season: game.cal.season, moved,
+      showHint: !moved && game.job.phase === 'play', doors: game.doors, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;
@@ -226,6 +235,6 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.__btns = () => ({ list: hud.buttons, W, H, mode: game.modeName, overlay: flow.overlay && flow.overlay.kind, near: game.near, money: game.cal.money, date: game.cal.day });
+  window.__btns = () => ({ treat: game.treatGame, list: hud.buttons, W, H, mode: game.modeName, overlay: flow.overlay && flow.overlay.kind, near: game.near, money: game.cal.money, date: game.cal.day });
   window.__state = () => ({ state: game.job.phase, pct: game.grass.progress, seed, lawn: game.level.lawn, parts: game.particles.list.length });
 })();

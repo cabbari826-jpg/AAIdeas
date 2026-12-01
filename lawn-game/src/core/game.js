@@ -12,6 +12,7 @@ B.Game = class {
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
     this.taken = [];   // seeds of today's offers already done
     this.owned = B.furniture.starter();   // what stands in the home
+    this.doors = { entry: false, garage: true }; this.mowerIn = 'home';   // home doors, where the mower is parked
     this.flow = new B.DayFlow(this);
     this.particles = new B.Particles();
     this.camera = new B.FollowCamera();
@@ -19,7 +20,7 @@ B.Game = class {
   }
   load(seed, mode = 'mow') {
     this.seed = seed;
-    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
+    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
@@ -33,7 +34,7 @@ B.Game = class {
   popMode() { this.mode.exit(this); [this.mode, this.modeName] = this.stack.pop(); }
   // a save is plain data (cells as raw bytes); the platform decides how to store it
   serialize() {
-    if (this.modeName === 'home') return { v: 1, mode: 'home', seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
       mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, walker: { x: w.x, z: w.z, a: w.a },
@@ -42,6 +43,7 @@ B.Game = class {
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
     if (d.inv) this.inv = d.inv; this.taken = d.taken || []; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.doors) this.doors = d.doors;
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
     this.opts = d.opts || {};
     this.load(d.seed);
@@ -56,7 +58,10 @@ B.Game = class {
   // job while the sun is high -> home in the evening -> the calendar -> next morning
   offers() { return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)); }
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
-  goHome(sun = 0.88, seed = this.cal.day) { this.opts = { sunStart: sun }; this.load(seed, 'home'); }
+  goHome(sun = 0.88, seed = this.cal.day) { this.mowerIn = 'home'; this.opts = { sunStart: sun }; this.load(seed, 'home'); }
+  // free time between the house and the yard; the mower goes where you ride it
+  goYard(spawn, ride) { if (ride) this.mowerIn = 'yard'; this.opts = { sunStart: this.day.frac, spawn: Object.assign({ ride }, spawn) }; this.load(this.cal.day, 'yard'); }
+  enterHome(spawn, ride) { if (ride) this.mowerIn = 'home'; this.opts = { sunStart: this.day.frac, spawn: Object.assign({ ride }, spawn) }; this.load(this.cal.day, 'home'); }
   // the evening bill: food, the cat, the petrol can, rent once a week
   endDay(ticked) { return B.economy.bill(this, ticked); }
   nextMorning() { this.cal.advance(); this.taken = []; this.goHome(0.06); }
@@ -71,8 +76,8 @@ B.Game = class {
       this.day.running = !this.mode.overview(this) && !this.mode.stillSun;   // the sun moves while you work
       this.day.step(this.STEP);
       this.particles.step(this.STEP);
-      const body = this.control === 'foot' ? this.walker : this.mower;
-      this.camera.update(this.STEP, body.x, body.z, this.mode.overview(this), this.level.lawn);
+      const body = this.focus || (this.control === 'foot' ? this.walker : this.mower);   // a minigame can point the camera
+      this.camera.update(this.STEP, body.x, body.z, this.mode.overview(this), this.focus ? { hx: 99, hz: 99 } : this.level.lawn);
     }
   }
 };

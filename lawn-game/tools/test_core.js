@@ -40,11 +40,28 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('ticked', f.overlay.bill.ticked.join(','), 'nitro allowed', nitroOk, 'balance', f.overlay.bill.balance);
   const bal = f.overlay.bill.balance; f.tear(); if (g.inv.treats !== 1 || g.cal.money !== bal) ok = false;
   f.step(2); f.startDay(); f.stayHome();
-  B.modes.home.treat(g); if (g.inv.treats !== 0 || !(g.cat.eat > 0)) ok = false;
+  // the treat minigame: hold the pouch at the cat's mouth until the hearts are full
+  B.modes.home.treat(g);
+  for (let i = 0; i < 60 * 8 && g.modeName === 'treat'; i++) { const mo = g.treatGame.mouth || { u: 0.5, v: 0.5 }; g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, point: mo, hold: true, aspect: 2 }); }
+  console.log('treat game ->', g.modeName, 'treats left', g.inv.treats, 'cat purr', g.cat.purr.toFixed(1));
+  if (g.inv.treats !== 0 || g.modeName !== 'home') ok = false;
   for (let d = 0; d < 30; d++) {
     f.endDay(); if (d === 0 || f.overlay.bill.lines.some(l => l.id === 'rent')) console.log('day', g.cal.day, 'bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
     f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; f.stayHome();
   }
+  // doors and the yard: open the front door, walk out, ride back in through the garage
+  g.goHome(0.5); B.modes.home.toggleDoor(g, 'entry'); g.walker.place(2.35, -2.9, Math.PI);
+  for (let i = 0; i < 60 && g.modeName === 'home'; i++) g.update(1 / 60, { steer: { x: 0, y: -20, mag: 1 } });
+  console.log('out the front door ->', g.modeName);
+  if (g.modeName !== 'yard') ok = false;
+  g.goHome(0.5); g.doors.garage = true; B.modes.home.mount(g);
+  for (let i = 0; i < 400 && g.modeName === 'home'; i++) g.update(1 / 60, { steer: { x: 20, y: 0, mag: 1 } });
+  console.log('drive out the garage ->', g.modeName, g.control, g.mowerIn);
+  if (g.modeName !== 'yard' || g.control !== 'mower') ok = false;
+  for (let i = 0; i < 400 && g.modeName === 'yard'; i++) g.update(1 / 60, { steer: { x: (2.2 - g.mower.x) * 10, y: -20, mag: 1 } });
+  console.log('drive back in ->', g.modeName, g.control, g.mowerIn, 'cut in yard before', g.grass.cut === undefined ? '-' : 'ok');
+  if (g.modeName !== 'home' || g.mowerIn !== 'home') ok = false;
+  g.goHome(0.06);
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
   if (g.cal.day !== 31 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;
 }

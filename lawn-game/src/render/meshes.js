@@ -145,8 +145,9 @@ B.meshes = (() => {
     const dz0 = H.door.z - H.door.w / 2, dz1 = H.door.z + H.door.w / 2;
     m.box(hx + t / 2, h / 2, (-hz + dz0) / 2, t, h, dz0 + hz, wall); m.box(hx + t / 2, h / 2, (dz1 + hz) / 2, t, h, hz - dz1, wall);
     m.box(hx + t / 2, h - 0.25, H.door.z, t, 0.5, H.door.w, wall);
-    for (let k = 0; k < 5; k++) m.box(hx + 0.02, h - 0.62 - k * 0.15, H.door.z, 0.06, 0.13, H.door.w - 0.04, k % 2 ? [0.42, 0.56, 0.5] : [0.48, 0.62, 0.55]);   // roll-up door, half raised
-    m.box(hx - 0.02, h - 1.36, H.door.z, 0.1, 0.05, H.door.w - 0.1, [0.3, 0.32, 0.32]);
+    const slats = H.doors.garage ? 1 : 13;   // roll-up door: a roll at the top when open, down to the floor when shut
+    for (let k = 0; k < slats; k++) m.box(hx + 0.02, h - 0.62 - k * 0.145, H.door.z, 0.06, 0.13, H.door.w - 0.04, k % 2 ? [0.42, 0.56, 0.5] : [0.48, 0.62, 0.55]);
+    if (H.doors.garage) m.box(hx + 0.12, h - 0.6, H.door.z, 0.2, 0.2, H.door.w - 0.04, [0.4, 0.52, 0.47]);
     for (const z of [dz0, dz1]) m.box(hx, (h - 0.5) / 2, z, 0.22, h - 0.5, 0.12, trim);
     m.box(hx - 0.9, 0.035, H.door.z, 1.6, 0.02, H.door.w - 0.3, [0.72, 0.7, 0.62]);
     // a window on the back wall over the kitchen, with a little sill plant
@@ -166,10 +167,19 @@ B.meshes = (() => {
     // the front door into the house (back wall), doormat, coat hooks with a hat
     const E = H.entry, dw = E.w;
     m.box(E.x, 1.0, -hz + 0.03, dw + 0.16, 2.08, 0.05, trim);
-    m.box(E.x, 1.0, -hz + 0.06, dw, 2.0, 0.04, [0.56, 0.36, 0.24]);
-    for (const yy of [0.5, 1.15]) m.box(E.x, yy, -hz + 0.085, dw - 0.2, 0.5, 0.02, [0.5, 0.32, 0.21]);
-    m.box(E.x, 1.68, -hz + 0.085, dw - 0.3, 0.36, 0.02, [1, 0.86, 0.58], 0, 5);              // glass, evening light behind
-    m.box(E.x + dw / 2 - 0.12, 1.0, -hz + 0.11, 0.06, 0.06, 0.05, [0.85, 0.72, 0.4]);
+    const doorLeaf = (open) => {   // the leaf: in the frame when shut, swung into the room when open
+      if (!open) {
+        m.box(E.x, 1.0, -hz + 0.06, dw, 2.0, 0.04, [0.56, 0.36, 0.24]);
+        for (const yy of [0.5, 1.15]) m.box(E.x, yy, -hz + 0.085, dw - 0.2, 0.5, 0.02, [0.5, 0.32, 0.21]);
+        m.box(E.x, 1.68, -hz + 0.085, dw - 0.3, 0.36, 0.02, [1, 0.86, 0.58], 0, 5);
+        m.box(E.x + dw / 2 - 0.12, 1.0, -hz + 0.11, 0.06, 0.06, 0.05, [0.85, 0.72, 0.4]);
+      } else {
+        m.box(E.x, 1.0, -hz + 0.02, dw, 2.0, 0.02, [0.62, 0.72, 0.5], 0, 5);                   // the yard outside, in daylight
+        m.box(E.x + dw / 2 - 0.02, 1.0, -hz + dw / 2 + 0.04, 0.04, 2.0, dw, [0.56, 0.36, 0.24]);
+        m.box(E.x + dw / 2 - 0.05, 1.0, -hz + dw - 0.1, 0.05, 0.06, 0.06, [0.85, 0.72, 0.4]);
+      }
+    };
+    doorLeaf(H.doors.entry);
     m.box(E.x, 0.012, -hz + 0.55, 0.9, 0.02, 0.55, [0.55, 0.42, 0.3]); m.box(E.x, 0.02, -hz + 0.55, 0.76, 0.02, 0.42, [0.72, 0.56, 0.34]);
     m.box(E.x - 0.85, 1.55, -hz + 0.05, 0.5, 0.06, 0.05, skirt);
     m.box(E.x - 0.95, 1.38, -hz + 0.11, 0.24, 0.42, 0.1, [0.36, 0.48, 0.56]);                   // a coat
@@ -279,11 +289,56 @@ B.meshes = (() => {
       m.box(f.x, 0.45, f.z + f.d / 2 + 0.3, 0.42, 0.06, 0.42, [0.3, 0.3, 0.34]); m.box(f.x, 0.22, f.z + f.d / 2 + 0.3, 0.06, 0.44, 0.06, [0.3, 0.3, 0.34]);
     },
   };
+  // the house seen from the yard: plastered front, gabled tile roof, the front door and
+  // the roll-up garage door (each open or shut), windows with warm light, a lamp, pots
+  function house(m, Y) {
+    const G = Y.house, x0 = G.x - G.w / 2, x1 = G.x + G.w / 2, z0 = G.z - G.d / 2, z1 = Y.front, h = G.h;
+    const wall = [0.86, 0.76, 0.58], wallLo = [0.74, 0.62, 0.46], trim = [0.36, 0.46, 0.4], dark = [0.16, 0.13, 0.14], warm = [1, 0.84, 0.55];
+    const roof = [0.62, 0.3, 0.22], roofHi = [0.72, 0.38, 0.27];
+    const E = Y.entry, D = Y.garage, DH = 2.0, EH = 2.0;
+    m.box(G.x, h / 2, z0 + 0.08, G.w, h, 0.16, wallLo);
+    for (const sx of [-1, 1]) m.box(G.x + sx * (G.w / 2 - 0.08), h / 2, G.z, 0.16, h, G.d, wallLo);
+    // the front wall in pieces around the two doors
+    const cuts = [[E.x - E.w / 2, E.x + E.w / 2, EH], [D.x - D.w / 2, D.x + D.w / 2, DH]].sort((a, b) => a[0] - b[0]);
+    let cx = x0;
+    for (const [a, b, dh] of cuts) { m.box((cx + a) / 2, h / 2, z1 - 0.08, a - cx, h, 0.16, wall); m.box((a + b) / 2, (h + dh) / 2, z1 - 0.08, b - a, h - dh, 0.16, wall); cx = b; }
+    m.box((cx + x1) / 2, h / 2, z1 - 0.08, x1 - cx, h, 0.16, wall);
+    m.box(G.x, 0.25, z1 + 0.01, G.w, 0.5, 0.04, wallLo);
+    // front door: frame, leaf shut, or open on a warm lit hall
+    for (const sx of [-1, 1]) m.box(E.x + sx * (E.w / 2 + 0.04), EH / 2, z1 + 0.02, 0.08, EH, 0.06, trim);
+    m.box(E.x, EH + 0.04, z1 + 0.02, E.w + 0.16, 0.08, 0.06, trim);
+    if (Y.doors.entry) { m.box(E.x, EH / 2, z1 - 0.3, E.w, EH, 0.04, warm, 0, 5); m.box(E.x - E.w / 2 + 0.02, EH / 2, z1 - E.w / 2, 0.04, EH, E.w, [0.56, 0.36, 0.24]); }
+    else { m.box(E.x, EH / 2, z1 - 0.02, E.w, EH, 0.05, [0.56, 0.36, 0.24]); m.box(E.x, 1.68, z1 + 0.01, E.w - 0.3, 0.36, 0.02, warm, 0, 5); m.box(E.x + E.w / 2 - 0.12, 1.0, z1 + 0.02, 0.06, 0.06, 0.05, [0.85, 0.72, 0.4]); }
+    m.box(E.x, 0.012, z1 + 0.45, 0.9, 0.02, 0.5, [0.55, 0.42, 0.3]);
+    // garage door: rolled up into the box when open (dark inside, lamp glow), slats when shut
+    for (const sx of [-1, 1]) m.box(D.x + sx * (D.w / 2 + 0.05), DH / 2, z1 + 0.02, 0.1, DH, 0.08, trim);
+    m.box(D.x, DH + 0.12, z1 + 0.04, D.w + 0.2, 0.24, 0.12, [0.4, 0.52, 0.47]);
+    if (Y.doors.garage) { m.box(D.x, DH / 2, z1 - 0.6, D.w, DH, 0.04, dark); m.box(D.x, 0.012, z1 - 0.3, D.w, 0.02, 0.6, [0.45, 0.44, 0.4]); m.box(D.x - 0.6, 1.7, z1 - 0.55, 0.2, 0.1, 0.05, warm, 0, 5); }
+    else for (let k = 0; k < 14; k++) m.box(D.x, DH - 0.07 - k * 0.143, z1 + 0.01, D.w, 0.13, 0.04, k % 2 ? [0.42, 0.56, 0.5] : [0.48, 0.62, 0.55]);
+    m.box(D.x, 0.015, z1 + 1.2, D.w + 0.2, 0.02, 2.4, [0.66, 0.62, 0.54]);                        // the drive
+    // two windows with curtains and warm light
+    for (const wx of [-4.0, 0.0]) { m.box(wx, 1.45, z1 + 0.02, 1.0, 0.8, 0.04, trim); m.box(wx, 1.45, z1 + 0.04, 0.84, 0.64, 0.02, warm, 0, 5);
+      m.box(wx, 1.45, z1 + 0.06, 0.04, 0.64, 0.02, trim); for (const sx of [-1, 1]) m.box(wx + sx * 0.32, 1.48, z1 + 0.07, 0.2, 0.6, 0.02, [0.78, 0.36, 0.3]);
+      m.box(wx, 1.02, z1 + 0.12, 1.1, 0.06, 0.18, trim); bush(m, { x: wx, y: 1.14, z: z1 + 0.14, r: 0.18, seed: 5 + wx }); }
+    m.box(E.x + 0.75, 1.95, z1 + 0.1, 0.14, 0.18, 0.12, warm, 0, 5);                               // lamp by the door
+    // gabled roof along the house, tile courses, a chimney
+    const rh = 1.2, ov = 0.3, ry = h + rh;
+    for (const sz of [-1, 1]) {
+      const a = [x0 - ov, h - 0.1, G.z + sz * (G.d / 2 + ov)], b = [x1 + ov, h - 0.1, G.z + sz * (G.d / 2 + ov)], c = [x1 + ov, ry, G.z], d = [x0 - ov, ry, G.z];
+      if (sz > 0) m.quad(a, b, c, d, roofHi); else m.quad(b, a, d, c, roof);
+      for (let k = 1; k < 5; k++) { const t = k / 5; m.box(G.x, lerp(h - 0.1, ry, t) + 0.02, G.z + sz * (G.d / 2 + ov) * (1 - t), G.w + ov * 2, 0.04, 0.06, sz > 0 ? [0.6, 0.3, 0.22] : [0.5, 0.24, 0.18]); }
+    }
+    for (const sx of [-1, 1]) m.tri([G.x + sx * G.w / 2, h, z0], [G.x + sx * G.w / 2, h, z1], [G.x + sx * G.w / 2, ry - 0.05, G.z], [sx, 0, 0], wall, 0);
+    m.box(G.x, ry, G.z, G.w + ov * 2, 0.12, 0.16, [0.45, 0.2, 0.16]);
+    m.box(-3.4, ry + 0.1, G.z - 0.4, 0.45, 0.9, 0.45, [0.6, 0.4, 0.32]);
+    for (const sx of [-1, 1]) { m.box(E.x + sx * 0.8, 0.18, z1 + 0.35, 0.34, 0.36, 0.34, [0.68, 0.38, 0.26]); bush(m, { x: E.x + sx * 0.8, y: 0.52, z: z1 + 0.35, r: 0.3, seed: 9 + sx }); }
+  }
   // the whole static scene of a level as one vertex array
   function world(L) {
     const m = new Mesh();
     if (L.home) { room(m, L); return m.v; }
     fence(m, L);
+    if (L.yard) house(m, L.yard);
     L.beds.forEach((b, i) => bed(m, b, L.seed * 31 + i));
     for (const t of L.trees) tree(m, t);
     for (const k of L.rocks) rock(m, k);
@@ -444,8 +499,10 @@ B.meshes = (() => {
     for (let i = 0; i < m.v.length; i += 10) { m.v[i] *= 1.5; m.v[i + 1] *= 1.5; m.v[i + 2] *= 1.5; }
     return m.v;
   }
+  // the cat's tongue, out while licking (cat space, scaled like the cat)
+  function tongue() { const m = new Mesh(); m.box(0, 0.47, 0.335, 0.05, 0.015, 0.07, [0.95, 0.5, 0.56]); m.box(0, 0.465, 0.37, 0.04, 0.015, 0.03, [0.98, 0.6, 0.65]); return m.v; }
   // a little fish-shaped cat treat
   function treat() { const m = new Mesh(), c = [0.92, 0.6, 0.32]; m.box(0, 0.03, 0, 0.12, 0.05, 0.06, c); m.box(-0.08, 0.03, 0, 0.05, 0.06, 0.08, [0.85, 0.5, 0.28]); return m.v; }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
-  return { world, cat, catSleep, treat, mower, mowerDeluxe, rider, walker, scythe, plane };
+  return { world, cat, catSleep, tongue, treat, mower, mowerDeluxe, rider, walker, scythe, plane };
 })();

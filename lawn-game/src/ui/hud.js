@@ -153,7 +153,7 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    if (v.calUI || v.boardUI || v.dayUI || v.mode === 'home') this.dirty = true;
+    if (v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
@@ -163,7 +163,8 @@ B.Hud = class {
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
-    if (v.mode === 'home') { this.drawHome(t, v, W, H); return; }
+    if (v.mode === 'treat' && v.treatGame) { this.drawTreat(t, v, W, H); return; }
+    if (v.mode === 'home' || v.mode === 'yard') { this.drawHome(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
     const M = 6, py = M + 2, PH = 42;
@@ -256,13 +257,15 @@ B.Hud = class {
     if ((M2.a || 0) <= 0) {
       this.pager(t, lx, py, PW, PH, v.wall);
       const LCD = '#2c3a24', tx = lx + 10, rr = lx + PW - 10, s2 = String(v.money), cw = this.textW(s2, 1);
-      this.text(t, S.atHome, tx, py + 6, 1, LCD, null);
+      this.text(t, v.mode === 'yard' ? S.inYard : S.atHome, tx, py + 6, 1, LCD, null);
       this.text(t, s2, rr - 8 - cw, py + 6, 1, LCD, null);
       this.disc(t, rr - 3, py + 10, 3, LCD); this.disc(t, rr - 3, py + 10, 1, '#a9b97c');
       this.text(t, S.seasons[v.season], tx, py + 16, 1, LCD, null);
       t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, PW - 20, 2);
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    const near = v.near || '', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : null;
+    const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
+    const label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : near === 'mount' ? S.getOn : near === 'getOff' ? S.getOff
+      : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
     if (near === 'cat' && v.inv && v.inv.treats > 0) {   // two equal buttons: pet, or give a treat
       const t2 = S.treatBtn + ' x' + v.inv.treats, bw = Math.max(96, this.textW(t2, 1) + 20, this.textW(S.pet, 1) + 20);
       this.button(t, 'ctx_cat', S.pet, W / 2 - bw / 2 - 4, H - 38, bw, false);
@@ -283,6 +286,34 @@ B.Hud = class {
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
       if (l > 22) { dx *= 22 / l; dy *= 22 / l; }
       this.disc(t, s.ox + dx, s.oy + dy, 7, 'rgba(244,241,230,0.8)');
+    }
+  }
+  // the treat pouch: a little foil bag with a fish on it, torn open at the top
+  pouch(t, x, y, tilt) {
+    const X = Math.round(x), Y = Math.round(y);
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(X - 9, Y - 5, 20, 26);
+    t.fillStyle = '#5f8fd8'; t.fillRect(X - 10, Y - 8, 20, 26);
+    t.fillStyle = '#8fb8f0'; t.fillRect(X - 9, Y - 7, 3, 24);
+    t.fillStyle = '#c9c5e6'; for (let i = 0; i < 20; i += 2) t.fillRect(X - 10 + i, Y - 9 - (i / 2) % 2, 2, 2);   // torn edge
+    t.fillStyle = '#e2b84a'; t.fillRect(X - 5, Y + 2, 9, 5); t.fillRect(X + 4, Y + 1, 3, 7);                     // fish
+    t.fillStyle = '#2a2438'; t.fillRect(X - 3, Y + 3, 1, 1);
+    if (tilt) { t.fillStyle = '#d89058'; t.fillRect(X - 2, Y - 13, 3, 3); t.fillRect(X + 3, Y - 15, 2, 2); }       // crumbs
+  }
+  // the treat minigame: hearts for how much is eaten, the pouch under the finger
+  drawTreat(t, v, W, H) {
+    const T = v.treatGame, S = this.S;
+    for (let i = 0; i < 3; i++) {   // three hearts fill one after another
+      const k = Math.max(0, Math.min(1, T.eaten * 3 - i)), hx = Math.round(W / 2 - 36 + i * 36), hy = 10, q = 2;
+      const R = ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'];
+      const heart = (col, n) => { t.fillStyle = col; R.forEach((row, r) => { if (r >= 7 - n) for (let c = 0; c < 7; c++) if (row[c] === '#') t.fillRect(hx + (c - 3) * q, hy + r * q, q, q); }); };
+      heart('rgba(20,18,30,0.55)', 7); heart('rgba(242,239,230,0.45)', 7); heart('#e86a7a', Math.round(k * 7));
+    }
+    if (T.done) { this.textC(t, S.purrs, W / 2, H - 22, 1, '#f3dc9a', this.SHADE); return; }
+    const p = T.pouch;
+    if (p) this.pouch(t, p.u * W, p.v * H + 12, T.licking);   // held by the top: the open end is at the finger
+    else {
+      this.pouch(t, W - 40, H - 34, false);
+      this.textC(t, S.treatHint, W / 2, H - 22, 1, this.INK, this.SHADE);
     }
   }
   // a little bird's-eye plan of a yard for the job notes
@@ -415,8 +446,8 @@ B.Hud = class {
     // the LCD page
     const LCD = '#2c3a24', lx = 7, ly = 5, lw = bw - 14, lh = bh - 25, cx = bw / 2, S = this.S;
     const page = m.confirm ? -1 : m.page;
-    if (page === 0 && v.mode === 'home') {
-      this.textC(p, S.atHome, cx, ly + 6, 1, LCD, null);
+    if (page === 0 && (v.mode === 'home' || v.mode === 'yard')) {
+      this.textC(p, v.mode === 'yard' ? S.inYard : S.atHome, cx, ly + 6, 1, LCD, null);
       p.fillStyle = LCD; p.fillRect(lx + 6, ly + 14, lw - 12, 1);
       const s2 = String(v.money), sw = this.textW(s2, 1);
       this.text(p, s2, Math.round(cx - (sw + 9) / 2), ly + 22, 1, LCD, null);

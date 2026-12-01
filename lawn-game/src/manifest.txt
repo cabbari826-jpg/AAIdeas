@@ -16,7 +16,9 @@ core/machine.js
 core/furniture.js
 core/cat.js
 core/home.js
+core/yard.js
 core/board.js
+core/treat.js
 core/dayflow.js
 core/game.js
 render/palette.js

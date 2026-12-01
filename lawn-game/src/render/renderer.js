@@ -11,7 +11,7 @@ B.Renderer = class {
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
     this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
-    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.scytheMesh = this.upload(B.meshes.scythe());
+    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
     this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
@@ -169,12 +169,13 @@ B.Renderer = class {
       const bob = Math.abs(Math.sin(g.time * 9)) * 0.03 * Math.min(1, w.v);
       wModel = M.modelMat(w.x, bob, w.z, w.a);
       sModel = M.modelMat(w.x, bob, w.z, w.a + (w.swing > 0 ? Math.sin(w.swing * Math.PI) * 1.6 - 0.8 : -0.25));
-      items.push([this.walkerMesh, wModel]);
-      if (g.modeName !== 'home') items.push([this.scytheMesh, sModel]);
+      if (g.modeName !== 'treat') items.push([this.walkerMesh, wModel]);   // in the treat close-up the gardener is the player's hand
+      if (g.modeName !== 'home' && g.modeName !== 'treat') items.push([this.scytheMesh, sModel]);
     } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
-    if (g.modeName === 'home' && g.cat) {   // the cat: a little hop while walking
+    if ((g.modeName === 'home' || g.modeName === 'treat') && g.cat) {   // the cat: a little hop while walking
       const c = g.cat; items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v), c.z, c.a)]);
-      if (c.eat > 0.3) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
+      if (g.treatGame && g.treatGame.licking && Math.sin(g.time * 14) > -0.2) items.push([this.tongueMesh, M.modelMat(c.x, 0, c.z, c.a)]);
+      if (c.eat > 0.3 && !g.treatGame) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
     }
     this.drawShadow(this.sh2, this.sunVP2, items);
     if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }

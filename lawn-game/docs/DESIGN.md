@@ -168,6 +168,12 @@ Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
 - **Cozy (user, 2026-12-01).** Visible doors (front door with doormat and coat hooks, the
   half-raised garage door), a wood stove with a fire; the cat sleeps in its basket by the
   stove, mostly in winter. Warm light, fairy lights, wallpaper, pictures, books, plants.
+- **Treat minigame (user, 2026-12-01, built v0.22).** Giving a treat: the camera comes close
+  to the cat, the player holds and drags the treat pouch with a finger or the mouse; at the
+  cat's mouth the cat licks; three hearts fill; then it purrs and the camera goes back.
+- **Own yard and doors (user, 2026-12-01, built v0.22).** The front door and the garage
+  door open and close. Out of the front door on foot, or out of the garage on the mower,
+  into the gardener's own yard: walk, ride, practise mowing (no pay, no fuel).
 - **Later: a better home.** In the future the gardener can move to a better house.
 - **Later: minigames with the cat (user, 2026-12-01).** Choosing to stay home can mean
   spending the day playing with the cat. In a minigame **the camera moves in close to the
