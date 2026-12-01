@@ -48,6 +48,20 @@ Repair minigames, snow clearing, leaf raking and the garage are planned as new m
 each brings its own core file, and if needed its own render/UI file, registered in
 the manifest. In Rust: a `trait Mode` with the same four methods.
 
+## Planned modules (next)
+
+| Module | Core file | What it holds |
+|---|---|---|
+| Sun / day cycle | `core/sun.js` | `DayClock {t, dayStart, dayEnd}` from season + level; sun direction, light colour and shadow length are derived from it. Renderer reads `uSun` and colours from it. Winter = shorter day. No on-screen clock. |
+| Jobs and pay | `core/contract.js` | `Contract {client, deadlineSun, basePay, bonuses, deductions}`; evaluated on `done` into a `Payout` record. |
+| Character on foot | `core/walker.js` | `Walker {x, z, a, speed}` with the same steer input and collision as the mower. |
+| Vehicle mounting | `core/control.js` | which body the input drives (`mower` or `walker`); `mount`/`dismount` events; camera follows the active body. |
+| Interactions | `core/interact.js` | `Interactable {id, kind, x, z, r, action}` list inside LevelData; nearest one in reach shows the context button; `interact` event goes to the owning mode. |
+| Machine wear | `core/machine.js` | fuel use, blade wear, jams and engine damage on hits; emits `breakdown` events that open repair modes. |
+
+Each one is pure data + step functions, ticked by `Game` at the fixed step, and
+each has its own entry in `src/manifest.txt`.
+
 ## Testing
 
 - `node tools/test_core.js` — runs the core headless for several seeds, checks determinism (same seed + same input = same result) and the level generator.

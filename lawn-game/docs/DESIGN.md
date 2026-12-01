@@ -84,12 +84,30 @@ A tuxedo cat lives in the garage. It is a pet, not a companion on jobs.
 
 ## 8. Seasons, days and nights
 
+**Time is the sun (decided).** There is no clock or countdown on screen. The player
+starts early in the morning and the sun moves across the sky during the job; its
+position, the light colour and the shadow length tell the time. Clients say
+"finish before sunset" or "before I'm back at noon". Finishing earlier earns a
+bonus, finishing late gives less pay, and a job never fails because of time.
+Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
+
+
 - Seasons cycle: spring, summer (mowing), autumn (leaves), winter (snow).
 - Each season changes the palette, weather and job types.
 - Day and night missions; night uses lamps and moonlight; mower lights become an upgrade.
 - Signature level: a night village job inspired by *The Starry Night*.
 
-## 9. Procedural levels
+## 9. The gardener on foot
+
+The player character can get off the mower and walk around:
+- Get on / off the mower with one button near the machine.
+- On foot: walk, open gates, move small objects out of the way (toys, hoses, gnomes),
+  pick up branches and stones before mowing, refill fuel from the can, start the
+  repair minigames at the mower, talk to the client, enter the garage.
+- Interactions use one context button ("hand" icon) that appears near an object,
+  so controls stay simple: drag to move, tap the button to act.
+
+## 9a. Procedural levels
 
 Every job map is generated from a number (the *seed*). The same seed always
 gives the same map on every device and on PC, so a job can be shared or replayed.
@@ -127,11 +145,7 @@ premium options later.
 
 ## 13. Open questions
 
-1. **Deadlines vs. "no stress" rule.** The studio rule so far: no visible ticking
-   timer during play. Paid jobs need a deadline. Proposal: a *soft* deadline shown
-   as the sun moving across the sky, or "the client comes home at 18:00" on a small
-   clock icon, never a countdown. Late = smaller pay, never instant failure.
-2. How harsh should deductions be (flowers, gnomes)? Proposal: visible, but small.
-3. Does the cat ever appear outside the garage (e.g. a photo on the HUD)?
-4. Progression length: how many jobs per season, how many seasons per year of play.
-5. Name of the game.
+1. How harsh should deductions be (flowers, gnomes)? Proposal: visible, but small.
+2. Does the cat ever appear outside the garage (e.g. a photo on the HUD)?
+3. Progression length: how many jobs per season, how many seasons per year of play.
+4. Name of the game.
