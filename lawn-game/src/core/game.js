@@ -11,6 +11,7 @@ B.Game = class {
     this.inv = { cans: 1, nitro: 1 };
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
     this.taken = [];   // seeds of today's offers already done
+    this.owned = B.furniture.starter();   // what stands in the home
     this.flow = new B.DayFlow(this);
     this.particles = new B.Particles();
     this.camera = new B.FollowCamera();
@@ -18,13 +19,13 @@ B.Game = class {
   }
   load(seed, mode = 'mow') {
     this.seed = seed;
-    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
+    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
     this.setMode(mode);
     const body = this.control === 'foot' ? this.walker : this.mower;
-    this.camera.snap(body.x, body.z);
+    this.camera.snap(body.x, body.z, this.level.lawn);
   }
   setMode(name) { if (this.mode) this.mode.exit(this); this.stack = []; this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
   // minigames (refuel, repairs) run on top of the job and return to it unchanged
@@ -32,15 +33,15 @@ B.Game = class {
   popMode() { this.mode.exit(this); [this.mode, this.modeName] = this.stack.pop(); }
   // a save is plain data (cells as raw bytes); the platform decides how to store it
   serialize() {
-    if (this.modeName === 'home') return { v: 1, mode: 'home', seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken };
+    if (this.modeName === 'home') return { v: 1, mode: 'home', seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || [];
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; if (d.owned) this.owned = d.owned;
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
     this.opts = d.opts || {};
     this.load(d.seed);

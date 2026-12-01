@@ -16,7 +16,7 @@ B.Cat = class {
       // a cat's choice: mostly sit, sometimes stroll, often come to say hello
       const k = r.next();
       if (dp < 4 && k < 0.45) { this.state = 'come'; this.t = 4; }
-      else if (k < 0.75) { this.state = 'walk'; this.t = r.range(2, 4); this.tx = r.range(-lawn.hx + 1, lawn.hx - 1); this.tz = r.range(-lawn.hz + 3.6, lawn.hz - 1); }
+      else if (k < 0.75) { this.state = 'walk'; this.t = r.range(2, 4); this.tx = r.range(-lawn.hx + 1, lawn.hx - 1); this.tz = r.range(-lawn.hz + 0.6, lawn.hz - 0.6); }
       else { this.state = 'sit'; this.t = r.range(2, 5); }
     }
     let tx = this.tx, tz = this.tz, speed = 0;

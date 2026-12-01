@@ -30,12 +30,16 @@ console.log('levelgen deterministic:', L1 === L2);
   f.openBoard('more'); console.log('more offers', f.overlay.offers.length); f.goHome();
   for (let i = 0; i < 600; i++) g.update(1 / 60, { steer: { x: -20, y: -20, mag: 1 } });
   console.log('home walker', g.walker.x.toFixed(2), g.walker.z.toFixed(2), 'cat', g.cat.state, 'sun', g.day.frac.toFixed(3));
-  if (g.walker.z < g.level.home.front - 0.01 && Math.abs(g.walker.x) < 2.6) ok = false;
-  for (let d = 0; d < 7; d++) {
-    f.endDay(); if (d === 0 || d === 6) console.log('bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
+  if (g.level.rects.some(q => g.walker.x > q.x0 + 0.05 && g.walker.x < q.x1 - 0.05 && g.walker.z > q.z0 + 0.05 && g.walker.z < q.z1 - 0.05)) ok = false;
+  // shopping: a rug for 20, then a computer that is too dear
+  g.cal.money = 30; const rugOk = B.modes.home.buy(g, 'rug'), pcOk = B.modes.home.buy(g, 'pc');
+  console.log('buy rug', rugOk, 'pc', pcOk, 'money', g.cal.money, 'owned', g.owned.join(','));
+  if (!rugOk || pcOk || g.cal.money !== 10) ok = false;
+  for (let d = 0; d < 31; d++) {
+    f.endDay(); if (d === 0 || f.overlay.bill.lines.some(l => l.id === 'rent')) console.log('day', g.cal.day, 'bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
     f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; f.stayHome();
   }
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
-  if (g.cal.day !== 7 || g.modeName !== 'home') ok = false;
+  if (g.cal.day !== 31 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;
 }
 process.exit(ok && L1 === L2 ? 0 : 1);

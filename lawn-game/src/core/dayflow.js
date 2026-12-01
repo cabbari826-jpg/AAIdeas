@@ -12,7 +12,7 @@ B.DayFlow = class {
   is(kind) { return !!this.overlay && this.overlay.kind === kind; }
   step(dt) { if (this.is('calendar')) this.overlay.t += dt; }
   newGame() {
-    const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1 }; g.taken = [];
+    const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1 }; g.taken = []; g.owned = B.furniture.starter();
     g.goHome(0.06); this.openBoard('morning');
   }
   openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }

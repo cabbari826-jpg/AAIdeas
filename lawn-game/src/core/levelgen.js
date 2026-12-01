@@ -19,25 +19,36 @@
 B.levelgen = (() => {
   function generate(seed, opts = {}) {
     const r = new B.Rng(seed);
-    const hx = Math.round(r.range(9.5, 12.5) * 2) / 2, hz = Math.round(r.range(6.5, 8.5) * 2) / 2;
+    // yards differ in size and shape: small town gardens to long country lawns
+    const hx = Math.round(r.range(7.5, 13) * 2) / 2, hz = Math.round(r.range(5.5, 9) * 2) / 2;
+    const gx = Math.round(r.range(-hx + 3, hx - 3) * 2) / 2;   // the gate (and where the mower starts)
     const L = { seed, season: opts.season || 'summer', time: opts.time || 'day', lawn: { hx, hz },
-      start: { x: 0, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 } };
+      start: { x: gx, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: gx, w: 2 } };
     const solid = [];   // things the mower must not overlap, for placement
     const free = (x, z, rad) => solid.every(o => Math.hypot(x - o.x, z - o.z) > rad + o.r) &&
       Math.hypot(x - L.start.x, z - L.start.z) > rad + 2.2;
     const add = (list, o, rad) => { list.push(o); solid.push({ x: o.x, z: o.z, r: rad }); };
-
-    // flower beds: one in the middle, or a mirrored pair
-    if (r.chance(0.6)) add(L.beds, { x: 0, z: r.range(-1, 0.5), r: r.range(1.25, 1.65) }, 1.9);
-    else {
-      const bx = hx * r.range(0.35, 0.5), bz = r.range(-1.5, 1), br = r.range(1.0, 1.3);
+    // somewhere free inside the lawn, at least `edge` metres from the fence
+    const spot = (rad, edge) => {
+      for (let k = 0; k < 40; k++) {
+        const x = r.range(-hx + edge, hx - edge), z = r.range(-hz + edge, hz - edge - 0.5);
+        if (free(x, z, rad)) return [x, z];
+      }
+      return null;
+    };
+    // what the owner planted: a few layouts, each placed differently every time
+    const layout = ['open', 'orchard', 'garden', 'mixed', 'formal'][r.int(0, 4)];
+    const nBeds = { open: r.int(0, 1), orchard: r.int(0, 1), garden: r.int(2, 4), mixed: r.int(1, 2), formal: 2 }[layout];
+    const nTrees = { open: r.int(0, 1), orchard: r.int(3, 5), garden: r.int(0, 1), mixed: r.int(1, 3), formal: 0 }[layout];
+    if (layout === 'formal') {   // a mirrored pair of beds on the axis of the gate, as in a manor garden
+      const bx = Math.min(hx - 2.5, hx * r.range(0.35, 0.5)), bz = r.range(-hz * 0.4, 0), br = r.range(1.0, 1.3);
       for (const s of [-1, 1]) add(L.beds, { x: s * bx, z: bz, r: br }, br + 0.5);
+      if (r.chance(0.6)) for (const s of [-1, 1]) if (free(s * (hx - 2), -hz + 2, 1.2)) add(L.trees, { x: s * (hx - 2), z: -hz + 2, s: r.range(0.9, 1.1), seed: r.int(1, 1e6), inLawn: true }, 1.2);
+    } else {
+      for (let i = 0; i < nBeds; i++) { const br = r.range(0.8, 1.6), p = spot(br + 0.6, br + 1.4); if (p) add(L.beds, { x: p[0], z: p[1], r: br }, br + 0.6); }
+      for (let i = 0; i < nTrees; i++) { const p = spot(1.3, 1.8); if (p) add(L.trees, { x: p[0], z: p[1], s: r.range(0.8, 1.15), seed: r.int(1, 1e6), inLawn: true }, 1.3); }
     }
-    // shade trees in the lawn: usually a mirrored pair near the back
-    if (r.chance(0.85)) {
-      const tx = hx * r.range(0.45, 0.6), tz = -hz * r.range(0.35, 0.55);
-      for (const s of [-1, 1]) if (free(s * tx, tz, 1.2)) add(L.trees, { x: s * tx, z: tz, s: r.range(0.9, 1.1), seed: r.int(1, 1e6), inLawn: true }, 1.2);
-    }
+    L.layout = layout;
     // a few rocks hidden in the grass
     const rocks = r.int(0, 3);
     for (let i = 0, tries = 0; i < rocks && tries < 40; tries++) {
@@ -46,17 +57,17 @@ B.levelgen = (() => {
     }
     // surroundings: pond behind, woods, bushes
     const fz = hz + 0.15, fx = hx + 0.15;
-    if (r.chance(0.75)) L.pond = { x: 0, z: -hz - 3.6, rx: r.range(3.6, 4.6), rz: r.range(1.9, 2.3) };
+    if (r.chance(0.6)) L.pond = { x: r.range(-hx + 3, hx - 3), z: -hz - 3.6, rx: r.range(3.6, 4.6), rz: r.range(1.9, 2.3) };
     for (let i = 0; i < 12; i++) {
       const x = -24 + i * 4.36 + r.range(-0.6, 0.6);
-      if (!L.pond || Math.abs(x) > L.pond.rx + 1.6) L.trees.push({ x, z: -hz - 3.6 - r.range(0, 1.4), s: r.range(1.05, 1.4), seed: r.int(1, 1e6), inLawn: false });
+      if (!L.pond || Math.abs(x - L.pond.x) > L.pond.rx + 1.6) L.trees.push({ x, z: -hz - 3.6 - r.range(0, 1.4), s: r.range(1.05, 1.4), seed: r.int(1, 1e6), inLawn: false });
       L.trees.push({ x: x + 1.5, z: -hz - 7.4 - r.range(0, 1.2), s: r.range(1.15, 1.5), seed: r.int(1, 1e6), inLawn: false });
     }
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 4; i++) L.trees.push({ x: sx * (hx + 3.6 + r.range(0, 1.5)), z: -hz + 2 + i * 4.6, s: r.range(1.0, 1.3), seed: r.int(1, 1e6), inLawn: false });
       for (let i = 0; i < 5; i++) L.bushes.push({ x: sx * (3 + i * 2.1 + r.range(0, 0.4)), y: 0.42, z: fz + 1.2 + r.range(0, 0.5), r: r.range(0.7, 0.9), seed: r.int(1, 1e6) });
       for (let i = 0; i < 4; i++) L.bushes.push({ x: sx * (fx + 1.0 + r.range(0, 0.3)), y: 0.4, z: -hz + 2 + i * 4 + r.next(), r: r.range(0.65, 0.85), seed: r.int(1, 1e6) });
-      if (L.pond) for (let i = 0; i < 3; i++) L.bushes.push({ x: sx * (L.pond.rx + 0.2 + r.range(0, 0.6)), y: 0.25, z: L.pond.z + r.range(-1, 1), r: r.range(0.4, 0.55), seed: r.int(1, 1e6) });
+      if (L.pond) for (let i = 0; i < 3; i++) L.bushes.push({ x: L.pond.x + sx * (L.pond.rx + 0.2 + r.range(0, 0.6)), y: 0.25, z: L.pond.z + r.range(-1, 1), r: r.range(0.4, 0.55), seed: r.int(1, 1e6) });
     }
     // how the grass has grown since the last cut
     const styles = ['swirl', 'tussock', 'patchy', 'laid', 'meadow'];

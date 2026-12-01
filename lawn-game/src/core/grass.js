@@ -15,7 +15,7 @@ B.GrassField = class {
     const L = this.level; this.cuttable = 0; this.cut = 0; this.baseMax = 0; this.tallMax = 0; this.tallLeft = 0;
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
       const k = (j * this.nx + i) * 4, [x, z] = this.center(i, j);
-      let blocked = false;
+      let blocked = !!L.noGrass;
       for (const b of L.beds) if (Math.hypot(x - b.x, z - b.z) < b.r + 0.12) blocked = true;
       for (const t of L.trees) if (t.inLawn && Math.hypot(x - t.x, z - t.z) < 0.28) blocked = true;
       for (const r of L.rocks) if (Math.hypot(x - r.x, z - r.z) < r.r + 0.05) blocked = true;

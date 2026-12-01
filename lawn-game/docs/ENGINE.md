@@ -62,18 +62,20 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 Each one is pure data + step functions, ticked by `Game` at the fixed step, and
 each has its own entry in `src/manifest.txt`.
 
-## Calendar and the day (v0.18)
+## Calendar and the day (v0.19)
 
 `core/calendar.js`: `Calendar {day, money, today}`, day 0 = 1 March, real month lengths, `season` by month.
 The day loop lives in `core/game.js`:
 `goHome(sun)` loads the garage (`B.levelgen.home`, mode `home`: walker, `B.Cat`, two wall spots);
 `offers()` = `B.board.offers(day, season, sun)` minus `taken` (fixed per calendar day);
 `startJob(offer)` loads the yard and keeps the offer's pay and deadline;
-`endDay()` applies `B.economy.bill` (supper, cat food, can refill, rent every 7th day);
+`endDay()` applies `B.economy.bill` (supper, cat food, can refill, rent on the last day of a month);
+`core/furniture.js`: the catalogue of home items (slot, price, starter, needs); `game.owned` is saved;
+`B.modes.home.buy(g, id)` pays and rebuilds the room (`levelVersion++`);
 `nextMorning()` advances the calendar and goes home at sunrise. The platform shows the
 board, the evening bill and the tear-off calendar as overlays.
 Debug: `#home=1` (evening) / `#home=2` (morning), `&board=1|2`, `&bill=1`, `&earned=75`,
-`&wx/wz/wa` walker, `&catx/catz/cata`, `&purr=1`; `#cal=1.2&calfreeze=1&day=91`.
+`&wx/wz/wa` walker, `&catx/catz/cata`, `&purr=1`, `&own=tv,sofa,...`; `#cal=1.2&calfreeze=1&day=91`.
 
 ## Grass growth (v0.9)
 

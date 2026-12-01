@@ -13,6 +13,7 @@ core/contract.js
 core/economy.js
 core/job.js
 core/machine.js
+core/furniture.js
 core/cat.js
 core/home.js
 core/board.js

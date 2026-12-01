@@ -1,7 +1,7 @@
 // core/camera.js — follow camera; pulls back to show the finished job.
 B.FollowCamera = class {
   constructor() { this.pos = [0, 10, 10]; this.target = [0, 0, 0]; this.zoom = 1; this.near = 1; this.shift = 0; this.fov = 40 * Math.PI / 180; }
-  snap(x, z) { this.target = [x, 0, z]; this.update(0, x, z, false, { hx: 12, hz: 8 }); }
+  snap(x, z, lawn = { hx: 12, hz: 8 }) { this.target = [x, 0, z]; this.zoom = this.near; this.update(0, x, z, false, lawn); }
   update(dt, fx, fz, overview, lawn) {
     const { lerp, clamp } = B.math;
     const far = Math.max(1.3, 1.55 * Math.max(lawn.hx / 12, lawn.hz / 8));

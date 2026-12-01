@@ -89,7 +89,7 @@ the spot. Upgrades reduce how often things break.
 
 **Nitrous oxide (NOS).** A shop item: a shot gives a short turbo (about 6 s, faster mower, double fuel use). Shown as a small blue bottle with a count under the fuel dial; tap it to fire.
 
-## 6. Garage (home base)
+## 6. Garage (home base) — see 8a: the home is the inside of the converted garage
 
 A cozy, warm-lit garage between jobs.
 - Job board with today's offers.
@@ -149,12 +149,20 @@ Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
   the evening bill → the page is torn off → **morning: the player chooses the job** on a
   board of a few yards (size, little plan, pay, deadline by the sun, "needs a scythe"),
   or **skips the day** ("Stay home"). "Another job" after a job opens the same board.
-- **Expenses.** The player has costs: supper and cat food every evening, refilling the
-  petrol can, garage rent once a week. Small and predictable, shown on the evening bill;
-  a negative balance is allowed (no game over).
+- **Living costs (user, 2026-12-01).** Every day costs a set amount: the gardener has to
+  live on something — groceries and cat food daily (plus refilling the petrol can). The
+  summary comes as a **paper receipt** at the end of the day, then the calendar page.
+  **Rent is paid at the end of each month.** A negative balance is allowed (no game over).
+- **Home = the inside (user, 2026-12-01).** "Garage" means the living space inside: bed,
+  kitchen, fridge, TV, computer, game console. Many of these are **bought with money**
+  from jobs; **variants for customisation** come later (colours, styles). For the cat:
+  toys, different bowls, a scratching post. Built in v0.19: one room seen from above with
+  the front wall cut away, starter furniture, taped outlines where things can be bought.
+- **Later: a better home.** In the future the gardener can move to a better house.
 - **Later: minigames with the cat (user, 2026-12-01).** Choosing to stay home can mean
-  spending the day playing with the cat: small minigames (string, laser dot, hide and
-  seek in the garage, brushing). Not built yet.
+  spending the day playing with the cat. In a minigame **the camera moves in close to the
+  cat** and the play is directly with it (string, laser dot, ball, brushing, hide and
+  seek). Not built yet.
 
 ## 9. The gardener on foot
 

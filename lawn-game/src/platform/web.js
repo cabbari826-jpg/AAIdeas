@@ -100,6 +100,7 @@
     if (b === 'more' || b === 'ctx_board') { stick.active = false; flow.openBoard(b === 'more' ? 'more' : 'wall'); hud.dirty = true; return; }
     if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
     if (b === 'ctx_calendar') { stick.active = false; flow.endDay(); hud.dirty = true; return; }
+    if (b === 'ctx_buy' && game.near) { if (B.modes.home.buy(game, game.near.slice(4))) buzz(30); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
@@ -185,6 +186,7 @@
   if (Q.get('day')) { game.cal.day = +Q.get('day'); game.load(seed); }
   if (Q.get('cal')) { flow.tear(); flow.overlay.t = +Q.get('cal'); }
   // #home=1 evening at the garage (#home=2 morning), #board=1 the morning board, #bill=1 the evening bill
+  if (Q.get('own')) for (const id of Q.get('own').split(',')) if (!game.owned.includes(id)) game.owned.push(id);
   if (Q.get('home')) { if (Q.get('earned')) { game.cal.money += +Q.get('earned'); game.cal.today = +Q.get('earned'); game.inv.cans = 0; } game.goHome(Q.get('home') === '2' ? 0.06 : 0.88); moved = !!Q.get('moved'); }
   if (Q.get('wx')) { game.walker.place(+Q.get('wx'), +Q.get('wz'), +(Q.get('wa') || Math.PI)); game.camera.snap(game.walker.x, game.walker.z); }
   if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }

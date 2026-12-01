@@ -7,14 +7,25 @@ B.DEADLINES = [   // sun positions a client can name (see core/sun.js)
 ];
 B.contract = {
   RATE: 1.5,        // m² a beginner mows per second, on average
-  SLACK: 1.25,      // generous: the deadline allows 60% more than the average time
+  SLACK: 1.25,      // generous: the deadline allows 25% more than the average time
+  // the price list, the same for every client (so pay always makes sense):
+  PER_M2: 0.16,     // mowing, per square metre
+  TALL: 15,         // each patch of grass as tall as a person (scythe work first)
+  TRIM: 3,          // each bed, tree or rock to mow around carefully
+  RUSH: 0.3,        // +30% when the client wants it by noon or earlier
   make(level, grass, day) {
     const area = grass.cuttable * grass.cell * grass.cell;
-    const tall = level.growth.patches.some(p => p.h > 1.3);   // scythe work first: paid extra
-    const base = Math.round((20 + area * 0.12) / 5) * 5 + (tall ? 15 : 0);
-    const need = day.frac + area / this.RATE * this.SLACK / day.dayLen;
-    const dl = B.DEADLINES.find(d => d.frac >= need) || B.DEADLINES[B.DEADLINES.length - 1];
-    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3 };
+    const tall = level.growth.patches.filter(p => p.h > 1.3).length;
+    const trim = level.beds.length + level.trees.filter(t => t.inLawn).length + level.rocks.length;
+    // when the client wants it: one of the times that can still be made, by the client's own whim
+    const need = day.frac + area / this.RATE * this.SLACK / day.dayLen + tall * 25 / day.dayLen;
+    const ok = B.DEADLINES.filter(d => d.frac >= need);
+    const r = new B.Rng(level.seed * 31 + 7), dl = ok.length ? ok[Math.min(ok.length - 1, Math.floor(r.next() * r.next() * ok.length))] : B.DEADLINES[B.DEADLINES.length - 1];
+    const rush = dl.frac <= 0.5;
+    const parts = { mow: Math.round(area * this.PER_M2), tall: tall * this.TALL, trim: trim * this.TRIM };
+    const sum = parts.mow + parts.tall + parts.trim;
+    const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) / 5) * 5;
+    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !ok.length, area: Math.round(area), parts };
   },
   // job = { flowers: touches of flower beds, endFrac: sun position at the finish }
   payout(c, job) {

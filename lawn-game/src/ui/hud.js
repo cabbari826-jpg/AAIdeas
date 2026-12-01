@@ -262,8 +262,17 @@ B.Hud = class {
       this.text(t, S.seasons[v.season], tx, py + 16, 1, LCD, null);
       t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, PW - 20, 2);
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    const near = v.near, label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : null;
+    const near = v.near || '', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : null;
     if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
+    else if (near.startsWith('buy:')) {   // an empty place: what could stand here, and its price
+      const f = B.furniture.item(near.slice(4)), can = v.money >= f.price, name = S.items[f.id];
+      this.textC(t, name, W / 2, H - 52, 1, this.INK, this.SHADE);
+      const lb = can ? S.buy + ' ' + f.price : S.noMoney + ' (' + f.price + ')', bw = Math.max(96, this.textW(lb, 1) + 30), bx = Math.round(W / 2 - bw / 2), by = H - 38;
+      this.panel(t, bx, by, bw, 20, can ? '#e2b84a' : 'rgba(26,24,42,0.8)', can ? '#f3dc9a' : this.LINE);
+      this.text(t, lb, bx + 10, by + 6, 1, can ? '#2a2438' : '#d6d2e6', null);
+      this.coin(t, bx + bw - 15, by + 7);
+      if (can) this.buttons.push({ id: 'ctx_buy', x: bx, y: by, w: bw, h: 20 });
+    }
     else if (!v.moved) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
@@ -296,31 +305,42 @@ B.Hud = class {
       t.fillStyle = '#e6dbc0'; t.fillRect(x + 2, y + tilt + nh - 3, nw - 4, 1);
       this.disc(t, x + nw / 2, y + tilt + 3, 3, ['#c8644e', '#5f8fd8', '#e2b84a'][i % 3]); this.disc(t, x + nw / 2 - 1, y + tilt + 2, 1, '#ffffff');
       const ink = '#3b3050', cx = x + nw / 2; let yy = y + tilt + 10;
-      this.textC(t, S.sizes[o.size], cx, yy + 1, 1, ink, null); yy += 12;
-      this.yardMap(t, o, x + 8, yy, nw - 16, 34); yy += 40;
+      this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
+      this.yardMap(t, o, x + 8, yy, nw - 16, 30); yy += 36;
       const s2 = String(o.base), sw = this.textW(s2, 2);
       this.text(t, s2, Math.round(cx - (sw + 9) / 2), yy, 2, ink, null); this.coin(t, Math.round(cx + (sw + 9) / 2 - 7), yy + 4); yy += 18;
       this.textC(t, S.by[o.deadlineId], cx, yy + 1, 1, '#6a5a70', null); yy += 11;
-      if (o.tall) this.textC(t, S.scytheTag, cx, yy + 1, 1, '#b8524a', null);
+      // what makes the price: rush, tall grass; and a warning if the sun may set first
+      const tags = [];
+      if (o.tight) tags.push([S.tightTag, '#b8524a']);
+      if (o.rush) tags.push([S.rushTag, '#c08a2a']);
+      if (o.tall) tags.push([S.scytheTag, '#5a7a3a']);
+      for (const [tg, col] of tags.slice(0, 2)) { this.textC(t, tg, cx, yy + 1, 1, col, null); yy += 11; }
       this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
     this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, false);
   }
-  // the evening bill before the calendar page comes off
+  // the evening receipt: what the day brought and what living costs, then the calendar
   drawDayEnd(t, v, W, H) {
-    const d = v.dayUI, S = this.S, B0 = d.bill, rh = 11;
+    const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
-    const cw = 196, chh = 46 + B0.lines.length * rh + 30 + 30, cx = Math.round(W / 2 - cw / 2), cy = Math.max(6, Math.round(H / 2 - chh / 2));
-    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.92)', this.LINE);
-    this.textC(t, S.dayEnd, W / 2, cy + 12, 2, this.INK, null);
-    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), W / 2, cy + 32, 1, '#d6d2e6', null);
-    const lx = cx + 18, lw = cw - 36; let y = cy + 46;
-    for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.v > 0 ? '#b8d68a' : '#d6d2e6'), true); y += rh; }
-    t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
-    this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#e8a48c' : '#b8d68a', true); y += rh;
-    this.money(t, S.wallet, B0.balance, lx, lw, y, '#f3dc9a', false);
-    this.button(t, 'tear', S.tear, W / 2, cy + chh - 28, Math.max(110, this.textW(S.tear, 1) + 24), true);
+    const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 64)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
+    const cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
+    // the paper strip with torn zigzag edges top and bottom, and a soft shadow
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);
+    t.fillStyle = '#f7f1e3'; t.fillRect(cx, cy + 2, cw, ph - 4);
+    for (let x = 0; x < cw; x += 4) { t.fillRect(cx + x + 1, cy, 2, 2); t.fillRect(cx + x, cy + 1, 4, 1); t.fillRect(cx + x + 1, cy + ph - 2, 2, 2); t.fillRect(cx + x, cy + ph - 2, 4, 1); }
+    const dash = y => { t.fillStyle = '#c9bfae'; for (let x = 10; x < cw - 10; x += 4) t.fillRect(cx + x, y, 2, 1); };
+    this.textC(t, S.dayEnd, W / 2, cy + 9, 1, ink, null);
+    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), W / 2, cy + 20, 1, dim, null);
+    dash(cy + 31);
+    const lx = cx + 12, lw = cw - 24; let y = cy + 37;
+    for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#a0463a' : (l.v > 0 ? '#4a7a3a' : dim), true); y += rh; }
+    dash(y + 1); y += 6;
+    this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#a0463a' : '#4a7a3a', true); y += rh;
+    this.money(t, S.wallet, B0.balance, lx, lw, y, ink, false);
+    this.button(t, 'tear', S.tear, W / 2, cy + ph + 8, Math.max(110, this.textW(S.tear, 1) + 24), true);
   }
   // one sheet of the tear-off wall calendar, drawn at 1x into its own canvas
   calSheet(p, w, h, date, season, day, S) {

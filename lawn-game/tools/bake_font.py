@@ -55,6 +55,8 @@ glyphs["Ə"] = art([".#####.", "##...##", ".....##", "#######", "##...##", "##..
 # capital umlauts: the font squeezes them to lowercase height; redraw at 6 rows with dots above the cap line
 glyphs["Ö"] = art([".##.##.", ".......", ".#####.", "##...##", "##...##", "##...##", "##...##", ".#####."], 0)
 glyphs["Ü"] = art([".##.##.", ".......", "##...##", "##...##", "##...##", "##...##", "##...##", ".#####."], 0)
+# square metres on the job notes
+glyphs["²"] = art([".##.", "#..#", "..#.", ".#..", "####"], 0)
 json.dump(glyphs, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
 for ch in (sys.argv[3] if len(sys.argv) > 3 else ""):
     w, rows = glyphs[ch]; print(ch, w)

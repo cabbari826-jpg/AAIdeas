@@ -119,57 +119,117 @@ B.meshes = (() => {
     for (let i = 0; i < 7; i++) m.box(L.gate.x - g + 0.22 + i * 0.26, 0.4, fz, 0.18, 0.6, 0.05, wood, 0, 3);
     m.box(L.gate.x, 0.62, fz + 0.02, L.gate.w - 0.1, 0.08, 0.05, wood, 0, 3);
   }
-  // the gardener's garage: plastered walls, a gabled tile roof, the big door open
-  // onto a dark workshop, the wall calendar and the job board either side of it
-  function garage(m, H) {
-    const G = H.garage, x0 = G.x - G.w / 2, x1 = G.x + G.w / 2, z0 = G.z - G.d / 2, z1 = H.front, h = G.h;
-    const wall = [0.86, 0.76, 0.58], wallLo = [0.74, 0.62, 0.46], trim = [0.36, 0.46, 0.4], dark = [0.13, 0.12, 0.15];
-    const roof = [0.62, 0.3, 0.22], roofHi = [0.72, 0.38, 0.27], DW = 2.3, DH = 1.95;
-    m.box(G.x, 0.03, G.z, G.w, 0.06, G.d, [0.5, 0.48, 0.44]);                       // concrete slab
-    m.box(G.x, h / 2, z0 + 0.08, G.w, h, 0.16, wallLo);                                // back wall
-    for (const sx of [-1, 1]) m.box(G.x + sx * (G.w / 2 - 0.08), h / 2, G.z, 0.16, h, G.d, wallLo);
-    const side = (G.w - DW) / 2;
-    for (const sx of [-1, 1]) m.box(G.x + sx * (DW / 2 + side / 2), h / 2, z1 - 0.08, side, h, 0.16, wall);
-    m.box(G.x, (h + DH) / 2, z1 - 0.08, DW, h - DH, 0.16, wall);                       // over the door
-    m.box(G.x, 0.012, z1 - 1.2, DW - 0.1, 0.02, 2.2, dark);                             // shadowed floor inside
-    m.box(G.x, DH / 2, z1 - 1.5, DW, DH, 0.05, dark);                                    // the dark inside
-    m.box(G.x - 0.6, 0.45, z1 - 1.3, 1.0, 0.06, 0.4, [0.5, 0.36, 0.24]);                // workbench
-    m.box(G.x + 0.75, 1.1, z1 - 1.45, 0.7, 0.05, 0.12, [0.5, 0.36, 0.24]);              // shelf with tins
-    for (let i = 0; i < 3; i++) m.box(G.x + 0.5 + i * 0.25, 1.21, z1 - 1.45, 0.14, 0.18, 0.1, [[0.7, 0.3, 0.24], [0.3, 0.45, 0.6], [0.8, 0.66, 0.3]][i]);
-    for (const sx of [-1, 1]) m.box(G.x + sx * (DW / 2 + 0.05), DH / 2, z1 + 0.01, 0.1, DH, 0.06, trim);   // door frame
-    m.box(G.x, DH + 0.05, z1 + 0.01, DW + 0.2, 0.1, 0.06, trim);
-    m.box(G.x, DH + 0.2, z1 - 0.1, DW + 0.1, 0.18, 0.5, [0.55, 0.62, 0.5]);              // rolled-up door
-    // gabled roof: two slopes over the long side, a ridge, and the gable end at the front
-    const rh = 1.1, ov = 0.3, ry = h + rh;
-    for (const sx of [-1, 1]) {
-      const a = [G.x + sx * (G.w / 2 + ov), h - 0.12, z1 + ov], b = [G.x, ry, z1 + ov], c = [G.x, ry, z0 - ov], d = [G.x + sx * (G.w / 2 + ov), h - 0.12, z0 - ov];
-      if (sx < 0) m.quad(a, b, c, d, roof); else m.quad(a, d, c, b, roofHi);
-      for (let k = 1; k < 5; k++) { const t = k / 5;   // tile courses
-        m.box(G.x + sx * (G.w / 2 + ov) * (1 - t), lerp(h - 0.12, ry, t) + 0.02, G.z, 0.06, 0.04, G.d + ov * 2, sx < 0 ? [0.5, 0.24, 0.18] : [0.6, 0.3, 0.22]); }
-      m.tri([G.x + sx * G.w / 2, h, z1 - 0.01], [G.x, ry - 0.05, z1 - 0.01], [G.x, h, z1 - 0.01], [0, 0, 1], wall, 0);
-    }
-    m.tri([G.x - G.w / 2, h, z1], [G.x + G.w / 2, h, z1], [G.x, ry - 0.05, z1], [0, 0, 1], wall, 0);
-    m.box(G.x, ry, G.z, 0.16, 0.12, G.d + ov * 2, [0.45, 0.2, 0.16]);
-    m.box(G.x, h + 0.42, z1 + 0.02, 0.5, 0.5, 0.04, trim); m.box(G.x, h + 0.42, z1 + 0.04, 0.4, 0.4, 0.04, [0.95, 0.85, 0.55]);   // round-ish window
-    // the wall calendar (left of the door) and the job board (right)
+  // the home inside: plank floor, three walls (the front one is cut away for the camera),
+  // the roll-up door open on the right, and whatever furniture is owned
+  function room(m, L) {
+    const H = L.home, hx = L.lawn.hx, hz = L.lawn.hz, h = H.wallH, t = 0.18;
+    const wall = [0.88, 0.8, 0.64], wallLo = [0.78, 0.68, 0.52], skirt = [0.45, 0.32, 0.24], trim = [0.36, 0.46, 0.4];
+    // floor: planks of slightly different shades, a concrete patch where the mower stands
+    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.74, 0.55, 0.38] : [0.69, 0.5, 0.34]); }
+    m.box(3.75, 0.02, -1.0, 2.3, 0.04, 4.6, [0.56, 0.55, 0.5]);
+    // walls with a wainscot stripe and a skirting board
+    m.box(0, h / 2, -hz - t / 2, hx * 2 + t * 2, h, t, wall);
+    m.box(0, 0.45, -hz + 0.01, hx * 2, 0.9, 0.02, wallLo); m.box(0, 0.06, -hz + 0.03, hx * 2, 0.12, 0.04, skirt);
+    m.box(-hx - t / 2, h / 2, 0, t, h, hz * 2, wall); m.box(-hx + 0.01, 0.45, 0, 0.02, 0.9, hz * 2, wallLo);
+    // right wall with the big door, rolled up, evening or morning light outside
+    const dz0 = H.door.z - H.door.w / 2, dz1 = H.door.z + H.door.w / 2;
+    m.box(hx + t / 2, h / 2, (-hz + dz0) / 2, t, h, dz0 + hz, wall); m.box(hx + t / 2, h / 2, (dz1 + hz) / 2, t, h, hz - dz1, wall);
+    m.box(hx + t / 2, h - 0.25, H.door.z, t, 0.5, H.door.w, wall); m.box(hx - 0.05, h - 0.6, H.door.z, 0.3, 0.22, H.door.w, [0.55, 0.62, 0.5]);
+    for (const z of [dz0, dz1]) m.box(hx, (h - 0.5) / 2, z, 0.22, h - 0.5, 0.1, trim);
+    // a window on the back wall over the kitchen, with a little sill plant
+    m.box(-0.9, 1.65, -hz + 0.02, 1.3, 0.8, 0.04, trim); m.box(-0.9, 1.65, -hz + 0.04, 1.14, 0.64, 0.04, [0.62, 0.78, 0.86]);
+    m.box(-0.9, 1.65, -hz + 0.06, 0.04, 0.64, 0.03, trim);
+    // wall calendar above the bed side, job board over the workbench
     const cs = H.spots[0], bs = H.spots[1];
-    m.box(cs.x, 1.45, z1 + 0.03, 0.46, 0.56, 0.04, [0.96, 0.93, 0.84]);
-    m.box(cs.x, 1.66, z1 + 0.05, 0.46, 0.14, 0.04, [0.78, 0.3, 0.24]);
-    for (let i = 0; i < 3; i++) m.box(cs.x - 0.12 + i * 0.12, 1.4, z1 + 0.05, 0.08, 0.05, 0.02, [0.4, 0.36, 0.42]);
-    m.box(bs.x, 1.4, z1 + 0.03, 0.9, 0.62, 0.05, [0.62, 0.44, 0.28]);
-    m.box(bs.x, 1.4, z1 + 0.05, 0.8, 0.52, 0.04, [0.76, 0.6, 0.4]);
-    [[-0.22, 0.08, [0.96, 0.92, 0.8]], [0.05, -0.05, [0.98, 0.86, 0.5]], [0.25, 0.1, [0.8, 0.9, 0.95]]].forEach(([dx, dy, c]) => m.box(bs.x + dx, 1.4 + dy, z1 + 0.08, 0.2, 0.24, 0.02, c));
-    // the cat's bowl, a lamp over the door, two pots by the wall
-    m.box(H.bowl.x, 0.04, H.bowl.z, 0.22, 0.07, 0.22, [0.3, 0.5, 0.62]);
-    m.box(H.bowl.x, 0.08, H.bowl.z, 0.16, 0.02, 0.16, [0.55, 0.4, 0.28]);
-    m.box(G.x + DW / 2 + 0.3, DH + 0.3, z1 + 0.12, 0.14, 0.18, 0.14, [0.98, 0.86, 0.55]);
-    for (const sx of [-1, 1]) { m.box(G.x + sx * (G.w / 2 - 0.35), 0.18, z1 + 0.35, 0.36, 0.36, 0.36, [0.68, 0.38, 0.26]); bush(m, { x: G.x + sx * (G.w / 2 - 0.35), y: 0.55, z: z1 + 0.35, r: 0.32, seed: 7 + sx }); }
+    m.box(cs.x, 1.5, -hz + 0.03, 0.46, 0.56, 0.04, [0.96, 0.93, 0.84]); m.box(cs.x, 1.71, -hz + 0.05, 0.46, 0.14, 0.04, [0.78, 0.3, 0.24]);
+    for (let i = 0; i < 3; i++) m.box(cs.x - 0.12 + i * 0.12, 1.45, -hz + 0.05, 0.08, 0.05, 0.02, [0.4, 0.36, 0.42]);
+    m.box(bs.x, 1.5, -hz + 0.03, 0.9, 0.62, 0.05, [0.62, 0.44, 0.28]); m.box(bs.x, 1.5, -hz + 0.05, 0.8, 0.52, 0.04, [0.76, 0.6, 0.4]);
+    [[-0.22, 0.08, [0.96, 0.92, 0.8]], [0.05, -0.05, [0.98, 0.86, 0.5]], [0.25, 0.1, [0.8, 0.9, 0.95]]].forEach(([dx, dy, c]) => m.box(bs.x + dx, 1.5 + dy, -hz + 0.08, 0.2, 0.24, 0.02, c));
+    m.box(3.85, 0.45, -3.35, 1.5, 0.08, 0.5, [0.55, 0.4, 0.26]);                      // workbench
+    for (const sx of [-1, 1]) m.box(3.85 + sx * 0.65, 0.22, -3.35, 0.08, 0.44, 0.44, [0.45, 0.32, 0.22]);
+    m.box(3.5, 0.55, -3.35, 0.3, 0.12, 0.2, [0.7, 0.3, 0.24]); m.box(4.2, 0.53, -3.3, 0.28, 0.08, 0.12, [0.5, 0.52, 0.5]);
+    for (const id of H.owned) { const f = B.furniture.item(id); if (f && ITEMS[id]) ITEMS[id](m, f); }
+    // empty places where something can be bought: a light taped outline on the floor
+    for (const f of B.furniture.forSale(H.owned)) {
+      const c = [0.93, 0.86, 0.66], x0 = f.x - f.w / 2, x1 = f.x + f.w / 2, z0 = f.z - f.d / 2, z1 = f.z + f.d / 2, y = 0.025;
+      for (let x = x0; x < x1 - 0.05; x += 0.2) { m.box(Math.min(x + 0.06, x1), y, z0, 0.12, 0.01, 0.04, c); m.box(Math.min(x + 0.06, x1), y, z1, 0.12, 0.01, 0.04, c); }
+      for (let z = z0; z < z1 - 0.05; z += 0.2) { m.box(x0, y, Math.min(z + 0.06, z1), 0.04, 0.01, 0.12, c); m.box(x1, y, Math.min(z + 0.06, z1), 0.04, 0.01, 0.12, c); }
+    }
   }
+  // furniture, each built in its slot (see core/furniture.js)
+  const ITEMS = {
+    bed(m, f) {
+      const x = f.x, z = f.z;
+      m.box(x, 0.18, z, f.w, 0.26, f.d, [0.5, 0.36, 0.25]);
+      m.box(x, 0.36, z + 0.1, f.w - 0.1, 0.12, f.d - 0.3, [0.92, 0.9, 0.84]);
+      m.box(x, 0.43, z + 0.35, f.w - 0.06, 0.06, f.d - 0.75, [0.42, 0.55, 0.7]);           // blanket
+      m.box(x, 0.45, z - f.d / 2 + 0.3, f.w - 0.5, 0.1, 0.32, [0.98, 0.96, 0.9]);          // pillow
+      m.box(x, 0.55, z - f.d / 2 + 0.04, f.w, 0.6, 0.08, [0.45, 0.32, 0.22]);             // headboard
+    },
+    kitchen(m, f) {
+      const x = f.x, z = f.z;
+      m.box(x, 0.43, z, f.w, 0.86, f.d, [0.86, 0.84, 0.78]);
+      m.box(x, 0.88, z, f.w + 0.04, 0.05, f.d + 0.04, [0.5, 0.4, 0.32]);
+      for (let i = 0; i < 3; i++) m.box(x - f.w / 2 + 0.37 + i * 0.73, 0.45, z + f.d / 2 + 0.01, 0.66, 0.7, 0.02, [0.62, 0.74, 0.66]);
+      m.box(x + 0.55, 0.92, z, 0.6, 0.04, 0.5, [0.2, 0.2, 0.22]);                          // stove
+      for (const dx of [-0.14, 0.14]) m.box(x + 0.55 + dx, 0.95, z, 0.18, 0.02, 0.18, [0.4, 0.38, 0.4]);
+      m.box(x - 0.5, 0.91, z, 0.5, 0.03, 0.38, [0.68, 0.7, 0.72]);                           // sink
+      m.box(x + 0.2, 1.6, z - 0.15, 0.9, 0.5, 0.35, [0.8, 0.78, 0.72]);                       // wall cupboard
+    },
+    fridge(m, f) {
+      m.box(f.x, 0.92, f.z, f.w, 1.84, f.d, [0.9, 0.92, 0.9]);
+      m.box(f.x, 1.22, f.z + f.d / 2 + 0.01, f.w - 0.06, 0.02, 0.02, [0.6, 0.62, 0.62]);
+      m.box(f.x + 0.3, 1.0, f.z + f.d / 2 + 0.02, 0.04, 0.3, 0.03, [0.5, 0.52, 0.52]);
+      m.box(f.x - 0.1, 1.55, f.z + f.d / 2 + 0.02, 0.18, 0.14, 0.01, [0.95, 0.75, 0.4]);       // a note on the door
+    },
+    table(m, f) {
+      m.box(f.x, 0.74, f.z, f.w, 0.06, f.d, [0.62, 0.45, 0.3]);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(f.x + sx * (f.w / 2 - 0.08), 0.36, f.z + sz * (f.d / 2 - 0.08), 0.07, 0.72, 0.07, [0.5, 0.36, 0.24]);
+      for (const sx of [-1, 1]) { m.box(f.x + sx * 0.4, 0.45, f.z + f.d / 2 + 0.25, 0.4, 0.05, 0.4, [0.55, 0.4, 0.27]); m.box(f.x + sx * 0.4, 0.22, f.z + f.d / 2 + 0.25, 0.32, 0.44, 0.32, [0.5, 0.36, 0.24]); }
+      m.box(f.x + 0.2, 0.81, f.z, 0.16, 0.08, 0.16, [0.9, 0.88, 0.82]); m.box(f.x - 0.25, 0.79, f.z - 0.1, 0.3, 0.03, 0.22, [0.8, 0.5, 0.3]);
+    },
+    bowl(m, f) { m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, [0.6, 0.6, 0.62]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, [0.6, 0.42, 0.28]); },
+    fancyBowl(m, f) { m.box(f.x, 0.05, f.z, 0.3, 0.09, 0.3, [0.3, 0.5, 0.72]); m.box(f.x, 0.1, f.z, 0.22, 0.02, 0.22, [0.85, 0.78, 0.6]); m.box(f.x, 0.06, f.z + 0.16, 0.08, 0.04, 0.02, [0.95, 0.85, 0.4]); },
+    rug(m, f) {
+      m.box(f.x, 0.015, f.z, f.w, 0.02, f.d, [0.66, 0.3, 0.26]);
+      m.box(f.x, 0.022, f.z, f.w - 0.3, 0.02, f.d - 0.3, [0.86, 0.66, 0.36]);
+      m.box(f.x, 0.028, f.z, f.w - 0.7, 0.02, f.d - 0.7, [0.4, 0.5, 0.62]);
+    },
+    ball(m, f) { m.box(f.x, 0.07, f.z, 0.14, 0.14, 0.14, [0.9, 0.3, 0.3], 0.6); m.box(f.x, 0.07, f.z, 0.15, 0.04, 0.15, [0.98, 0.85, 0.35], 0.6); },
+    lamp(m, f) { m.box(f.x, 0.03, f.z, 0.3, 0.06, 0.3, [0.3, 0.28, 0.3]); m.box(f.x, 0.75, f.z, 0.05, 1.45, 0.05, [0.3, 0.28, 0.3]); m.box(f.x, 1.5, f.z, 0.42, 0.3, 0.42, [0.98, 0.86, 0.55]); },
+    tv(m, f) {
+      m.box(f.x, 0.25, f.z, f.w, 0.5, f.d, [0.45, 0.32, 0.22]);
+      m.box(f.x - 0.08, 0.92, f.z, 0.08, 0.72, 1.2, [0.12, 0.12, 0.14]);
+      m.box(f.x - 0.03, 0.92, f.z, 0.02, 0.62, 1.1, [0.3, 0.44, 0.58]);
+    },
+    console(m, f) { m.box(f.x, 0.25, f.z, f.w, 0.5, f.d, [0.45, 0.32, 0.22]); m.box(f.x, 0.55, f.z, 0.34, 0.1, 0.4, [0.9, 0.9, 0.92]); m.box(f.x + 0.1, 0.62, f.z + 0.1, 0.12, 0.04, 0.08, [0.2, 0.2, 0.24]); },
+    sofa(m, f) {
+      const c = [0.36, 0.5, 0.42], cl = [0.42, 0.58, 0.48];
+      m.box(f.x, 0.22, f.z, f.w, 0.3, f.d, c);
+      m.box(f.x + f.w / 2 - 0.12, 0.55, f.z, 0.24, 0.5, f.d, c);                              // back (faces the TV)
+      for (const sz of [-1, 1]) m.box(f.x, 0.42, f.z + sz * (f.d / 2 - 0.1), f.w, 0.24, 0.2, c);
+      for (const sz of [-0.42, 0.42]) m.box(f.x - 0.05, 0.4, f.z + sz, f.w - 0.3, 0.1, 0.78, cl);
+    },
+    scratcher(m, f) {
+      m.box(f.x, 0.05, f.z, f.w, 0.1, f.d, [0.76, 0.66, 0.5]);
+      m.box(f.x, 0.5, f.z, 0.16, 0.9, 0.16, [0.82, 0.72, 0.5]);
+      m.box(f.x, 0.97, f.z, 0.5, 0.06, 0.5, [0.76, 0.66, 0.5]);
+      m.box(f.x + 0.15, 0.8, f.z + 0.15, 0.06, 0.12, 0.06, [0.9, 0.3, 0.4]);
+    },
+    pc(m, f) {
+      m.box(f.x, 0.72, f.z, f.w, 0.05, f.d, [0.58, 0.42, 0.28]);
+      for (const sx of [-1, 1]) m.box(f.x + sx * (f.w / 2 - 0.05), 0.36, f.z, 0.06, 0.72, f.d - 0.06, [0.48, 0.34, 0.22]);
+      m.box(f.x, 1.0, f.z - 0.15, 0.6, 0.4, 0.05, [0.14, 0.14, 0.16]); m.box(f.x, 1.0, f.z - 0.12, 0.54, 0.34, 0.02, [0.35, 0.6, 0.5]);
+      m.box(f.x, 0.76, f.z + 0.1, 0.45, 0.02, 0.15, [0.2, 0.2, 0.22]);
+      m.box(f.x + f.w / 2 - 0.18, 0.25, f.z, 0.2, 0.45, 0.45, [0.2, 0.2, 0.22]);
+      m.box(f.x, 0.45, f.z + f.d / 2 + 0.3, 0.42, 0.06, 0.42, [0.3, 0.3, 0.34]); m.box(f.x, 0.22, f.z + f.d / 2 + 0.3, 0.06, 0.44, 0.06, [0.3, 0.3, 0.34]);
+    },
+  };
   // the whole static scene of a level as one vertex array
   function world(L) {
     const m = new Mesh();
+    if (L.home) { room(m, L); return m.v; }
     fence(m, L);
-    if (L.home) garage(m, L.home);
     L.beds.forEach((b, i) => bed(m, b, L.seed * 31 + i));
     for (const t of L.trees) tree(m, t);
     for (const k of L.rocks) rock(m, k);
