@@ -36,6 +36,13 @@ Garage (morning/evening)
 
 ## 4. Jobs (missions)
 
+**Core and modules.** The base game stays lean: mowing, the mower, pay, the
+garage and the cat. Most other content is added later as separate modules, each
+one self-contained (its own job type, tools, minigames and art): leaves
+(blower + rake), pool cleaning, snow clearing, night jobs, repair minigames,
+and more. A module plugs into the engine's mode registry (see `ENGINE.md`)
+without changes to the rest of the game.
+
 Each job is a data file: map, task type, pay, deadline, client rules, hazards, time of day, season.
 
 **Task types (planned)**
