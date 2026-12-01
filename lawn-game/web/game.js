@@ -101,22 +101,47 @@ const COMMON = `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-uniform vec3 uSun; uniform vec3 uCam;
+uniform vec3 uSun; uniform vec3 uCam; uniform float uTime;
 uniform sampler2D uShadow; uniform mat4 uSunVP;
 uniform sampler2D uShadow2; uniform mat4 uSunVP2;
 uniform sampler2D uMarks;   // painted cluster maps: r,g,b = marks, a = tuft height
 uniform sampler2D uRegion;  // broad regions: r = soil, g = detail density, b = dry
 const float MARK=${MARK.toFixed(3)};
-${ramp('FOL', ['#1D2925', '#263B2D', '#35533A', '#526B3F', '#71864A', '#92965A', '#B0A66A'])}
-${ramp('GRS', ['#1D2925', '#263B2D', '#35533A', '#435E3C', '#526B3F', '#71864A', '#92965A'])}
-${ramp('LAWN', ['#1D2925', '#2B3C33', '#35533A', '#4A643E', '#5E7845', '#71864A', '#879050'])}
-${ramp('MEAD', ['#1D2925', '#34433F', '#4A5A3E', '#5E6A45', '#73784C', '#8C8A5A'])}
-${ramp('EARTH', ['#1D2925', '#443A2D', '#66503A', '#846744', '#A58A5A', '#B4A174'])}
-${ramp('WATER', ['#172F3A', '#234653', '#376171', '#527987'])}
-${ramp('BARK', ['#1D2925', '#2E2C25', '#443A2D', '#66503A', '#846744'])}
-${ramp('STONE', ['#34433F', '#5C6458', '#74796B', '#9A9883', '#C2B58A'])}
+${ramp('FOL', ['#2c3b46', '#3d5a48', '#4f7448', '#6f8f4c', '#9aa556', '#c8bf62', '#e6d27a'])}
+${ramp('GRS', ['#33404a', '#405a44', '#56753f', '#74904a', '#97a650', '#c0bb5c', '#e2cd6e'])}
+${ramp('LAWN', ['#3a4a55', '#4c6450', '#62804c', '#7d9a52', '#9fb05a', '#c2c065', '#dccf78'])}
+${ramp('MEAD', ['#3b4456', '#56634e', '#7b8752', '#a09f5a', '#c4b468', '#e0cc80'])}
+${ramp('EARTH', ['#4b4057', '#6e5a4a', '#9a7550', '#bf9a62', '#d8b878', '#ecd59a'])}
+${ramp('WATER', ['#2f4f74', '#45719a', '#6f97bd', '#9fbad6', '#c9d3e6'])}
+${ramp('BARK', ['#3a3550', '#55465a', '#6e5a52', '#8f7560', '#b09272'])}
+${ramp('STONE', ['#5a5a78', '#80809a', '#a3a3a8', '#c8c2a8', '#e6dcb8'])}
 #define PICK(A,N,v) A[clamp(int(floor((v)*float(N))),0,N-1)]
+// broken colour, as in Impressionist painting: complementary dabs sit among the
+// local colour - lilac and violet in shade, gold, peach and rose in the light
+vec3 brk(vec3 c, vec4 m, float sh, float amt){
+  float b=m.b;
+  if(sh<.5){
+    if(b>.78) return mix(c,vec3(.56,.52,.74),.42*amt);
+    if(b<.1) return mix(c,vec3(.36,.44,.66),.38*amt);
+  } else {
+    if(b>.86) return mix(c,vec3(.95,.82,.42),.55*amt);
+    if(b<.06) return mix(c,vec3(.9,.6,.5),.42*amt);
+    if(b>.7&&m.g>.8) return mix(c,vec3(.98,.9,.62),.4*amt);
+  }
+  return c;
+}
+// gusts of wind roll across the scene as soft bands, like wind over a wheat field
+float gust(vec2 p){
+  float a=dot(p,vec2(.86,.5))*.32-uTime*1.5, b=dot(p,vec2(.6,-.8))*.21-uTime*.9;
+  return pow(max(0.,sin(a)),4.)*(.55+.45*sin(b));
+}
 vec4 marks(ivec2 c){ return texelFetch(uMarks, c & 511, 0); }
+// the whole world sits on a woven canvas: faint crossing threads in screen space
+vec3 canvas(vec3 c){
+  vec2 f=gl_FragCoord.xy;
+  float wv=abs(sin(f.x*.85+sin(f.y*.19)*1.3))*abs(sin(f.y*.85+sin(f.x*.17)*1.3));
+  return c*(.955+.075*wv);
+}
 float mk(vec4 m, int ch){ return (m[ch]-.5)*2.; }           // -1..1, clustered
 float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
   vec4 p=vp*vec4(wp,1.); vec3 c=p.xyz/p.w*.5+.5;
@@ -125,7 +150,7 @@ float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
 float shadowAt(vec3 wp){ return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
 vec3 snap(vec3 p){ return (floor(p/MARK)+.5)*MARK; }
 // light value 0..1: lit tops warm and bright, faces away and shadows cool and dark
-float lightV(vec3 N, float sh){ float d=max(dot(N,uSun),0.); return .2+.6*d*sh+.1*N.y; }
+float lightV(vec3 N, float sh){ float d=max(dot(N,uSun),0.); return .27+.62*d*sh+.08*N.y; }
 vec4 regionAt(vec2 p){ return texture(uRegion, (p+vec2(48.,40.))/vec2(96.,96.)); }
 `;
 
@@ -164,6 +189,8 @@ void main(){
   vec4 m=marks(cc);
   int mat=int(vC.a+.5);
   if(mat==1){
+    float g=0.;
+    if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(sin(uTime*.9+vW.y*1.3+vW.x*.4)*(1.+2.5*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
     // foliage: clustered leaf groups eat into the silhouette
     vec3 V = uDepthOnly>.5 ? uSun : normalize(uCam-vW);
     float rim=dot(N,V);
@@ -171,9 +198,9 @@ void main(){
     if(uDepthOnly>.5){ o=vec4(0.); return; }
     vec3 s=snap(vW);
     float sh=shadowAt(s+N*.12);
-    float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim);
-    vec3 c=PICK(FOL,7,v*.95+.06);
-    o=vec4(c,1.); return;
+    float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim) + .14*g;
+    vec3 c=brk(PICK(FOL,7,v*.95+.06),m,sh*max(dot(N,uSun),0.)*2.,1.);
+    o=vec4(canvas(c),1.); return;
   }
   if(uDepthOnly>.5){ o=vec4(0.); return; }
   vec3 s = uLocal>.5 ? vW : snap(vW);
@@ -187,9 +214,9 @@ void main(){
     // painted colour: 4 tones per hue, shadows lean to cool green-charcoal
     float t=v+.1*mk(m,1);
     vec3 b=vC.rgb;
-    c = t<.3 ? mix(b*.42,vec3(.11,.16,.15),.4) : t<.48 ? mix(b*.68,vec3(.2,.26,.25),.25) : t<.7 ? b : mix(b,vec3(.76,.71,.54),.22);
+    c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
   }
-  o=vec4(c,1.);
+  o=vec4(canvas(c),1.);
 }`;
 
 // ---- ground: lawn (reads the cut mask), meadow, path, pond, flower bed
@@ -208,24 +235,30 @@ void main(){
   float v=lightV(vec3(0,1,0),sh);
   vec4 rg=regionAt(s.xz);
   float dens=rg.g;                               // where the painting is busy or calm
+  v += .06*gust(s.xz);
   // soft contact shade under the mower
   v -= .16*smoothstep(1.,.35,length(s.xz-uMower.xz));
   vec3 c;
   bool lawn = abs(p.x)<uLawn.x && abs(p.y)<uLawn.y;
   vec2 pq=(s.xz-uPond.xy)/uPond.zw;
+  if(length(pq)<1.1){ vec2 fp=p+vec2(uTime*.09,sin(uTime*.25+p.x*.3)*.12); cc=ivec2(floor(fp/MARK)); m=marks(cc); }
   float pd=length(pq)+.22*(rg.r-.5)+.06*mk(m,2);
   if(lawn){
     vec4 mm=texture(uMask,(s.xz+uLawn)/(2.*uLawn));
     if(mm.b>.5) c=PICK(EARTH,6,v*.95+.13*mk(m,0)+.02);
     else if(mm.r>.5){
       float t=v*1.02+.11*(mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
-      c=PICK(LAWN,7,t);
-      if(m.g>.9 && rg.b>.55) c=mix(c,vec3(.647,.541,.353),.55*sh+.2);  // dry clippings
+      c=brk(PICK(LAWN,7,t),m,sh,.75);
+      if(m.g>.9 && rg.b>.55) c=mix(c,vec3(.85,.72,.45),.55*sh+.2);  // dry clippings
     } else c=PICK(GRS,7,v*.3+.03*mk(m,0));
   } else if(pd<1.){
     // water: broad and quiet, a few lighter marks catch the sky
-    float t=.3+.25*sh+.18*(1.-pd)+(m.r>.93?.3:0.)+(m.b<.04?-.2:0.);
-    c=PICK(WATER,4,t);
+    float t=.32+.22*sh+.14*(1.-pd)+.1*mk(m,0);
+    c=PICK(WATER,5,t);
+    if(m.b>.82) c=mix(c,vec3(.68,.62,.84),.5);           // lilac sky
+    else if(m.b<.05 && sh>.5) c=mix(c,vec3(.96,.86,.56),.6); // sun glints
+    if(rg.b>.55 && m.a>.6 && pd<.8) c=mix(vec3(.36,.52,.33),vec3(.55,.66,.38),step(.85,m.a)); // lily pads
+    if(rg.b>.55 && m.a>.97 && pd<.8) c=vec3(.93,.7,.75);
   } else if(pd<1.2){
     c=PICK(EARTH,6,v*.9+.14*mk(m,0)+.08);       // muddy bank
   } else {
@@ -234,11 +267,12 @@ void main(){
     if(path>.5) c=PICK(EARTH,6,v*.95+.1*mk(m,0)*(.5+dens)+.12);
     else if(soil>.5) c=PICK(EARTH,6,v*.9+.12*mk(m,0)+.1);
     else {
-      c=PICK(MEAD,6,v*.95+.11*mk(m,0)*(.25+dens)+.03);
-      if(m.a>.96 && dens>.45) c=mix(c,vec3(.706,.631,.455),.7*sh+.15);      // pale dry grass accents
+      c=brk(PICK(MEAD,6,v*.95+.11*mk(m,0)*(.25+dens)+.03),m,sh,.9);
+      if(m.a>.99) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.95,.9,.78);
+      if(m.a>.96 && dens>.45) c=mix(c,vec3(.93,.82,.52),.7*sh+.15);      // pale dry grass accents
     }
   }
-  o=vec4(c,1.);
+  o=vec4(canvas(c),1.);
 }`;
 
 // ---- tall grass: stacked shells, each mark a tuft of its own height
@@ -247,12 +281,14 @@ in vec3 aPos; uniform mat4 uVP; uniform float uLayer; uniform float uH; out vec3
 void main(){ vec3 w=aPos; w.y=uLayer*uH; vW=w; gl_Position=uVP*vec4(w,1.); }`;
 const GRASS_FS = COMMON + `
 in vec3 vW; out vec4 o;
-uniform sampler2D uMask; uniform vec2 uLawn; uniform float uLayer; uniform float uTime; uniform vec3 uMower; uniform float uGrow;
+uniform sampler2D uMask; uniform vec2 uLawn; uniform float uLayer; uniform vec3 uMower; uniform float uGrow;
 void main(){
   vec2 p=vW.xz;
   float k=uLayer*uLayer;
-  // sway and lean away from the mower; tops move in whole marks
-  p.x += sin(uTime*1.4+p.y*.6+p.x*.25)*.05*k;
+  float g=gust(p);
+  // sway, gust push and lean away from the mower; tops move in whole marks
+  p += vec2(sin(uTime*1.3+p.y*.45+p.x*.2), cos(uTime*1.05+p.x*.4-p.y*.15)*.6)*.06*k;
+  p += vec2(.86,.5)*g*.16*k;
   vec2 d=p-uMower.xz; float dl=length(d);
   if(dl<1.2) p+=d/max(dl,.01)*(1.2-dl)*.28*k;
   ivec2 cc=ivec2(floor(p/MARK));
@@ -263,8 +299,11 @@ void main(){
   float h=m.a*uGrow;
   if(h<uLayer) discard;
   float sh=shadowAt(vec3(sp.x,vW.y,sp.y));
-  float v=lightV(vec3(0,1,0),sh)*(.3+.82*uLayer*uLayer)+.12*mk(m,0)+.1*(h-.7)+.05;
-  o=vec4(PICK(GRS,7,v),1.);
+  float v=lightV(vec3(0,1,0),sh)*(.3+.82*uLayer*uLayer)+.12*mk(m,0)+.1*(h-.7)+.05+.2*g*uLayer;
+  vec3 c=brk(PICK(GRS,7,v),m,sh*uLayer*1.3,1.);
+  // poppies and cornflowers in the long grass
+  if(m.a>.985 && uLayer>.8) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.55,.56,.86);
+  o=vec4(canvas(c),1.);
 }`;
 
 // ---- particles: grass clippings
@@ -283,28 +322,47 @@ const P_PART = compile(PART_VS, PART_FS);
 // Marks are laid down like brush dabs: small irregular clumps of a value, some
 // isolated, some merging, denser in some areas than others. No per-pixel noise.
 function paintMarks(N, seedv) {
+  // Brushstrokes laid along a swirling flow field (wrapping, so tiles meet):
+  // each stroke is a short curved band of one tone, 1-2 marks wide.
   let s = seedv;
   const r = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  const TAU = Math.PI * 2, k = TAU / N;
+  const vort = [];
+  for (let i = 0; i < 14; i++) vort.push([r() * N, r() * N, (r() < 0.5 ? -1 : 1) * (0.6 + r()), 18 + r() * 40]);
+  const flow = (x, y) => {
+    let a = 0.9 * Math.sin(x * k * 2 + 1.3) + 0.7 * Math.cos(y * k * 3 + Math.sin(x * k * 2) * 1.5);
+    let dx = Math.cos(a), dy = Math.sin(a);
+    for (const [vx, vy, w, rad] of vort) {
+      let ex = x - vx, ey = y - vy;
+      ex -= Math.round(ex / N) * N; ey -= Math.round(ey / N) * N;
+      const d2 = ex * ex + ey * ey, f = w * Math.exp(-d2 / (rad * rad)) * 1.6;
+      const d = Math.sqrt(d2) + 1e-3;
+      dx += -ey / d * f; dy += ex / d * f;
+    }
+    const l = Math.hypot(dx, dy) + 1e-6; return [dx / l, dy / l];
+  };
   const out = new Uint8Array(N * N * 4);
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   for (let ch = 0; ch < 4; ch++) {
     const f = new Float32Array(N * N).fill(ch === 3 ? 0.0 : 0.5);
-    if (ch === 3) {
-      // tuft heights: clumps of tall marks with short gaps between
-      for (let i = 0; i < N * N * 0.55; i++) {
-        let x = (r() * N) | 0, y = (r() * N) | 0; const v = 0.45 + r() * 0.55, len = 2 + (r() * 9 | 0);
-        for (let k = 0; k < len; k++) { const id = (y & (N - 1)) * N + (x & (N - 1)); f[id] = Math.max(f[id], v - k * 0.03); const d = dirs[(r() * 4) | 0]; x += d[0]; y += d[1]; }
-      }
-    } else {
-      const total = N * N * (ch === 2 ? 0.25 : 0.42);
-      for (let i = 0; i < total; i++) {
-        let x = (r() * N) | 0, y = (r() * N) | 0;
-        // busier and calmer zones
-        const zone = 0.5 + 0.5 * Math.sin(x * 0.045 + ch) * Math.cos(y * 0.037 - ch * 2);
-        if (r() > 0.35 + 0.65 * zone) continue;
-        const tone = r(), v = tone < 0.18 ? 0.02 : tone < 0.42 ? 0.27 : tone < 0.7 ? 0.73 : tone < 0.9 ? 0.92 : 0.99;
-        const len = 1 + (r() < 0.6 ? (r() * 3 | 0) : (r() * 10 | 0));
-        for (let k = 0; k < len; k++) { f[(y & (N - 1)) * N + (x & (N - 1))] = v; const d = dirs[(r() * 4) | 0]; x += d[0]; y += d[1]; }
+    const strokes = N * N * (ch === 3 ? 0.11 : ch === 2 ? 0.05 : 0.085);
+    for (let i = 0; i < strokes; i++) {
+      let x = r() * N, y = r() * N;
+      const zone = 0.5 + 0.5 * Math.sin(x * 0.045 + ch) * Math.cos(y * 0.037 - ch * 2);
+      if (ch !== 3 && r() > 0.4 + 0.6 * zone) continue;
+      let v;
+      if (ch === 3) v = 0.45 + r() * 0.55;
+      else { const t = r(); v = t < 0.16 ? 0.02 : t < 0.4 ? 0.27 : t < 0.68 ? 0.73 : t < 0.9 ? 0.92 : 0.99; }
+      const len = 5 + (r() * 11 | 0), wide = r() < 0.55, dirS = r() < 0.5 ? 1 : -1;
+      for (let st = 0; st < len; st++) {
+        const [dx, dy] = flow(x, y);
+        const put = (px, py, val) => {
+          const id = ((Math.floor(py) % N + N) % N) * N + ((Math.floor(px) % N + N) % N);
+          f[id] = ch === 3 ? Math.max(f[id], val) : val;
+        };
+        const tv = ch === 3 ? v - st * 0.015 : v;
+        put(x, y, tv);
+        if (wide) put(x - dy, y + dx, tv);
+        x += dx * dirS; y += dy * dirS;
       }
     }
     for (let i = 0; i < N * N; i++) out[i * 4 + ch] = Math.round(Math.min(1, f[i]) * 255);
@@ -580,6 +638,7 @@ function setCommon(P, vp) {
   if (P.u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, MARKS_TEX); gl.uniform1i(P.u.uMarks, 3); }
   if (P.u.uRegion) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, REGION_TEX); gl.uniform1i(P.u.uRegion, 4); }
   if (P.u.uPond) gl.uniform4fv(P.u.uPond, POND);
+  if (P.u.uTime) gl.uniform1f(P.u.uTime, time);
   if (P.u.uMower) gl.uniform3f(P.u.uMower, mower.x, 0, mower.z);
   if (P.u.uShadow) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, SH1.t); gl.uniform1i(P.u.uShadow, 1); gl.uniformMatrix4fv(P.u.uSunVP, false, SUNVP1); }
   if (P.u.uShadow2) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, SH2.t); gl.uniform1i(P.u.uShadow2, 2); gl.uniformMatrix4fv(P.u.uSunVP2, false, SUNVP2); }
@@ -734,7 +793,7 @@ function render() {
   if (staticShadowFrames < 2) { drawShadow(SH1, SUNVP1, [[WORLD, IDENT]]); staticShadowFrames++; }
 
   gl.viewport(0, 0, GW, GH);
-  gl.clearColor(0.114, 0.161, 0.145, 1);
+  gl.clearColor(0.23, 0.27, 0.34, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   const vp = mul(perspective(40 * Math.PI / 180, GW / GH, 0.5, 120), lookAt(camPos, camT, [0, 1, 0]));
@@ -915,7 +974,7 @@ if (Q.get('stick')) { input.active = true; input.ox = W * 0.72; input.oy = H * 0
 let last = performance.now(), frames = 0, fpsT = 0;
 window.__fps = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   update(dt);
   if (Q.get('stick') && state === 'play') { input.active = true; }
   render();
