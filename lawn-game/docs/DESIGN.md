@@ -107,7 +107,7 @@ The player character can get off the mower and walk around:
 - Interactions use one context button ("hand" icon) that appears near an object,
   so controls stay simple: drag to move, tap the button to act.
 
-## 9a. Procedural levels
+## 10. Procedural levels
 
 Every job map is generated from a number (the *seed*). The same seed always
 gives the same map on every device and on PC, so a job can be shared or replayed.
@@ -124,7 +124,7 @@ gives the same map on every device and on PC, so a job can be shared or replayed
   and difficulty growing with progression. Hand-made signature levels (the
   *Starry Night* job) are LevelData files that bypass the generator.
 
-## 10. Visual direction (agreed so far)
+## 11. Visual direction (agreed so far)
 
 - 3D geometry with pixel-sized marks painted into materials, not a screen pixel filter.
 - Monet palette: warm yellow light, lilac/violet shadows, broken colour dabs.
@@ -132,18 +132,18 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 - Canvas weave over everything; water calmer than foliage; foliage the richest.
 - Pixel UI font (Press Start 2P, OFL) with Azerbaijani letters, dark navy panels, ochre buttons.
 
-## 11. Controls and accessibility
+## 12. Controls and accessibility
 
 - Drag anywhere to drive (floating joystick); keyboard/gamepad on PC.
 - Big UI, no pinch-zoom, no tiny targets. Language follows the system (az/ru/en).
 - Must run on low-end phones (reference: Redmi 8); automatic quality steps.
 
-## 12. Monetization (to decide)
+## 13. Monetization (to decide)
 
 Follows the studio rules: no forced ads; any ads only when the player opts in;
 premium options later.
 
-## 13. Open questions
+## 14. Open questions
 
 1. How harsh should deductions be (flowers, gnomes)? Proposal: visible, but small.
 2. Does the cat ever appear outside the garage (e.g. a photo on the HUD)?
