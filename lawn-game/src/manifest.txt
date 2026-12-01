@@ -8,6 +8,7 @@ core/autopilot.js
 core/particles.js
 core/camera.js
 core/sun.js
+core/calendar.js
 core/contract.js
 core/job.js
 core/machine.js

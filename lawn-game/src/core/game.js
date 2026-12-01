@@ -9,13 +9,14 @@ B.Game = class {
     this.mower = new B.Mower();
     // what the gardener carries between jobs (bought in the garage shop later)
     this.inv = { cans: 1, nitro: 1 };
+    this.cal = new B.Calendar();
     this.particles = new B.Particles();
     this.camera = new B.FollowCamera();
     this.load(seed);
   }
   load(seed) {
     this.seed = seed;
-    this.level = B.levelgen.generate(seed, this.opts);
+    this.level = B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
@@ -30,11 +31,12 @@ B.Game = class {
   serialize() {
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money }, walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
-    this.opts = d.opts || {}; this.load(d.seed);
+    this.opts = d.opts || {}; if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; }
+    this.load(d.seed);
     this.grass.cells.set(d.cells); this.grass.recount();
     Object.assign(this.mower, { x: d.mower.x, z: d.mower.z, a: d.mower.a, fuel: d.mower.fuel, model: d.mower.model || 'starter', v: 0 });
     if (d.inv) this.inv = d.inv;
@@ -42,6 +44,10 @@ B.Game = class {
     this.day.frac = d.day; this.day.step(0); Object.assign(this.job, d.job);
     this.camera.snap(this.control === 'foot' ? this.walker.x : this.mower.x, this.control === 'foot' ? this.walker.z : this.mower.z);
   }
+  // after a job: another one the same day (sun keeps going), or home and the next morning
+  nextJobToday() { const f = this.day.frac; this.opts.sunStart = f; this.load(this.seed + 1); delete this.opts.sunStart; }
+  nextDay() { this.cal.advance(); delete this.opts.sunStart; this.load(this.seed + 1); }
+  get canTakeAnother() { return this.day.frac < 0.55; }
   emit(type, data) { this.events.push({ type, data }); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   update(dt, input) {

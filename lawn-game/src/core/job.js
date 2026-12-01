@@ -44,13 +44,19 @@ B.modes.mow = {
       if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip, B.MOWER_MAX_H);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
-      if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
+      // the sun has set: the day ends here, the client pays for what was done
+      if (g.day.frac >= 1) {
+        j.phase = 'done'; j.doneT = 0; j.sunset = true;
+        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: 1, done: grass.progress });
+        g.cal.money += j.payout.total; g.emit('done', { time: j.t, payout: j.payout, sunset: true });
+      } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
       if (!left) {
         j.phase = 'done'; j.doneT = 0;
         j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: g.day.frac });
+        g.cal.money += j.payout.total;
         g.emit('done', { time: j.t, payout: j.payout });
       }
     } else j.doneT += dt;

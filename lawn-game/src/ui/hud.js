@@ -153,12 +153,14 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
+    if (v.calUI) this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
+    if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
     const M = 6, py = M + 2, PH = 42;
@@ -214,25 +216,75 @@ B.Hud = class {
     if (v.phase === 'done' && v.doneT > 1.0) {
       t.globalAlpha = Math.min(1, (v.doneT - 1.0) * 3);
       const sub = this.S.sub + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
-      const cw = Math.max(this.textW(this.S.done, 2) + 32, 176), rows = P.lines.length, rh = 11;
+      const title = v.sunset ? this.S.sunset : this.S.done;
+      const cw = Math.max(this.textW(title, 2) + 32, 176), rows = P.lines.length, rh = 11;
       const chh = 52 + rows * rh + 16 + 30, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
-      this.textC(t, this.S.done, W / 2, cy + 12, 2, this.INK, null);
+      this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
       this.textC(t, sub, W / 2, cy + 34, 1, '#d6d2e6', null);
       // the pay slip: base, bonus or late cut, flower damage, total
       const lx = cx + 20, lw = cw - 40; let y = cy + 50;
-      for (const l of P.lines) { this.money(t, this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' ? this.INK : '#b8d68a'), l.id !== 'pay'); y += rh; }
+      for (const l of P.lines) { this.money(t, l.id === 'partPay' ? this.S.partPay + l.pct + '%' : this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' || l.id === 'partPay' ? this.INK : '#b8d68a'), l.id !== 'pay' && l.id !== 'partPay'); y += rh; }
       t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
       this.money(t, this.S.total, P.total, lx, lw, y, '#f3dc9a', false);
-      // two equal buttons: replay this lawn, or a new generated one
-      const bw2 = 76, bh = 20, gap = 8, by = cy + chh - bh - 10, bx1 = Math.round(W / 2 - bw2 - gap / 2), bx2 = Math.round(W / 2 + gap / 2);
-      this.panel(t, bx1, by, bw2, bh, 'rgba(255,255,255,0.08)', this.LINE);
-      this.textC(t, this.S.again, bx1 + bw2 / 2, by + 7, 1, this.INK, null);
-      this.panel(t, bx2, by, bw2, bh, '#e2b84a', '#f3dc9a');
-      this.textC(t, this.S.next, bx2 + bw2 / 2, by + 7, 1, '#2a2438', null);
-      this.buttons.push({ id: 'again', x: bx1, y: by, w: bw2, h: bh }, { id: 'next', x: bx2, y: by, w: bw2, h: bh });
+      // another job while the sun is still high, or home to the garage and the next day
+      const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8, by = cy + chh - bh - 10;
+      if (v.canMore) {
+        const bx1 = Math.round(W / 2 - bw2 - gap / 2), bx2 = Math.round(W / 2 + gap / 2);
+        this.panel(t, bx1, by, bw2, bh, 'rgba(255,255,255,0.08)', this.LINE);
+        this.textC(t, this.S.home, bx1 + bw2 / 2, by + 7, 1, this.INK, null);
+        this.panel(t, bx2, by, bw2, bh, '#e2b84a', '#f3dc9a');
+        this.textC(t, this.S.more, bx2 + bw2 / 2, by + 7, 1, '#2a2438', null);
+        this.buttons.push({ id: 'home', x: bx1, y: by, w: bw2, h: bh }, { id: 'more', x: bx2, y: by, w: bw2, h: bh });
+      } else {
+        const bx = Math.round(W / 2 - bw2 / 2);
+        this.panel(t, bx, by, bw2, bh, '#e2b84a', '#f3dc9a');
+        this.textC(t, this.S.home, bx + bw2 / 2, by + 7, 1, '#2a2438', null);
+        this.buttons.push({ id: 'home', x: bx, y: by, w: bw2, h: bh });
+      }
       t.globalAlpha = 1;
     }
+  }
+  // one sheet of the tear-off wall calendar, drawn at 1x into its own canvas
+  calSheet(p, w, h, date, season, day, S) {
+    p.clearRect(0, 0, w, h);
+    this.round(p, 1, 3, w - 1, h - 3, 3, 'rgba(20,18,30,0.35)');
+    this.round(p, 0, 0, w, h - 2, 3, '#f4ecd6');
+    const band = { spring: '#7fa25a', summer: '#d9a640', autumn: '#c2603f', winter: '#5d7fae' }[season];
+    this.round(p, 0, 0, w, 22, 3, band); p.fillStyle = band; p.fillRect(0, 12, w, 10);
+    this.textC(p, S.months[date.month], w / 2, 7, 1, '#fbf6e8', null);
+    const n = String(date.dom);
+    this.textC(p, n, w / 2, 34, 5, '#3b3050', null);
+    this.textC(p, S.seasons[season], w / 2, h - 30, 1, '#6a5a70', null);
+    this.textC(p, S.dayN + ' ' + (day % 365 + 1), w / 2, h - 18, 1, '#9a8a90', null);
+  }
+  // the evening: today's page is torn off and falls away, tomorrow is underneath
+  drawCalendar(t, v, W, H) {
+    const c = v.calUI, S = this.S, w = 96, h = 112;
+    t.fillStyle = 'rgba(20,18,30,0.72)'; t.fillRect(0, 0, W, H);
+    if (!this.cA) { this.cA = document.createElement('canvas'); this.cB = document.createElement('canvas'); }
+    for (const cv of [this.cA, this.cB]) { cv.width = w; cv.height = h; }
+    this.calSheet(this.cA.getContext('2d'), w, h, c.from.date, c.from.season, c.from.day, S);
+    this.calSheet(this.cB.getContext('2d'), w, h, c.to.date, c.to.season, c.to.day, S);
+    const sc = Math.max(1, Math.min(2, Math.floor((H - 30) / (h + 14)))), x = Math.round(W / 2 - w * sc / 2), y = Math.round(H / 2 - h * sc / 2) + 4;
+    t.imageSmoothingEnabled = false;
+    // binding on the wall: a wooden bar with two rings
+    this.round(t, x - 4 * sc, y - 7 * sc, (w + 8) * sc, 6 * sc, 2, '#8a5a36');
+    t.drawImage(this.cB, x, y, w * sc, h * sc);
+    const k = Math.max(0, Math.min(1, (c.t - 0.7) / 0.9));          // 0.7 s pause, then the tear
+    if (k < 1) {
+      const e = k * k, ang = e * 0.5 * (c.t % 2 ? 1 : 1), dy = e * H * 0.9, dx = e * w * sc * 0.35;
+      t.save(); t.globalAlpha = 1 - e * 0.5;
+      t.translate(x + w * sc + dx, y + dy); t.rotate(ang);
+      t.drawImage(this.cA, -w * sc, 0, w * sc, h * sc);
+      t.restore(); t.globalAlpha = 1;
+      if (k > 0) {   // the torn stub left under the binding
+        t.fillStyle = '#f4ecd6';
+        for (let i = 0; i < w * sc; i += 2 * sc) t.fillRect(x + i, y - 1 * sc, 2 * sc, ((i / sc / 2) % 2 ? 2 : 3) * sc);
+      }
+    }
+    for (const rx of [x + 22 * sc, x + (w - 26) * sc]) { this.round(t, rx, y - 9 * sc, 4 * sc, 9 * sc, 2, '#c9c5cc'); }
+    if (c.t > 1.9) this.textC(t, S.tapDay, W / 2, H - 14, 1, '#f3dc9a', this.SHADE);
   }
   // pause menu: the pager comes up from the corner to the middle, bigger, as if
   // the gardener lifted it to their face. Pages: job, continue, restart, settings, exit.

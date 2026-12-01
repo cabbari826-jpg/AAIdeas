@@ -62,6 +62,14 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 Each one is pure data + step functions, ticked by `Game` at the fixed step, and
 each has its own entry in `src/manifest.txt`.
 
+## Calendar and the day (v0.17)
+
+`core/calendar.js`: `Calendar {day, money}`, day 0 = 1 March, real month lengths, `season` by month
+(fed to the level generator). `game.nextJobToday()` loads the next job keeping the sun where it is
+(offered while `day.frac < 0.55`); `game.nextDay()` advances the calendar and starts a fresh morning.
+If the sun sets during a job (`day.frac >= 1`) the job ends with pay for the share done (`partPay`).
+Between days the platform shows the tear-off calendar (debug `#cal=1.2&calfreeze=1&day=91`).
+
 ## Grass growth (v0.9)
 
 `LevelData.growth = {style, base, lean, patches}`; `GrassField` stores each cell's height in the A byte

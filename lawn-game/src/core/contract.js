@@ -17,6 +17,12 @@ B.contract = {
   },
   // job = { flowers: touches of flower beds, endFrac: sun position at the finish }
   payout(c, job) {
+    if (job.done !== undefined && job.done < 1) {          // unfinished at sunset: pay for the share done
+      const lines = [{ id: 'partPay', v: Math.round(c.base * job.done), pct: Math.round(job.done * 100) }];
+      if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
+      const total = Math.max(0, lines.reduce((s, l) => s + l.v, 0));
+      return { lines, total };
+    }
     const lines = [{ id: 'pay', v: c.base }];
     if (job.endFrac <= c.deadline) lines.push({ id: 'onTime', v: Math.round(c.base * 0.25) });
     else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });

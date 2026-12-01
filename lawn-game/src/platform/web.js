@@ -33,6 +33,10 @@
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
   let moved = false, holding = false;
+  // evening: the tear-off calendar between days (the garage comes later)
+  let calUI = null;
+  const calStart = () => { const c = game.cal, n = new B.Calendar(c.day + 1);
+    return { t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } }; };
   // pause menu on the pager, and the title screen after "exit to menu"
   const menu = { open: false, a: 0, page: 0, confirm: false, sel: 0, title: false, hasSave: false };
   const SAVE_KEY = 'lawnseasons.save.v1';
@@ -52,7 +56,7 @@
   menu.hasSave = !!store.get();
   window.__back = () => { if (menu.title) return false; if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
   window.__pause = () => { if (!menu.title && game.modeName === 'mow') { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
-  const paused = () => menu.open || menu.a > 0;
+  const paused = () => menu.open || menu.a > 0 || !!calUI;
   // the main menu plays a demo level behind itself; the autopilot mows it
   let pilot = null, demoSeed = 100, playSeed = seed;
   function enterTitle() {
@@ -87,8 +91,9 @@
     }
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
     if (b === 'pager' && game.modeName === 'mow') { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
-    if (b === 'again') { game.setMode('mow'); hud.dirty = true; return; }
-    if (b === 'next') { seed += 1; game.load(seed); hud.dirty = true; return; }
+    if (calUI) { if (calUI.t > 1.9) { calUI = null; game.nextDay(); seed = game.seed; hud.dirty = true; } return; }
+    if (b === 'more') { game.nextJobToday(); seed = game.seed; hud.dirty = true; return; }
+    if (b === 'home') { calUI = calStart(); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
     if (b === 'nitro') { B.modes.mow.nitro(game); hud.dirty = true; return; }
@@ -150,7 +155,7 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
   if (Q.get('foot')) {
     const p = game.level.growth.patches[0];
@@ -167,6 +172,8 @@
   if (Q.get('cans')) game.inv.cans = +Q.get('cans');
   if (Q.get('refuel')) game.pushMode('refuel');
   if (Q.get('turbo')) game.job.turbo = 6;
+  if (Q.get('day')) { game.cal.day = +Q.get('day'); game.load(seed); }
+  if (Q.get('cal')) { calUI = calStart(); calUI.t = +Q.get('cal'); }
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
@@ -174,6 +181,7 @@
   window.__fps = 0;
   function frame(now) {
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
+    if (calUI && !Q.get('calfreeze')) calUI.t += dt;
     menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
     if (menu.title && pilot) {
       game.mower.fuel = 1;
@@ -184,7 +192,7 @@
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
-      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, inv: game.inv, turbo: game.job.turbo,
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' && game.modeName === 'mow' ? stick : null });
     frames++; fpsT += dt;
