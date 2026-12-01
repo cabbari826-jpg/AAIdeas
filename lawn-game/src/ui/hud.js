@@ -263,7 +263,11 @@ B.Hud = class {
       t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, PW - 20, 2);
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
     const near = v.near || '', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : null;
-    if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
+    if (near === 'cat' && v.inv && v.inv.treats > 0) {   // two equal buttons: pet, or give a treat
+      const t2 = S.treatBtn + ' x' + v.inv.treats, bw = Math.max(96, this.textW(t2, 1) + 20, this.textW(S.pet, 1) + 20);
+      this.button(t, 'ctx_cat', S.pet, W / 2 - bw / 2 - 4, H - 38, bw, false);
+      this.button(t, 'ctx_treat', t2, W / 2 + bw / 2 + 4, H - 38, bw, true);
+    } else if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
     else if (near.startsWith('buy:')) {   // an empty place: what could stand here, and its price
       const f = B.furniture.item(near.slice(4)), can = v.money >= f.price, name = S.items[f.id];
       this.textC(t, name, W / 2, H - 52, 1, this.INK, this.SHADE);
@@ -326,20 +330,36 @@ B.Hud = class {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
     const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 64)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
-    const cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
+    const EX = B.economy.EXTRAS, lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 60, gap = 8;
+    const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
     // the paper strip with torn zigzag edges top and bottom, and a soft shadow
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);
     t.fillStyle = '#f7f1e3'; t.fillRect(cx, cy + 2, cw, ph - 4);
     for (let x = 0; x < cw; x += 4) { t.fillRect(cx + x + 1, cy, 2, 2); t.fillRect(cx + x, cy + 1, 4, 1); t.fillRect(cx + x + 1, cy + ph - 2, 2, 2); t.fillRect(cx + x, cy + ph - 2, 4, 1); }
     const dash = y => { t.fillStyle = '#c9bfae'; for (let x = 10; x < cw - 10; x += 4) t.fillRect(cx + x, y, 2, 1); };
-    this.textC(t, S.dayEnd, W / 2, cy + 9, 1, ink, null);
-    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), W / 2, cy + 20, 1, dim, null);
+    this.textC(t, S.dayEnd, cx + cw / 2, cy + 9, 1, ink, null);
+    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), cx + cw / 2, cy + 20, 1, dim, null);
     dash(cy + 31);
     const lx = cx + 12, lw = cw - 24; let y = cy + 37;
     for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#a0463a' : (l.v > 0 ? '#4a7a3a' : dim), true); y += rh; }
     dash(y + 1); y += 6;
     this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#a0463a' : '#4a7a3a', true); y += rh;
     this.money(t, S.wallet, B0.balance, lx, lw, y, ink, false);
+    // the shopping list beside it: tick what to bring home tomorrow
+    const sx = cx + cw + gap, sh = ph;   // as tall as the receipt, side by side
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(sx + 2, cy + 3, lw2, sh);
+    t.fillStyle = '#fbf3c8'; t.fillRect(sx, cy, lw2, sh);
+    t.fillStyle = '#e9dc9c'; for (let k = 0; cy + 37 + k * 14 < cy + sh - 4; k++) t.fillRect(sx + 4, cy + 37 + k * 14, lw2 - 8, 1);
+    t.fillStyle = '#d98a7a'; t.fillRect(sx + 9, cy, 1, sh);
+    this.textC(t, S.shopList, sx + lw2 / 2, cy + 9, 1, ink, null);
+    EX.forEach((e, k) => {
+      const yy = cy + 26 + k * 14, on = B0.ticked.includes(e.id), can = on || B0.balance - e.price >= 0, col = can ? ink : '#b8aea0';
+      t.fillStyle = col; t.fillRect(sx + 13, yy, 7, 1); t.fillRect(sx + 13, yy + 6, 7, 1); t.fillRect(sx + 13, yy, 1, 7); t.fillRect(sx + 19, yy, 1, 7);
+      if (on) { t.fillStyle = '#4a7a3a'; t.fillRect(sx + 14, yy + 3, 1, 2); t.fillRect(sx + 15, yy + 4, 1, 2); t.fillRect(sx + 16, yy + 3, 1, 2); t.fillRect(sx + 17, yy + 1, 1, 3); t.fillRect(sx + 18, yy - 1, 1, 3); }
+      this.text(t, S.extrasNames[e.id], sx + 24, yy - 1, 1, col, null);
+      const ps = String(e.price); this.text(t, ps, sx + lw2 - 13 - this.textW(ps, 1), yy - 1, 1, col, null); this.coin(t, sx + lw2 - 11, yy);
+      this.buttons.push({ id: 'tick_' + e.id, x: sx, y: yy - 4, w: lw2, h: 13 });
+    });
     this.button(t, 'tear', S.tear, W / 2, cy + ph + 8, Math.max(110, this.textW(S.tear, 1) + 24), true);
   }
   // one sheet of the tear-off wall calendar, drawn at 1x into its own canvas

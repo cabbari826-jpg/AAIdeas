@@ -92,6 +92,7 @@
     if (flow.paused) {
       if (flow.is('calendar')) flow.startDay();
       else if (b === 'tear') flow.tear();
+      else if (b && b.startsWith('tick_')) { if (flow.tick(b.slice(5))) buzz(10); }
       else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
       else if (b === 'stay') flow.stayHome();
       else if (b === 'home') { flow.goHome(); moved = false; }
@@ -101,6 +102,7 @@
     if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
     if (b === 'ctx_calendar') { stick.active = false; flow.endDay(); hud.dirty = true; return; }
     if (b === 'ctx_buy' && game.near) { if (B.modes.home.buy(game, game.near.slice(4))) buzz(30); hud.dirty = true; return; }
+    if (b === 'ctx_treat') { B.modes.home.treat(game); buzz(25); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
@@ -192,7 +194,8 @@
   if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }
   if (Q.get('purr')) B.modes.home.pet(game);
   if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
-  if (Q.get('bill')) flow.endDay();
+  if (Q.get('treats')) game.inv.treats = +Q.get('treats');
+  if (Q.get('bill')) { flow.endDay(); for (const id of (Q.get('tick') || '').split(',')) if (id) flow.tick(id); }
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 

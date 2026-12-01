@@ -12,7 +12,7 @@ B.DayFlow = class {
   is(kind) { return !!this.overlay && this.overlay.kind === kind; }
   step(dt) { if (this.is('calendar')) this.overlay.t += dt; }
   newGame() {
-    const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1 }; g.taken = []; g.owned = B.furniture.starter();
+    const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0 }; g.taken = []; g.owned = B.furniture.starter();
     g.goHome(0.06); this.openBoard('morning');
   }
   openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }
@@ -20,7 +20,15 @@ B.DayFlow = class {
   stayHome() { if (this.is('board')) this.overlay = null; }
   goHome() { this.overlay = null; this.g.goHome(); }
   endDay() { const g = this.g; this.overlay = { kind: 'bill', bill: g.endDay(), day: g.cal.day, season: g.cal.season }; }
+  // tick or untick an extra on the shopping list; the receipt is worked out again
+  tick(id) {
+    if (!this.is('bill')) return false; const o = this.overlay, b = o.bill;
+    if (!B.economy.canTick(this.g, b, id)) return false;
+    const t = b.ticked.includes(id) ? b.ticked.filter(x => x !== id) : b.ticked.concat([id]);
+    o.bill = this.g.endDay(t); return true;
+  }
   tear() {
+    if (this.is('bill')) B.economy.settle(this.g, this.overlay.bill);   // paid when the page comes off
     const c = this.g.cal, n = new B.Calendar(c.day + 1);
     this.overlay = { kind: 'calendar', t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } };
   }

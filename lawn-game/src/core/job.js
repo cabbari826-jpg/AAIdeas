@@ -10,8 +10,7 @@ B.modes.mow = {
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
     g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
-    // the can is refilled (and paid for) in the evening; until the shop exists one free nitro shot
-    g.inv.nitro = Math.max(1, g.inv.nitro);
+    // the can is refilled (and paid for) in the evening; nitro is bought on the shopping list
     g.mower.fuel = 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next();   // whatever was left in the tank
     g.contract = B.contract.make(g.level, g.grass, g.day);
     const o = g.opts.offer;   // the job was picked on the board: keep the terms it showed

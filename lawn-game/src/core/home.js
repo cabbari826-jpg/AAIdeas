@@ -9,7 +9,7 @@ B.levelgen.home = (seed, season, owned) => {
     beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 }, noGrass: true,
     growth: { style: 'even', base: 0.3, lean: [1, 0], patches: [] }, rects: [],
     home: { wallH: 2.4, owned: owned.slice(),
-      spots: [{ id: 'calendar', x: -2.35, z: -2.95 }, { id: 'board', x: 3.4, z: -2.95 }], door: { z: -0.6, w: 2.6 } } };
+      spots: [{ id: 'calendar', x: -2.35, z: -2.95 }, { id: 'board', x: 3.4, z: -2.95 }], door: { z: -0.6, w: 2.6 }, entry: { x: 2.35, w: 0.95 } } };
   for (const id of owned) { const f = B.furniture.item(id); if (f && !f.low) L.rects.push(B.furniture.rect(f)); }
   L.rects.push({ x0: 3.1, z0: -3.6, x1: 4.6, z1: -3.1 });   // the workbench under the job board
   return L;
@@ -27,7 +27,8 @@ B.modes.home = {
     g.job = { phase: 'home', grow: 1, t: 0, doneT: 0, progress: 1 };
     g.contract = null;
     g.cat = g.cat || new B.Cat(0, 0, 77);
-    g.cat.x = 1.1; g.cat.z = -2.0; g.cat.a = 0.6; g.cat.v = 0;
+    g.cat.x = 1.1; g.cat.z = -2.0; g.cat.a = 0.6; g.cat.v = 0; g.cat.state = 'sit'; g.cat.t = 2;
+    if (L.season === 'winter' && g.owned.includes('catBed')) { const b = B.furniture.item('catBed'); g.cat.x = b.x; g.cat.z = b.z; g.cat.state = 'sleep'; g.cat.t = 20; g.cat.a = 1.2; }
     g.camera.near = 0.8;
     g.near = null;
   },
@@ -36,8 +37,9 @@ B.modes.home = {
     w.step(dt, input.steer, room, [{ x: g.mower.x, z: g.mower.z, r: 0.6 }], false);
     w.x = B.math.clamp(w.x, -room.hx, room.hx); w.z = B.math.clamp(w.z, -room.hz, room.hz);
     B.pushOutRects(w, L.rects, w.radius);
-    g.cat.step(dt, { lawn: room }, w, L.rects);
-    if (g.cat.purr > 0 && g.rng.chance(0.08)) g.particles.spawn(g.cat.x, g.cat.z, 0, 0, g.rng.chance(0.5) ? [0.95, 0.55, 0.6] : [0.98, 0.78, 0.8], 2);
+    const bed = g.owned.includes('catBed') ? B.furniture.item('catBed') : null;
+    g.cat.step(dt, { lawn: room, bed, winter: L.season === 'winter' }, w, L.rects);
+    if (g.cat.purr > 0 && g.rng.chance(g.cat.eat > 0 ? 0.2 : 0.08)) g.particles.spawn(g.cat.x, g.cat.z, 0, 0, g.rng.chance(0.5) ? [0.95, 0.55, 0.6] : [0.98, 0.78, 0.8], 2);
     // what is within reach: the wall spots, then the cat, then an empty place to buy for
     let near = null;
     for (const s of L.home.spots) if (Math.hypot(w.x - s.x, w.z - s.z) < 1.0 && (s.id !== 'board' || g.canTakeAnother)) near = s.id;
@@ -52,6 +54,8 @@ B.modes.home = {
     if (near !== g.near) { g.near = near; g.emit('near', near); }
   },
   pet(g) { g.cat.pet(); g.emit('purr'); },
+  // a treat from the shopping list: the cat eats it and purrs for a long while
+  treat(g) { if (!(g.inv.treats > 0)) return false; g.inv.treats--; g.cat.treat(); g.emit('purr'); return true; },
   buy(g, id) {
     if (!B.furniture.buy(g, id)) return false;
     const owned = g.owned, L = B.levelgen.home(g.seed, g.cal.season, owned);

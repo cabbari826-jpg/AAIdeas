@@ -11,7 +11,7 @@ B.Renderer = class {
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
     this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
-    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.scytheMesh = this.upload(B.meshes.scythe());
+    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
     this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
@@ -150,6 +150,9 @@ B.Renderer = class {
     }
     // follow the sun; the big static shadow map is redrawn only when the sun has moved a little
     const st = g.day.state; this.sun = st.light; this.shadowDir = st.dir; this.tint = st.tint; this.sky = st.sky;
+    if (g.level.home) {   // indoors: soft light from above the camera, warm like lamplight
+      this.sun = this.shadowDir = B.math.norm3([-0.25, 0.92, 0.32]); this.tint = [1.07, 0.95, 0.8]; this.sky = [0.16, 0.13, 0.12];
+    }
     if (!this.shadowSun || B.math.dot3(this.shadowSun, this.shadowDir) < 0.99995) {
       this.shadowSun = this.shadowDir; this.sunVP1 = this.sunVP(0, 0, 30, 45); this.staticShadowFrames = 0;
     }
@@ -168,7 +171,8 @@ B.Renderer = class {
       if (g.modeName !== 'home') items.push([this.scytheMesh, sModel]);
     } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
     if (g.modeName === 'home' && g.cat) {   // the cat: a little hop while walking
-      const c = g.cat; items.push([this.catMesh, M.modelMat(c.x, Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v), c.z, c.a)]);
+      const c = g.cat; items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v), c.z, c.a)]);
+      if (c.eat > 0.3) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
     }
     this.drawShadow(this.sh2, this.sunVP2, items);
     if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }

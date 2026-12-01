@@ -125,20 +125,55 @@ B.meshes = (() => {
     const H = L.home, hx = L.lawn.hx, hz = L.lawn.hz, h = H.wallH, t = 0.18;
     const wall = [0.88, 0.8, 0.64], wallLo = [0.78, 0.68, 0.52], skirt = [0.45, 0.32, 0.24], trim = [0.36, 0.46, 0.4];
     // floor: planks of slightly different shades, a concrete patch where the mower stands
-    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.74, 0.55, 0.38] : [0.69, 0.5, 0.34]); }
+    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.78, 0.58, 0.4] : [0.73, 0.53, 0.36], 0, 6); }
     m.box(3.75, 0.02, -1.0, 2.3, 0.04, 4.6, [0.56, 0.55, 0.5]);
     // walls with a wainscot stripe and a skirting board
-    m.box(0, h / 2, -hz - t / 2, hx * 2 + t * 2, h, t, wall);
-    m.box(0, 0.45, -hz + 0.01, hx * 2, 0.9, 0.02, wallLo); m.box(0, 0.06, -hz + 0.03, hx * 2, 0.12, 0.04, skirt);
-    m.box(-hx - t / 2, h / 2, 0, t, h, hz * 2, wall); m.box(-hx + 0.01, 0.45, 0, 0.02, 0.9, hz * 2, wallLo);
+    const P6 = (x, y, z, sx, sy, sz, c) => m.box(x, y, z, sx, sy, sz, c, 0, 6);
+    P6(0, h / 2, -hz - t / 2, hx * 2 + t * 2, h, t, wall);
+    P6(0, 0.45, -hz + 0.01, hx * 2, 0.9, 0.02, wallLo); P6(0, 0.06, -hz + 0.03, hx * 2, 0.12, 0.04, skirt);
+    P6(-hx - t / 2, h / 2, 0, t, h, hz * 2, wall); P6(-hx + 0.01, 0.45, 0, 0.02, 0.9, hz * 2, wallLo); P6(-hx + 0.03, 0.06, 0, 0.04, 0.12, hz * 2, skirt);
+    // wallpaper: soft vertical stripes above the wainscot, a rail between
+    for (let x = -hx + 0.2; x < hx; x += 0.4) P6(x, 1.65, -hz + 0.015, 0.14, 1.5, 0.01, [0.84, 0.72, 0.56]);
+    for (let z = -hz + 0.2; z < hz; z += 0.4) P6(-hx + 0.015, 1.65, z, 0.01, 1.5, 0.14, [0.84, 0.72, 0.56]);
+    P6(0, 0.92, -hz + 0.03, hx * 2, 0.05, 0.04, skirt); P6(-hx + 0.03, 0.92, 0, 0.04, 0.05, hz * 2, skirt);
+    P6(0, h, -hz + 0.02, hx * 2, 0.08, 0.06, skirt); P6(-hx + 0.02, h, 0, 0.06, 0.08, hz * 2, skirt);
+    // fairy lights along the top of the walls
+    const LC = [[1, 0.82, 0.45], [1, 0.62, 0.42], [0.98, 0.9, 0.62]];
+    for (let i = 0, x = -hx + 0.15; x < hx - 0.1; x += 0.3, i++) m.box(x, h - 0.12 - 0.06 * Math.abs(Math.sin(i * 0.9)), -hz + 0.06, 0.06, 0.07, 0.06, LC[i % 3], 0, 5);
+    for (let i = 0, z = -hz + 0.15; z < hz - 0.1; z += 0.3, i++) m.box(-hx + 0.06, h - 0.12 - 0.06 * Math.abs(Math.sin(i * 0.9)), z, 0.06, 0.07, 0.06, LC[i % 3], 0, 5);
     // right wall with the big door, rolled up, evening or morning light outside
     const dz0 = H.door.z - H.door.w / 2, dz1 = H.door.z + H.door.w / 2;
     m.box(hx + t / 2, h / 2, (-hz + dz0) / 2, t, h, dz0 + hz, wall); m.box(hx + t / 2, h / 2, (dz1 + hz) / 2, t, h, hz - dz1, wall);
-    m.box(hx + t / 2, h - 0.25, H.door.z, t, 0.5, H.door.w, wall); m.box(hx - 0.05, h - 0.6, H.door.z, 0.3, 0.22, H.door.w, [0.55, 0.62, 0.5]);
-    for (const z of [dz0, dz1]) m.box(hx, (h - 0.5) / 2, z, 0.22, h - 0.5, 0.1, trim);
+    m.box(hx + t / 2, h - 0.25, H.door.z, t, 0.5, H.door.w, wall);
+    for (let k = 0; k < 5; k++) m.box(hx + 0.02, h - 0.62 - k * 0.15, H.door.z, 0.06, 0.13, H.door.w - 0.04, k % 2 ? [0.42, 0.56, 0.5] : [0.48, 0.62, 0.55]);   // roll-up door, half raised
+    m.box(hx - 0.02, h - 1.36, H.door.z, 0.1, 0.05, H.door.w - 0.1, [0.3, 0.32, 0.32]);
+    for (const z of [dz0, dz1]) m.box(hx, (h - 0.5) / 2, z, 0.22, h - 0.5, 0.12, trim);
+    m.box(hx - 0.9, 0.035, H.door.z, 1.6, 0.02, H.door.w - 0.3, [0.72, 0.7, 0.62]);
     // a window on the back wall over the kitchen, with a little sill plant
     m.box(-0.9, 1.65, -hz + 0.02, 1.3, 0.8, 0.04, trim); m.box(-0.9, 1.65, -hz + 0.04, 1.14, 0.64, 0.04, [0.62, 0.78, 0.86]);
     m.box(-0.9, 1.65, -hz + 0.06, 0.04, 0.64, 0.03, trim);
+    for (const sx of [-1, 1]) m.box(-0.9 + sx * 0.72, 1.62, -hz + 0.1, 0.26, 0.95, 0.05, [0.78, 0.36, 0.3]);
+    m.box(-0.9, 2.1, -hz + 0.1, 1.8, 0.05, 0.05, skirt);
+    // pictures on the walls, a shelf of books over the bed, plants in pots
+    const pic = (x, y, z, w, hh, c, side) => { if (side) { m.box(x, y, z, 0.04, hh, w, skirt); m.box(x + 0.02, y, z, 0.02, hh - 0.1, w - 0.1, c); } else { m.box(x, y, z, w, hh, 0.04, skirt); m.box(x, y, z + 0.02, w - 0.1, hh - 0.1, 0.02, c); } };
+    pic(-hx + 0.03, 1.7, 1.6, 0.8, 0.55, [0.55, 0.7, 0.5], true); pic(-hx + 0.03, 1.75, 2.6, 0.45, 0.6, [0.9, 0.7, 0.45], true);
+    pic(1.05 + 0.6, 1.75, -hz + 0.03, 0.5, 0.4, [0.5, 0.62, 0.78], false);
+    m.box(-3.85, 1.45, -hz + 0.12, 1.4, 0.05, 0.22, skirt);
+    const BK = [[0.6, 0.3, 0.26], [0.3, 0.45, 0.55], [0.82, 0.7, 0.4], [0.4, 0.55, 0.38], [0.7, 0.5, 0.6]];
+    for (let i = 0, x = -4.45; i < 9; i++) { const bw = 0.07 + (i % 3) * 0.02, bh = 0.2 + (i * 7 % 5) * 0.03; m.box(x + bw / 2, 1.475 + bh / 2, -hz + 0.12, bw, bh, 0.16, BK[i % 5]); x += bw + 0.01; }
+    m.box(-3.15, 1.56, -hz + 0.12, 0.14, 0.18, 0.14, [0.7, 0.4, 0.28]); bush(m, { x: -3.15, y: 1.72, z: -hz + 0.12, r: 0.13, seed: 3 });
+    for (const [px, pz, pr] of [[-hx + 0.35, hz - 0.4, 0.34], [0.55, -hz + 0.45, 0]]) if (pr) { m.box(px, 0.2, pz, 0.36, 0.4, 0.36, [0.68, 0.38, 0.26]); bush(m, { x: px, y: 0.62, z: pz, r: pr, seed: 11 }); }
+    // the front door into the house (back wall), doormat, coat hooks with a hat
+    const E = H.entry, dw = E.w;
+    m.box(E.x, 1.0, -hz + 0.03, dw + 0.16, 2.08, 0.05, trim);
+    m.box(E.x, 1.0, -hz + 0.06, dw, 2.0, 0.04, [0.56, 0.36, 0.24]);
+    for (const yy of [0.5, 1.15]) m.box(E.x, yy, -hz + 0.085, dw - 0.2, 0.5, 0.02, [0.5, 0.32, 0.21]);
+    m.box(E.x, 1.68, -hz + 0.085, dw - 0.3, 0.36, 0.02, [1, 0.86, 0.58], 0, 5);              // glass, evening light behind
+    m.box(E.x + dw / 2 - 0.12, 1.0, -hz + 0.11, 0.06, 0.06, 0.05, [0.85, 0.72, 0.4]);
+    m.box(E.x, 0.012, -hz + 0.55, 0.9, 0.02, 0.55, [0.55, 0.42, 0.3]); m.box(E.x, 0.02, -hz + 0.55, 0.76, 0.02, 0.42, [0.72, 0.56, 0.34]);
+    m.box(E.x - 0.85, 1.55, -hz + 0.05, 0.5, 0.06, 0.05, skirt);
+    m.box(E.x - 0.95, 1.38, -hz + 0.11, 0.24, 0.42, 0.1, [0.36, 0.48, 0.56]);                   // a coat
+    m.box(E.x - 0.7, 1.5, -hz + 0.14, 0.3, 0.04, 0.24, [0.76, 0.68, 0.45]); m.box(E.x - 0.7, 1.56, -hz + 0.14, 0.16, 0.08, 0.14, [0.76, 0.68, 0.45]);   // straw hat
     // wall calendar above the bed side, job board over the workbench
     const cs = H.spots[0], bs = H.spots[1];
     m.box(cs.x, 1.5, -hz + 0.03, 0.46, 0.56, 0.04, [0.96, 0.93, 0.84]); m.box(cs.x, 1.71, -hz + 0.05, 0.46, 0.14, 0.04, [0.78, 0.3, 0.24]);
@@ -186,7 +221,26 @@ B.meshes = (() => {
       m.box(f.x, 0.74, f.z, f.w, 0.06, f.d, [0.62, 0.45, 0.3]);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(f.x + sx * (f.w / 2 - 0.08), 0.36, f.z + sz * (f.d / 2 - 0.08), 0.07, 0.72, 0.07, [0.5, 0.36, 0.24]);
       for (const sx of [-1, 1]) { m.box(f.x + sx * 0.4, 0.45, f.z + f.d / 2 + 0.25, 0.4, 0.05, 0.4, [0.55, 0.4, 0.27]); m.box(f.x + sx * 0.4, 0.22, f.z + f.d / 2 + 0.25, 0.32, 0.44, 0.32, [0.5, 0.36, 0.24]); }
-      m.box(f.x + 0.2, 0.81, f.z, 0.16, 0.08, 0.16, [0.9, 0.88, 0.82]); m.box(f.x - 0.25, 0.79, f.z - 0.1, 0.3, 0.03, 0.22, [0.8, 0.5, 0.3]);
+      m.box(f.x + 0.2, 0.81, f.z, 0.16, 0.08, 0.16, [0.9, 0.88, 0.82]);
+      m.box(f.x - 0.25, 0.8, f.z - 0.05, 0.42, 0.05, 0.42, [0.86, 0.74, 0.52]); m.box(f.x - 0.25, 0.83, f.z - 0.05, 0.2, 0.01, 0.12, [0.8, 0.3, 0.24]);   // a delivery box
+    },
+    stove(m, f) {
+      const iron = [0.2, 0.19, 0.22], x = f.x, z = f.z;
+      m.box(x, 0.03, z, f.w + 0.3, 0.06, f.d + 0.3, [0, 0, 0], 0, 4);                        // hearth stones
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(x + sx * 0.24, 0.12, z + sz * 0.24, 0.07, 0.16, 0.07, iron);
+      m.box(x, 0.5, z, 0.62, 0.62, 0.62, iron);
+      m.box(x, 0.84, z, 0.68, 0.06, 0.68, [0.28, 0.27, 0.3]);
+      m.box(x + 0.32, 0.48, z, 0.02, 0.36, 0.42, [0.3, 0.28, 0.3]);
+      m.box(x + 0.335, 0.46, z, 0.02, 0.26, 0.32, [1, 0.62, 0.25], 0, 5);                   // the fire behind the glass
+      m.box(x + 0.34, 0.4, z, 0.02, 0.1, 0.24, [1, 0.85, 0.4], 0, 5);
+      m.box(x - 0.05, 1.6, z, 0.16, 1.5, 0.16, iron);                                           // stove pipe
+      for (let i = 0; i < 4; i++) m.box(x + 0.05 + (i % 2) * 0.12, 0.08 + Math.floor(i / 2) * 0.12, z + 0.62, 0.11, 0.11, 0.42, [0.55, 0.38, 0.24], 0.1 * i);   // logs
+      m.box(x + 0.15, 0.89, z + 0.1, 0.2, 0.08, 0.2, [0.6, 0.62, 0.6]);                        // kettle
+    },
+    catBed(m, f) {
+      const c = [0.7, 0.52, 0.3];
+      for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; m.box(f.x + Math.cos(a) * 0.26, 0.08, f.z + Math.sin(a) * 0.26, 0.12, 0.16, 0.08, c, -a); }
+      m.box(f.x, 0.05, f.z, 0.46, 0.06, 0.46, [0.86, 0.5, 0.46]);
     },
     bowl(m, f) { m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, [0.6, 0.6, 0.62]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, [0.6, 0.42, 0.28]); },
     fancyBowl(m, f) { m.box(f.x, 0.05, f.z, 0.3, 0.09, 0.3, [0.3, 0.5, 0.72]); m.box(f.x, 0.1, f.z, 0.22, 0.02, 0.22, [0.85, 0.78, 0.6]); m.box(f.x, 0.06, f.z + 0.16, 0.08, 0.04, 0.02, [0.95, 0.85, 0.4]); },
@@ -196,11 +250,11 @@ B.meshes = (() => {
       m.box(f.x, 0.028, f.z, f.w - 0.7, 0.02, f.d - 0.7, [0.4, 0.5, 0.62]);
     },
     ball(m, f) { m.box(f.x, 0.07, f.z, 0.14, 0.14, 0.14, [0.9, 0.3, 0.3], 0.6); m.box(f.x, 0.07, f.z, 0.15, 0.04, 0.15, [0.98, 0.85, 0.35], 0.6); },
-    lamp(m, f) { m.box(f.x, 0.03, f.z, 0.3, 0.06, 0.3, [0.3, 0.28, 0.3]); m.box(f.x, 0.75, f.z, 0.05, 1.45, 0.05, [0.3, 0.28, 0.3]); m.box(f.x, 1.5, f.z, 0.42, 0.3, 0.42, [0.98, 0.86, 0.55]); },
+    lamp(m, f) { m.box(f.x, 0.03, f.z, 0.3, 0.06, 0.3, [0.3, 0.28, 0.3]); m.box(f.x, 0.75, f.z, 0.05, 1.45, 0.05, [0.3, 0.28, 0.3]); m.box(f.x, 1.5, f.z, 0.42, 0.3, 0.42, [1, 0.84, 0.52], 0, 5); },
     tv(m, f) {
       m.box(f.x, 0.25, f.z, f.w, 0.5, f.d, [0.45, 0.32, 0.22]);
       m.box(f.x - 0.08, 0.92, f.z, 0.08, 0.72, 1.2, [0.12, 0.12, 0.14]);
-      m.box(f.x - 0.03, 0.92, f.z, 0.02, 0.62, 1.1, [0.3, 0.44, 0.58]);
+      m.box(f.x - 0.03, 0.92, f.z, 0.02, 0.62, 1.1, [0.45, 0.62, 0.78], 0, 5);
     },
     console(m, f) { m.box(f.x, 0.25, f.z, f.w, 0.5, f.d, [0.45, 0.32, 0.22]); m.box(f.x, 0.55, f.z, 0.34, 0.1, 0.4, [0.9, 0.9, 0.92]); m.box(f.x + 0.1, 0.62, f.z + 0.1, 0.12, 0.04, 0.08, [0.2, 0.2, 0.24]); },
     sofa(m, f) {
@@ -219,7 +273,7 @@ B.meshes = (() => {
     pc(m, f) {
       m.box(f.x, 0.72, f.z, f.w, 0.05, f.d, [0.58, 0.42, 0.28]);
       for (const sx of [-1, 1]) m.box(f.x + sx * (f.w / 2 - 0.05), 0.36, f.z, 0.06, 0.72, f.d - 0.06, [0.48, 0.34, 0.22]);
-      m.box(f.x, 1.0, f.z - 0.15, 0.6, 0.4, 0.05, [0.14, 0.14, 0.16]); m.box(f.x, 1.0, f.z - 0.12, 0.54, 0.34, 0.02, [0.35, 0.6, 0.5]);
+      m.box(f.x, 1.0, f.z - 0.15, 0.6, 0.4, 0.05, [0.14, 0.14, 0.16]); m.box(f.x, 1.0, f.z - 0.12, 0.54, 0.34, 0.02, [0.45, 0.78, 0.66], 0, 5);
       m.box(f.x, 0.76, f.z + 0.1, 0.45, 0.02, 0.15, [0.2, 0.2, 0.22]);
       m.box(f.x + f.w / 2 - 0.18, 0.25, f.z, 0.2, 0.45, 0.45, [0.2, 0.2, 0.22]);
       m.box(f.x, 0.45, f.z + f.d / 2 + 0.3, 0.42, 0.06, 0.42, [0.3, 0.3, 0.34]); m.box(f.x, 0.22, f.z + f.d / 2 + 0.3, 0.06, 0.44, 0.06, [0.3, 0.3, 0.34]);
@@ -380,6 +434,18 @@ B.meshes = (() => {
     for (let i = 0; i < m.v.length; i += 10) { m.v[i] *= 1.5; m.v[i + 1] *= 1.5; m.v[i + 2] *= 1.5; }   // a big, well-fed cat
     return m.v;
   }
+  // the cat curled up asleep: a low round body, head tucked in, tail around
+  function catSleep() {
+    const m = new Mesh(), K = [0.1, 0.09, 0.11], W = [0.95, 0.93, 0.88];
+    m.box(0, 0.09, 0, 0.36, 0.16, 0.3, K); m.box(0.02, 0.12, 0.02, 0.26, 0.14, 0.22, K);
+    m.box(0.14, 0.12, 0.1, 0.16, 0.12, 0.14, K); m.box(0.2, 0.1, 0.15, 0.08, 0.06, 0.06, W);
+    for (const sx of [-1, 1]) m.box(0.12 + sx * 0.05, 0.2, 0.08, 0.04, 0.06, 0.04, K);
+    for (let i = 0; i < 5; i++) { const a = -1 + i * 0.5; m.box(Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.18 + 0.02, 0.07, 0.06, 0.07, i === 4 ? W : K); }
+    for (let i = 0; i < m.v.length; i += 10) { m.v[i] *= 1.5; m.v[i + 1] *= 1.5; m.v[i + 2] *= 1.5; }
+    return m.v;
+  }
+  // a little fish-shaped cat treat
+  function treat() { const m = new Mesh(), c = [0.92, 0.6, 0.32]; m.box(0, 0.03, 0, 0.12, 0.05, 0.06, c); m.box(-0.08, 0.03, 0, 0.05, 0.06, 0.08, [0.85, 0.5, 0.28]); return m.v; }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
-  return { world, cat, mower, mowerDeluxe, rider, walker, scythe, plane };
+  return { world, cat, catSleep, treat, mower, mowerDeluxe, rider, walker, scythe, plane };
 })();

@@ -158,6 +158,14 @@ Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
   from jobs; **variants for customisation** come later (colours, styles). For the cat:
   toys, different bowls, a scratching post. Built in v0.19: one room seen from above with
   the front wall cut away, starter furniture, taped outlines where things can be bought.
+- **The receipt has a shopping list (user, 2026-12-01).** Next to the receipt the player
+  ticks extras to buy: a treat for the cat (given to it at home, it eats and purrs),
+  a spare petrol can, nitro. Nothing is free any more; extras only while money lasts.
+- **No fridge at the start (user, 2026-12-01).** Supper is delivered (takeout, dearer);
+  buying the fridge switches to cheaper groceries.
+- **Cozy (user, 2026-12-01).** Visible doors (front door with doormat and coat hooks, the
+  half-raised garage door), a wood stove with a fire; the cat sleeps in its basket by the
+  stove, mostly in winter. Warm light, fairy lights, wallpaper, pictures, books, plants.
 - **Later: a better home.** In the future the gardener can move to a better house.
 - **Later: minigames with the cat (user, 2026-12-01).** Choosing to stay home can mean
   spending the day playing with the cat. In a minigame **the camera moves in close to the

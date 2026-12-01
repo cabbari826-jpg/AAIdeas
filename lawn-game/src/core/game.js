@@ -8,7 +8,7 @@ B.Game = class {
     this.rng = new B.Rng(seed * 7 + 1);
     this.mower = new B.Mower();
     // what the gardener carries between jobs (bought in the garage shop later)
-    this.inv = { cans: 1, nitro: 1 };
+    this.inv = { cans: 1, nitro: 1, treats: 0 };
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
     this.taken = [];   // seeds of today's offers already done
     this.owned = B.furniture.starter();   // what stands in the home
@@ -41,7 +41,7 @@ B.Game = class {
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; if (d.owned) this.owned = d.owned;
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
     this.opts = d.opts || {};
     this.load(d.seed);
@@ -58,7 +58,7 @@ B.Game = class {
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   goHome(sun = 0.88, seed = this.cal.day) { this.opts = { sunStart: sun }; this.load(seed, 'home'); }
   // the evening bill: food, the cat, the petrol can, rent once a week
-  endDay() { const bill = B.economy.bill(this); B.economy.settle(this, bill); return bill; }
+  endDay(ticked) { return B.economy.bill(this, ticked); }
   nextMorning() { this.cal.advance(); this.taken = []; this.goHome(0.06); }
   get canTakeAnother() { return this.day.frac < 0.55; }
   emit(type, data) { this.events.push({ type, data }); }

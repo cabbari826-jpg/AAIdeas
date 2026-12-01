@@ -61,7 +61,7 @@ B.buildShaders = function (cfg) {
   float lightV(vec3 N, float sh){ float d=max(dot(N,uSun),0.); return .27+.62*d*sh+.08*N.y; }
   vec4 regionAt(vec2 p){ return texture(uRegion, (p+vec2(48.,40.))/vec2(96.,96.)); }
   `;
-  // ---- objects. aCol.a = material: 0 painted colour, 1 foliage, 2 bark, 3 wood, 4 stone
+  // ---- objects. aCol.a = material: 0 painted colour, 1 foliage, 2 bark, 3 wood, 4 stone, 5 glow, 6 indoor paint
   const OBJ_VS = `#version 300 es
   in vec3 aPos; in vec3 aNrm; in vec4 aCol;
   uniform mat4 uVP; uniform mat4 uModel;
@@ -105,6 +105,10 @@ B.buildShaders = function (cfg) {
       o=vec4(canvas(c),1.); return;
     }
     if(uDepthOnly>.5){ o=vec4(0.); return; }
+    if(mat==5){   // glow: fire, lamps, fairy lights; unlit and flickering a little
+      float f=.88+.12*sin(uTime*9.+vW.x*7.+vW.z*5.)*sin(uTime*5.3+vW.y*11.);
+      o=vec4(vC.rgb*f,1.); return;
+    }
     if(mat==2 && seeThrough(vW)) discard;
     vec3 s = uLocal>.5 ? vW : snap(vW);
     float sh=shadowAt(s+N*.03);
@@ -115,7 +119,7 @@ B.buildShaders = function (cfg) {
     else if(mat==4) c=PICK(STONE,5,v+.1*mk(m,2));
     else {
       // painted colour: 4 tones per hue, shadows lean to cool green-charcoal
-      float t=v+.1*mk(m,1);
+      float t=v+(mat==6 ? .03 : .1)*mk(m,1);   // 6: indoor paint, calmer brushwork
       vec3 b=vC.rgb;
       c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
     }

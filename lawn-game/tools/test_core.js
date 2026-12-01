@@ -35,7 +35,13 @@ console.log('levelgen deterministic:', L1 === L2);
   g.cal.money = 30; const rugOk = B.modes.home.buy(g, 'rug'), pcOk = B.modes.home.buy(g, 'pc');
   console.log('buy rug', rugOk, 'pc', pcOk, 'money', g.cal.money, 'owned', g.owned.join(','));
   if (!rugOk || pcOk || g.cal.money !== 10) ok = false;
-  for (let d = 0; d < 31; d++) {
+  g.cal.money = 30;
+  f.endDay(); f.tick('treat'); const nitroOk = f.tick('nitro');
+  console.log('ticked', f.overlay.bill.ticked.join(','), 'nitro allowed', nitroOk, 'balance', f.overlay.bill.balance);
+  const bal = f.overlay.bill.balance; f.tear(); if (g.inv.treats !== 1 || g.cal.money !== bal) ok = false;
+  f.step(2); f.startDay(); f.stayHome();
+  B.modes.home.treat(g); if (g.inv.treats !== 0 || !(g.cat.eat > 0)) ok = false;
+  for (let d = 0; d < 30; d++) {
     f.endDay(); if (d === 0 || f.overlay.bill.lines.some(l => l.id === 'rent')) console.log('day', g.cal.day, 'bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
     f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; f.stayHome();
   }
