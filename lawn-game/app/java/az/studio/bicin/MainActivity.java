@@ -57,7 +57,9 @@ public class MainActivity extends Activity {
     /** Back opens/closes the pager menu; on the title screen it leaves the app. */
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("window.__back?window.__back():false", v -> { if (!"true".equals(v)) finish(); });
+        web.evaluateJavascript("window.__back?window.__back():false", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
+        });
     }
 
     @Override
