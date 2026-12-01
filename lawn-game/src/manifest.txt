@@ -10,8 +10,13 @@ core/camera.js
 core/sun.js
 core/calendar.js
 core/contract.js
+core/economy.js
 core/job.js
 core/machine.js
+core/cat.js
+core/home.js
+core/board.js
+core/dayflow.js
 core/game.js
 render/palette.js
 render/shaders.js

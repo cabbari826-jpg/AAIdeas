@@ -153,7 +153,7 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    if (v.calUI) this.dirty = true;
+    if (v.calUI || v.boardUI || v.dayUI || v.mode === 'home') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
@@ -161,6 +161,9 @@ B.Hud = class {
     t.clearRect(0, 0, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
+    if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
+    if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
+    if (v.mode === 'home') { this.drawHome(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
     const M = 6, py = M + 2, PH = 42;
@@ -245,6 +248,80 @@ B.Hud = class {
       t.globalAlpha = 1;
     }
   }
+  // at home: the pager shows where you are and the wallet; one context button
+  drawHome(t, v, W, H) {
+    const M = 6, py = M + 2, PH = 42, lx = M, S = this.S, M2 = v.menu || {};
+    const PW = Math.max(86, this.textW(S.seasons[v.season], 1) + 22);
+    this.buttons.push({ id: 'pager', x: lx, y: py, w: PW, h: PH });
+    if ((M2.a || 0) <= 0) {
+      this.pager(t, lx, py, PW, PH, v.wall);
+      const LCD = '#2c3a24', tx = lx + 10, rr = lx + PW - 10, s2 = String(v.money), cw = this.textW(s2, 1);
+      this.text(t, S.atHome, tx, py + 6, 1, LCD, null);
+      this.text(t, s2, rr - 8 - cw, py + 6, 1, LCD, null);
+      this.disc(t, rr - 3, py + 10, 3, LCD); this.disc(t, rr - 3, py + 10, 1, '#a9b97c');
+      this.text(t, S.seasons[v.season], tx, py + 16, 1, LCD, null);
+      t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, PW - 20, 2);
+    } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
+    const near = v.near, label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : null;
+    if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
+    else if (!v.moved) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
+    if (v.stick) {
+      const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
+      let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
+      if (l > 22) { dx *= 22 / l; dy *= 22 / l; }
+      this.disc(t, s.ox + dx, s.oy + dy, 7, 'rgba(244,241,230,0.8)');
+    }
+  }
+  // a little bird's-eye plan of a yard for the job notes
+  yardMap(t, o, x, y, w, h) {
+    const sc = Math.min(w / (o.lawn.hx * 2), h / (o.lawn.hz * 2)), mw = Math.round(o.lawn.hx * 2 * sc), mh = Math.round(o.lawn.hz * 2 * sc);
+    const ox = Math.round(x + (w - mw) / 2), oy = Math.round(y + (h - mh) / 2), P = (px, pz) => [ox + (px + o.lawn.hx) * sc, oy + (pz + o.lawn.hz) * sc];
+    t.fillStyle = '#7a5a3a'; t.fillRect(ox - 1, oy - 1, mw + 2, mh + 2);
+    t.fillStyle = '#6f9a4e'; t.fillRect(ox, oy, mw, mh);
+    t.fillStyle = '#7faa5a'; for (let i = 0; i < mw; i += 6) t.fillRect(ox + i, oy, Math.min(3, mw - i), mh);
+    for (const p of o.patches) { const [cx, cy] = P(p.x, p.z); this.disc(t, cx, cy, Math.max(2, Math.round(p.r * sc * 0.85)), p.h > 1.3 ? '#c9b062' : '#5c8740'); }
+    for (const b of o.beds) { const [cx, cy] = P(b.x, b.z); this.disc(t, cx, cy, Math.max(2, Math.round(b.r * sc)), '#d87a86'); this.disc(t, cx, cy, Math.max(1, Math.round(b.r * sc) - 2), '#f0c060'); }
+    for (const tr of o.trees) { const [cx, cy] = P(tr.x, tr.z); this.disc(t, cx, cy, 3, '#2f5a36'); }
+  }
+  // the job board: paper notes pinned to cork; tap one to take it
+  drawBoard(t, v, W, H) {
+    const b = v.boardUI, S = this.S, offers = b.offers, n = Math.max(1, offers.length);
+    t.fillStyle = 'rgba(20,18,30,0.74)'; t.fillRect(0, 0, W, H);
+    this.textC(t, S.jobsToday, W / 2, 8, 2, this.INK, null);
+    const gap = 8, nw = Math.min(104, Math.floor((W - 24 - gap * (n - 1)) / n)), nh = Math.min(116, H - 66), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
+    offers.forEach((o, i) => {
+      const x = x0 + i * (nw + gap), y = y0, tilt = [-1, 1, 0][i % 3];
+      this.round(t, x + 1, y + 2, nw, nh, 2, 'rgba(20,18,30,0.4)');
+      this.round(t, x, y + tilt, nw, nh, 2, '#f4ecd6');
+      t.fillStyle = '#e6dbc0'; t.fillRect(x + 2, y + tilt + nh - 3, nw - 4, 1);
+      this.disc(t, x + nw / 2, y + tilt + 3, 3, ['#c8644e', '#5f8fd8', '#e2b84a'][i % 3]); this.disc(t, x + nw / 2 - 1, y + tilt + 2, 1, '#ffffff');
+      const ink = '#3b3050', cx = x + nw / 2; let yy = y + tilt + 10;
+      this.textC(t, S.sizes[o.size], cx, yy + 1, 1, ink, null); yy += 12;
+      this.yardMap(t, o, x + 8, yy, nw - 16, 34); yy += 40;
+      const s2 = String(o.base), sw = this.textW(s2, 2);
+      this.text(t, s2, Math.round(cx - (sw + 9) / 2), yy, 2, ink, null); this.coin(t, Math.round(cx + (sw + 9) / 2 - 7), yy + 4); yy += 18;
+      this.textC(t, S.by[o.deadlineId], cx, yy + 1, 1, '#6a5a70', null); yy += 11;
+      if (o.tall) this.textC(t, S.scytheTag, cx, yy + 1, 1, '#b8524a', null);
+      this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
+    });
+    const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
+    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, false);
+  }
+  // the evening bill before the calendar page comes off
+  drawDayEnd(t, v, W, H) {
+    const d = v.dayUI, S = this.S, B0 = d.bill, rh = 11;
+    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    const cw = 196, chh = 46 + B0.lines.length * rh + 30 + 30, cx = Math.round(W / 2 - cw / 2), cy = Math.max(6, Math.round(H / 2 - chh / 2));
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.92)', this.LINE);
+    this.textC(t, S.dayEnd, W / 2, cy + 12, 2, this.INK, null);
+    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), W / 2, cy + 32, 1, '#d6d2e6', null);
+    const lx = cx + 18, lw = cw - 36; let y = cy + 46;
+    for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.v > 0 ? '#b8d68a' : '#d6d2e6'), true); y += rh; }
+    t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
+    this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#e8a48c' : '#b8d68a', true); y += rh;
+    this.money(t, S.wallet, B0.balance, lx, lw, y, '#f3dc9a', false);
+    this.button(t, 'tear', S.tear, W / 2, cy + chh - 28, Math.max(110, this.textW(S.tear, 1) + 24), true);
+  }
   // one sheet of the tear-off wall calendar, drawn at 1x into its own canvas
   calSheet(p, w, h, date, season, day, S) {
     p.clearRect(0, 0, w, h);
@@ -298,7 +375,13 @@ B.Hud = class {
     // the LCD page
     const LCD = '#2c3a24', lx = 7, ly = 5, lw = bw - 14, lh = bh - 25, cx = bw / 2, S = this.S;
     const page = m.confirm ? -1 : m.page;
-    if (page === 0) {
+    if (page === 0 && v.mode === 'home') {
+      this.textC(p, S.atHome, cx, ly + 6, 1, LCD, null);
+      p.fillStyle = LCD; p.fillRect(lx + 6, ly + 14, lw - 12, 1);
+      const s2 = String(v.money), sw = this.textW(s2, 1);
+      this.text(p, s2, Math.round(cx - (sw + 9) / 2), ly + 22, 1, LCD, null);
+      this.disc(p, Math.round(cx + (sw + 9) / 2 - 3), ly + 25, 3, LCD); this.disc(p, Math.round(cx + (sw + 9) / 2 - 3), ly + 25, 1, '#a9b97c');
+    } else if (page === 0) {
       const c = v.contract, pct = Math.min(100, Math.floor(v.progress * 100));
       this.textC(p, S.job, cx, ly + 6, 1, LCD, null);
       p.fillStyle = LCD; p.fillRect(lx + 6, ly + 14, lw - 12, 1);

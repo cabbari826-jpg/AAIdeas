@@ -62,13 +62,18 @@ the manifest. In Rust: a `trait Mode` with the same four methods.
 Each one is pure data + step functions, ticked by `Game` at the fixed step, and
 each has its own entry in `src/manifest.txt`.
 
-## Calendar and the day (v0.17)
+## Calendar and the day (v0.18)
 
-`core/calendar.js`: `Calendar {day, money}`, day 0 = 1 March, real month lengths, `season` by month
-(fed to the level generator). `game.nextJobToday()` loads the next job keeping the sun where it is
-(offered while `day.frac < 0.55`); `game.nextDay()` advances the calendar and starts a fresh morning.
-If the sun sets during a job (`day.frac >= 1`) the job ends with pay for the share done (`partPay`).
-Between days the platform shows the tear-off calendar (debug `#cal=1.2&calfreeze=1&day=91`).
+`core/calendar.js`: `Calendar {day, money, today}`, day 0 = 1 March, real month lengths, `season` by month.
+The day loop lives in `core/game.js`:
+`goHome(sun)` loads the garage (`B.levelgen.home`, mode `home`: walker, `B.Cat`, two wall spots);
+`offers()` = `B.board.offers(day, season, sun)` minus `taken` (fixed per calendar day);
+`startJob(offer)` loads the yard and keeps the offer's pay and deadline;
+`endDay()` applies `B.economy.bill` (supper, cat food, can refill, rent every 7th day);
+`nextMorning()` advances the calendar and goes home at sunrise. The platform shows the
+board, the evening bill and the tear-off calendar as overlays.
+Debug: `#home=1` (evening) / `#home=2` (morning), `&board=1|2`, `&bill=1`, `&earned=75`,
+`&wx/wz/wa` walker, `&catx/catz/cata`, `&purr=1`; `#cal=1.2&calfreeze=1&day=91`.
 
 ## Grass growth (v0.9)
 

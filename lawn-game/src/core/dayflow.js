@@ -1,0 +1,29 @@
+// core/dayflow.js — the order of a day, as a small state machine on top of the modes:
+//   morning board -> job -> (another job from the board) -> home (garage) ->
+//   calendar on the wall -> evening bill -> torn calendar page -> next morning board.
+// The platform only forwards taps; screens read `overlay`. Rust: `enum Overlay`.
+//   overlay: null
+//          | {kind: 'board', board: 'morning'|'more'|'wall', offers}
+//          | {kind: 'bill', bill, day, season}
+//          | {kind: 'calendar', t, from: {date, season, day}, to: {...}}
+B.DayFlow = class {
+  constructor(g) { this.g = g; this.overlay = null; }
+  get paused() { return !!this.overlay; }
+  is(kind) { return !!this.overlay && this.overlay.kind === kind; }
+  step(dt) { if (this.is('calendar')) this.overlay.t += dt; }
+  newGame() {
+    const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1 }; g.taken = [];
+    g.goHome(0.06); this.openBoard('morning');
+  }
+  openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }
+  take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o) return false; this.overlay = null; this.g.startJob(o); return true; }
+  stayHome() { if (this.is('board')) this.overlay = null; }
+  goHome() { this.overlay = null; this.g.goHome(); }
+  endDay() { const g = this.g; this.overlay = { kind: 'bill', bill: g.endDay(), day: g.cal.day, season: g.cal.season }; }
+  tear() {
+    const c = this.g.cal, n = new B.Calendar(c.day + 1);
+    this.overlay = { kind: 'calendar', t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } };
+  }
+  get canStartDay() { return this.is('calendar') && this.overlay.t > 1.9; }
+  startDay() { if (!this.canStartDay) return false; this.overlay = null; this.g.nextMorning(); this.openBoard('morning'); return true; }
+};

@@ -8,12 +8,14 @@ B.modes.mow = {
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
-    g.walker = g.walker || new B.Walker(); g.control = 'mower';
+    g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
-    // until the shop exists every job starts with at least one can and one nitro shot
-    g.inv.cans = Math.max(1, g.inv.cans); g.inv.nitro = Math.max(1, g.inv.nitro);
+    // the can is refilled (and paid for) in the evening; until the shop exists one free nitro shot
+    g.inv.nitro = Math.max(1, g.inv.nitro);
     g.mower.fuel = 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next();   // whatever was left in the tank
     g.contract = B.contract.make(g.level, g.grass, g.day);
+    const o = g.opts.offer;   // the job was picked on the board: keep the terms it showed
+    if (o) { g.contract.base = o.base; g.contract.deadlineId = o.deadlineId; g.contract.deadline = B.DEADLINES.find(d => d.id === o.deadlineId).frac; }
   },
   update(g, dt, input) {
     const j = g.job, m = g.mower, grass = g.grass;
@@ -48,7 +50,7 @@ B.modes.mow = {
       if (g.day.frac >= 1) {
         j.phase = 'done'; j.doneT = 0; j.sunset = true;
         j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: 1, done: grass.progress });
-        g.cal.money += j.payout.total; g.emit('done', { time: j.t, payout: j.payout, sunset: true });
+        g.cal.money += j.payout.total; g.cal.today += j.payout.total; g.emit('done', { time: j.t, payout: j.payout, sunset: true });
       } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
@@ -56,7 +58,7 @@ B.modes.mow = {
       if (!left) {
         j.phase = 'done'; j.doneT = 0;
         j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: g.day.frac });
-        g.cal.money += j.payout.total;
+        g.cal.money += j.payout.total; g.cal.today += j.payout.total;
         g.emit('done', { time: j.t, payout: j.payout });
       }
     } else j.doneT += dt;

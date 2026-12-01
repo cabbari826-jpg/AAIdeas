@@ -144,6 +144,17 @@ Days are shorter in winter (the sun is lower and sets sooner), longer in summer.
 - **End of day = tear-off calendar.** When the player is done at home they press the
   "next day" button; a wall calendar fills the screen, the page with today's date is torn
   off and falls away, revealing tomorrow. Then the next morning starts.
+- **Order of a day (user, 2026-12-01, built in v0.18).** Job(s) → "Go home" → the garage
+  in the evening (free walk, the cat) → the calendar on the garage wall ends the day →
+  the evening bill → the page is torn off → **morning: the player chooses the job** on a
+  board of a few yards (size, little plan, pay, deadline by the sun, "needs a scythe"),
+  or **skips the day** ("Stay home"). "Another job" after a job opens the same board.
+- **Expenses.** The player has costs: supper and cat food every evening, refilling the
+  petrol can, garage rent once a week. Small and predictable, shown on the evening bill;
+  a negative balance is allowed (no game over).
+- **Later: minigames with the cat (user, 2026-12-01).** Choosing to stay home can mean
+  spending the day playing with the cat: small minigames (string, laser dot, hide and
+  seek in the garage, brushing). Not built yet.
 
 ## 9. The gardener on foot
 

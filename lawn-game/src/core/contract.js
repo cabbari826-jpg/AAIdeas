@@ -10,7 +10,8 @@ B.contract = {
   SLACK: 1.25,      // generous: the deadline allows 60% more than the average time
   make(level, grass, day) {
     const area = grass.cuttable * grass.cell * grass.cell;
-    const base = Math.round((20 + area * 0.12) / 5) * 5;
+    const tall = level.growth.patches.some(p => p.h > 1.3);   // scythe work first: paid extra
+    const base = Math.round((20 + area * 0.12) / 5) * 5 + (tall ? 15 : 0);
     const need = day.frac + area / this.RATE * this.SLACK / day.dayLen;
     const dl = B.DEADLINES.find(d => d.frac >= need) || B.DEADLINES[B.DEADLINES.length - 1];
     return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3 };

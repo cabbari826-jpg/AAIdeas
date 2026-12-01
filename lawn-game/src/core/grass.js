@@ -19,6 +19,7 @@ B.GrassField = class {
       for (const b of L.beds) if (Math.hypot(x - b.x, z - b.z) < b.r + 0.12) blocked = true;
       for (const t of L.trees) if (t.inLawn && Math.hypot(x - t.x, z - t.z) < 0.28) blocked = true;
       for (const r of L.rocks) if (Math.hypot(x - r.x, z - r.z) < r.r + 0.05) blocked = true;
+      for (const q of L.rects || []) if (x > q.x0 - 0.05 && x < q.x1 + 0.05 && z > q.z0 - 0.05 && z < q.z1 + 0.05) blocked = true;
       this.cells[k] = 0; this.cells[k + 1] = 0; this.cells[k + 2] = blocked ? 255 : 0; const h = this.heightFor(x, z); this.cells[k + 3] = Math.round(Math.min(1, h / B.GRASS_HMAX) * 255);
       if (!blocked && h > B.MOWER_MAX_H) this.tallLeft++;
       if (!blocked) { this.baseMax = Math.max(this.baseMax, this._base); this.tallMax = Math.max(this.tallMax, Math.min(h, B.GRASS_HMAX)); }

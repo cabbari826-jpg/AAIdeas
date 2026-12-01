@@ -20,4 +20,22 @@ for (const seed of [1, 2, 3, 42]) {
 }
 const L1 = JSON.stringify(B.levelgen.generate(5)), L2 = JSON.stringify(B.levelgen.generate(5));
 console.log('levelgen deterministic:', L1 === L2);
+// the day cycle through core/dayflow.js: board -> job -> home -> bill -> calendar -> morning
+{
+  const g = new B.Game(1), f = g.flow; f.newGame();
+  console.log('morning', g.modeName, f.overlay.kind, f.overlay.offers.map(o => [o.size, o.base, o.deadlineId, o.tall].join('/')).join('  '));
+  const want = f.overlay.offers[0]; f.take(0); g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  if (g.contract.base !== want.base || g.modeName !== 'mow') ok = false;
+  g.cal.money += 75; g.cal.today += 75; g.inv.cans = 0;
+  f.openBoard('more'); console.log('more offers', f.overlay.offers.length); f.goHome();
+  for (let i = 0; i < 600; i++) g.update(1 / 60, { steer: { x: -20, y: -20, mag: 1 } });
+  console.log('home walker', g.walker.x.toFixed(2), g.walker.z.toFixed(2), 'cat', g.cat.state, 'sun', g.day.frac.toFixed(3));
+  if (g.walker.z < g.level.home.front - 0.01 && Math.abs(g.walker.x) < 2.6) ok = false;
+  for (let d = 0; d < 7; d++) {
+    f.endDay(); if (d === 0 || d === 6) console.log('bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
+    f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; f.stayHome();
+  }
+  console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
+  if (g.cal.day !== 7 || g.modeName !== 'home') ok = false;
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

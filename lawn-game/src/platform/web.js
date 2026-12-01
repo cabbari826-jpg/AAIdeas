@@ -33,10 +33,8 @@
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
   let moved = false, holding = false;
-  // evening: the tear-off calendar between days (the garage comes later)
-  let calUI = null;
-  const calStart = () => { const c = game.cal, n = new B.Calendar(c.day + 1);
-    return { t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } }; };
+  // the order of the day lives in core/dayflow.js; here only taps are forwarded
+  const flow = game.flow;
   // pause menu on the pager, and the title screen after "exit to menu"
   const menu = { open: false, a: 0, page: 0, confirm: false, sel: 0, title: false, hasSave: false };
   const SAVE_KEY = 'lawnseasons.save.v1';
@@ -54,9 +52,9 @@
       d.cells = c; game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
-  window.__back = () => { if (menu.title) return false; if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
-  window.__pause = () => { if (!menu.title && game.modeName === 'mow') { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
-  const paused = () => menu.open || menu.a > 0 || !!calUI;
+  window.__back = () => { if (menu.title) return false; if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  window.__pause = () => { if (!menu.title && !flow.paused && (game.modeName === 'mow' || game.modeName === 'home')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
+  const paused = () => menu.open || menu.a > 0 || flow.paused;
   // the main menu plays a demo level behind itself; the autopilot mows it
   let pilot = null, demoSeed = 100, playSeed = seed;
   function enterTitle() {
@@ -72,7 +70,7 @@
     else if (id === 'pgR') menu.page = (menu.page + 1) % 5;
     else if (id === 'pgOK') {
       if (menu.page <= 1) menu.open = false;
-      else if (menu.page === 2) { game.setMode('mow'); menu.open = false; }
+      else if (menu.page === 2) { if (game.modeName === 'mow') game.setMode('mow'); menu.open = false; }
       else if (menu.page === 4) { menu.confirm = true; menu.sel = 0; }
     }
     hud.dirty = true;
@@ -84,23 +82,33 @@
     if (menu.title) {
       menu.toast = null;
       if (b === 'cont' && loadGame()) leaveTitle();
-      else if (b === 'new') { seed = playSeed + 1; game.opts = {}; game.load(seed); leaveTitle(); }
+      else if (b === 'new') { leaveTitle(); flow.newGame(); seed = game.seed; }
       else if (b === 'settings') menu.toast = hud.S.soon;
       else if (b === 'quit') { try { window.GameApp && window.GameApp.quit(); } catch (e) { } }
       hud.dirty = true; return;
     }
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
-    if (b === 'pager' && game.modeName === 'mow') { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
-    if (calUI) { if (calUI.t > 1.9) { calUI = null; game.nextDay(); seed = game.seed; hud.dirty = true; } return; }
-    if (b === 'more') { game.nextJobToday(); seed = game.seed; hud.dirty = true; return; }
-    if (b === 'home') { calUI = calStart(); hud.dirty = true; return; }
+    if (b === 'pager' && (game.modeName === 'mow' || game.modeName === 'home') && !flow.paused) { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
+    if (flow.paused) {
+      if (flow.is('calendar')) flow.startDay();
+      else if (b === 'tear') flow.tear();
+      else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
+      else if (b === 'stay') flow.stayHome();
+      else if (b === 'home') { flow.goHome(); moved = false; }
+      seed = game.seed; hud.dirty = true; return;
+    }
+    if (b === 'more' || b === 'ctx_board') { stick.active = false; flow.openBoard(b === 'more' ? 'more' : 'wall'); hud.dirty = true; return; }
+    if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
+    if (b === 'ctx_calendar') { stick.active = false; flow.endDay(); hud.dirty = true; return; }
+    if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
     if (b === 'nitro') { B.modes.mow.nitro(game); hud.dirty = true; return; }
     if (b === 'borrow') { B.modes.mow.borrow(game); stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
-    if (game.modeName !== 'mow' || game.job.phase !== 'play' || stick.active) return;
+    const walking = game.modeName === 'home' || (game.modeName === 'mow' && game.job.phase === 'play');
+    if (!walking || stick.active) return;
     Object.assign(stick, { active: true, id: e.pointerId, ox: x, oy: y, x, y });
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
   });
@@ -137,6 +145,8 @@
       else if (e.type === 'finishing') hud.dirty = true;
       else if (e.type === 'flowers') buzz(40);
       else if (e.type === 'scythe') buzz(15);
+      else if (e.type === 'near') hud.dirty = true;
+      else if (e.type === 'purr') buzz(25);
       else if (e.type === 'tooTall' || e.type === 'mount' || e.type === 'dismount') hud.dirty = true;
       else if (e.type === 'fuelEmpty' || e.type === 'spill') { buzz(60); hud.dirty = true; }
       else if (e.type === 'fuelLow' || e.type === 'refuelled') { buzz(20); hud.dirty = true; }
@@ -173,7 +183,14 @@
   if (Q.get('refuel')) game.pushMode('refuel');
   if (Q.get('turbo')) game.job.turbo = 6;
   if (Q.get('day')) { game.cal.day = +Q.get('day'); game.load(seed); }
-  if (Q.get('cal')) { calUI = calStart(); calUI.t = +Q.get('cal'); }
+  if (Q.get('cal')) { flow.tear(); flow.overlay.t = +Q.get('cal'); }
+  // #home=1 evening at the garage (#home=2 morning), #board=1 the morning board, #bill=1 the evening bill
+  if (Q.get('home')) { if (Q.get('earned')) { game.cal.money += +Q.get('earned'); game.cal.today = +Q.get('earned'); game.inv.cans = 0; } game.goHome(Q.get('home') === '2' ? 0.06 : 0.88); moved = !!Q.get('moved'); }
+  if (Q.get('wx')) { game.walker.place(+Q.get('wx'), +Q.get('wz'), +(Q.get('wa') || Math.PI)); game.camera.snap(game.walker.x, game.walker.z); }
+  if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }
+  if (Q.get('purr')) B.modes.home.pet(game);
+  if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
+  if (Q.get('bill')) flow.endDay();
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
@@ -181,7 +198,7 @@
   window.__fps = 0;
   function frame(now) {
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
-    if (calUI && !Q.get('calfreeze')) calUI.t += dt;
+    if (!Q.get('calfreeze')) flow.step(dt);
     menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
     if (menu.title && pilot) {
       game.mower.fuel = 1;
@@ -192,9 +209,10 @@
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
-      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo,
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' && game.modeName === 'mow' ? stick : null });
+      boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, money: game.cal.money, season: game.cal.season, moved,
+      showHint: !moved && game.job.phase === 'play', stick: stick.active && (game.modeName === 'home' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;
@@ -203,5 +221,6 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  window.__btns = () => ({ list: hud.buttons, W, H, mode: game.modeName, overlay: flow.overlay && flow.overlay.kind, near: game.near, money: game.cal.money, date: game.cal.day });
   window.__state = () => ({ state: game.job.phase, pct: game.grass.progress, seed, lawn: game.level.lawn, parts: game.particles.list.length });
 })();
