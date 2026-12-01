@@ -10,6 +10,8 @@ B.Renderer = class {
     this.marks = this.tex(512, B.paint.paintMarks(512, 4242), gl.NEAREST);
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
     this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
+    this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
+    this.walkerMesh = this.upload(B.meshes.walker()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
     this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
@@ -108,7 +110,7 @@ B.Renderer = class {
     if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }
     if (u.uRegion) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.regions); gl.uniform1i(u.uRegion, 4); }
     if (u.uPond) gl.uniform4fv(u.uPond, this.pond);
-    if (u.uMower) gl.uniform3f(u.uMower, g.mower.x, 0, g.mower.z);
+    if (u.uMower) { const b = g.control === 'foot' ? g.walker : g.mower; gl.uniform3f(u.uMower, b.x, 0, b.z); }
     if (u.uShadow) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sh1.t); gl.uniform1i(u.uShadow, 1); gl.uniformMatrix4fv(u.uSunVP, false, this.sunVP1); }
     if (u.uShadow2) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh2.t); gl.uniform1i(u.uShadow2, 2); gl.uniformMatrix4fv(u.uSunVP2, false, this.sunVP2); }
     if (u.uMask) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.mask); gl.uniform1i(u.uMask, 0); }
@@ -153,8 +155,18 @@ B.Renderer = class {
     }
     this.mowerMesh = this.mowerMeshes[g.mower.model] || this.mowerMeshes.starter;
     const m = g.mower, model = M.modelMat(m.x, 0, m.z, m.a);
-    this.sunVP2 = this.sunVP(m.x, m.z, 2.6, 12);
-    this.drawShadow(this.sh2, this.sunVP2, [[this.mowerMesh, model]]);
+    const fb = g.control === 'foot' ? g.walker : m;
+    this.sunVP2 = this.sunVP((m.x + fb.x) / 2, (m.z + fb.z) / 2, 2.6 + Math.hypot(m.x - fb.x, m.z - fb.z) / 2, 12);
+    const onFoot = g.control === 'foot', w = g.walker;
+    const items = [[this.mowerMesh, model]];
+    let wModel = null, sModel = null;
+    if (onFoot) {
+      const bob = Math.abs(Math.sin(g.time * 9)) * 0.03 * Math.min(1, w.v);
+      wModel = M.modelMat(w.x, bob, w.z, w.a);
+      sModel = M.modelMat(w.x, bob, w.z, w.a + (w.swing > 0 ? Math.sin(w.swing * Math.PI) * 1.6 - 0.8 : -0.25));
+      items.push([this.walkerMesh, wModel], [this.scytheMesh, sModel]);
+    } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
+    this.drawShadow(this.sh2, this.sunVP2, items);
     if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
 
     gl.viewport(0, 0, this.w, this.h);
@@ -172,7 +184,10 @@ B.Renderer = class {
     gl.bindVertexArray(this.world.vao); gl.drawArrays(gl.TRIANGLES, 0, this.world.n);
     gl.uniform1f(P.obj.u.uLocal, 1);
     gl.uniformMatrix4fv(P.obj.u.uModel, false, model);
-    gl.bindVertexArray(this.mowerMesh.vao); gl.drawArrays(gl.TRIANGLES, 0, this.mowerMesh.n);
+    for (const [mesh, mm] of items) {
+      gl.uniformMatrix4fv(P.obj.u.uModel, false, mm);
+      gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+    }
 
     this.bindCommon(P.grass, vp, g);
     gl.uniform1f(P.grass.u.uGrow, g.job ? g.job.grow : 1);
@@ -185,7 +200,7 @@ B.Renderer = class {
     gl.bindVertexArray(this.lawnQ.vao);
     for (let i = 1; i <= n1; i++) { gl.uniform1f(P.grass.u.uLayer, i / n1); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     if (this.tallQ && gr.tallMax > h0 + 0.04) {
-      const n2 = Math.max(2, Math.ceil(shells * (gr.tallMax - h0) / 0.42));
+      const n2 = Math.min(14, Math.max(2, Math.ceil(shells * (gr.tallMax - h0) / 0.42)));
       gl.uniform2f(P.grass.u.uY, h0, gr.tallMax);
       gl.bindVertexArray(this.tallQ.vao);
       for (let i = 1; i <= n2; i++) { gl.uniform1f(P.grass.u.uLayer, i / n2); gl.drawArrays(gl.TRIANGLES, 0, this.tallQ.n); }

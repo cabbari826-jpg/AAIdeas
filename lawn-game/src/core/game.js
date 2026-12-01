@@ -34,7 +34,8 @@ B.Game = class {
       this.day.running = !this.mode.overview(this);   // the sun moves while you work
       this.day.step(this.STEP);
       this.particles.step(this.STEP);
-      this.camera.update(this.STEP, this.mower.x, this.mower.z, this.mode.overview(this), this.level.lawn);
+      const body = this.control === 'foot' ? this.walker : this.mower;
+      this.camera.update(this.STEP, body.x, body.z, this.mode.overview(this), this.level.lawn);
     }
   }
 };

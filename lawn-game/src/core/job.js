@@ -8,7 +8,8 @@ B.modes.mow = {
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
-    g.job = { phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, touching: null, payout: null };
+    g.walker = g.walker || new B.Walker(); g.control = 'mower';
+    g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, touching: null, payout: null };
     g.mower.fuel = 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next();   // whatever was left in the tank
     g.contract = B.contract.make(g.level, g.grass, g.day);
   },
@@ -17,23 +18,27 @@ B.modes.mow = {
     j.grow = Math.min(1, j.grow + dt * 0.8);
     if (j.phase === 'play') j.t += dt;
     const pw = j.phase === 'play' ? B.machine.power(m) : 1;
+    const onFoot = g.control === 'foot', none = { x: 0, y: 0, mag: 0 };
     // long grass is heavy work: slower, thirstier
     const hh = grass.heightAt(m.x + m.fx * 0.6, m.z + m.fz * 0.6);
-    j.load = B.math.lerp(j.load || 1, Math.max(1, hh / 0.45), 1 - Math.exp(-dt * 5));
-    const steer = { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw / (1 + 0.7 * (j.load - 1)) };
-    const hit = m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && pw > 0);
-    if (j.phase === 'play') B.machine.step(g, m, dt, j.load);
-    if (hit && hit !== j.touching) {               // a new contact, not leaning on the same thing
-      g.emit('bump', hit);
-      if (hit.kind === 'bed' && j.phase === 'play' && Math.abs(m.v) > 0.6) { j.flowers++; g.emit('flowers', j.flowers); }
-    }
+    j.load = B.math.lerp(j.load || 1, Math.max(1, Math.min(2, hh / 0.45)), 1 - Math.exp(-dt * 5));
+    const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw / (1 + 0.7 * (j.load - 1)) };
+    const px = m.x, pz = m.z;
+    const hit = m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && pw > 0 && !onFoot);
+    // grass taller than the deck stops the mower like a wall
+    let tall = false;
+    for (const s of [-0.4, 0, 0.4]) if (grass.heightAt(m.x + m.fx * 0.62 + m.fz * s, m.z + m.fz * 0.62 - m.fx * s) > B.MOWER_MAX_H) tall = true;
+    if (tall) { m.x = px; m.z = pz; m.v = 0; if (j.tallHint <= 0) g.emit('tooTall'); j.tallHint = 3; }
+    j.tallHint = Math.max(0, j.tallHint - dt);
+    if (j.phase === 'play' && !onFoot) B.machine.step(g, m, dt, j.load);
+    if (onFoot) this.stepFoot(g, dt, input);
     j.touching = hit;
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
-      grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip);
+      if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip, B.MOWER_MAX_H);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
-      if (grass.progress >= this.FINISH_AT) { j.phase = 'finishing'; g.emit('finishing'); }
+      if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
@@ -45,6 +50,34 @@ B.modes.mow = {
     } else j.doneT += dt;
   },
   overview(g) { return g.job.phase !== 'play'; },
+  // on foot: walk; walking into tall grass swings the scythe and lays it down
+  stepFoot(g, dt, input) {
+    const w = g.walker, grass = g.grass;
+    const ahead = grass.heightAt(w.x + w.fx * 0.5, w.z + w.fz * 0.5) > B.MOWER_MAX_H;
+    w.step(dt, input.steer, g.level.lawn, g.obstacles.concat([{ x: g.mower.x, z: g.mower.z, r: 0.55 }]), ahead);
+    w.swingT = Math.max(0, w.swingT - dt);
+    if (ahead && w.v > 0.2 && w.swingT <= 0) {
+      w.swingT = 0.55; w.swing = 1;
+      const hay = [[0.62, 0.6, 0.36], [0.72, 0.66, 0.4], [0.5, 0.55, 0.3]];
+      const n = grass.scythe(w.x, w.z, 1.0, w.fx, w.fz, B.SCYTHE_TO_H,
+        (x, z) => g.particles.spawn(x, z, w.fz * 1.2, -w.fx * 1.2, hay[(g.rng.next() * 3) | 0], 2));
+      if (n) g.emit('scythe', n);
+    }
+    w.swing = Math.max(0, w.swing - dt / 0.55);
+  },
+  // get off / on the mower (offered by the HUD as a context button)
+  canDismount(g) {
+    const m = g.mower;
+    if (g.control !== 'mower' || g.job.phase !== 'play' || Math.abs(m.v) > 0.6 || g.grass.tallLeft <= 0) return false;
+    for (let i = 0; i < 8; i++) if (g.grass.heightAt(m.x + Math.cos(i * 0.785) * 1.4, m.z + Math.sin(i * 0.785) * 1.4) > B.MOWER_MAX_H) return true;
+    return false;   // offered only next to grass the mower cannot take
+  },
+  canMount(g) { return g.control === 'foot' && Math.hypot(g.walker.x - g.mower.x, g.walker.z - g.mower.z) < 1.8; },
+  dismount(g) {
+    const m = g.mower, s = -1;   // step off to the mower's left
+    g.walker.place(m.x + m.fz * 0.9 * s * -1, m.z - m.fx * 0.9 * s * -1, m.a); g.control = 'foot'; g.emit('dismount');
+  },
+  mount(g) { g.control = 'mower'; g.emit('mount'); },
   exit() { },
 };
 B.CLIP_COLORS = [[0.443, 0.525, 0.29], [0.573, 0.588, 0.353], [0.322, 0.42, 0.247], [0.647, 0.541, 0.353]];

@@ -92,7 +92,7 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode].join();
+    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
@@ -117,6 +117,13 @@ B.Hud = class {
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
       this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
       this.textC(t, this.S.tapGauge, W / 2, H - 38, 1, '#f3dc9a', this.SHADE);
+    }
+    // on foot / off the mower: one context button at the bottom centre
+    if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
+      if (v.ctx === 'dismount') this.button(t, 'dismount', this.S.getOff, W / 2, H - 38, 96, true);
+      else if (v.ctx === 'mount') this.button(t, 'mount', this.S.getOn, W / 2, H - 38, 96, true);
+      if (v.tallHint && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
+      else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);

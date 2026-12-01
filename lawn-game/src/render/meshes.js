@@ -164,14 +164,6 @@ B.meshes = (() => {
       m.box(s * 0.48, 0.21, -0.38, 0.16, 0.42, 0.42, dark);
       m.box(s * 0.49, 0.21, -0.38, 0.17, 0.14, 0.14, [0.66, 0.6, 0.46]);
     }
-    const blue = [0.22, 0.38, 0.44], skin = [0.82, 0.66, 0.52], straw = [0.76, 0.68, 0.45], shirt = [0.8, 0.77, 0.66];
-    m.box(0, 0.72, -0.08, 0.34, 0.13, 0.36, blue);
-    m.box(0, 0.98, -0.28, 0.38, 0.38, 0.24, blue);
-    for (const s of [-1, 1]) m.box(s * 0.22, 0.95, -0.06, 0.1, 0.1, 0.36, shirt);
-    m.box(0, 1.29, -0.27, 0.26, 0.26, 0.26, skin);
-    m.box(0, 1.43, -0.27, 0.54, 0.04, 0.54, straw);
-    m.box(0, 1.5, -0.27, 0.28, 0.12, 0.28, straw);
-    m.box(0, 1.47, -0.27, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
     return m.v;
   }
   // upgrade (bought later): ride-on mower, forward = +z. Hood and engine in front, seat over the rear
@@ -220,16 +212,53 @@ B.meshes = (() => {
     // exhaust
     m.box(-0.26, 0.7, 0.26, 0.05, 0.16, 0.05, dark);
     // the gardener
+    return m.v;
+  }
+  // the gardener seated on each mower model (drawn only while driving)
+  function rider(model) {
+    const m = new Mesh();
+    if (model === 'deluxe') {
     const blue = [0.22, 0.38, 0.44], skin = [0.82, 0.66, 0.52], straw = [0.76, 0.68, 0.45], shirt = [0.8, 0.77, 0.66];
-    m.box(0, 0.76, -0.12, 0.34, 0.13, 0.36, blue);
-    m.box(0, 1.02, -0.32, 0.38, 0.38, 0.24, blue);
-    for (const sx of [-1, 1]) { m.box(sx * 0.22, 0.98, -0.1, 0.1, 0.1, 0.36, shirt); m.box(sx * 0.12, 0.5, 0.05, 0.1, 0.36, 0.1, blue); }
-    m.box(0, 1.33, -0.31, 0.26, 0.26, 0.26, skin);
-    m.box(0, 1.47, -0.31, 0.54, 0.04, 0.54, straw);
-    m.box(0, 1.54, -0.31, 0.28, 0.12, 0.28, straw);
-    m.box(0, 1.51, -0.31, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
+      m.box(0, 0.76, -0.12, 0.34, 0.13, 0.36, blue);
+      m.box(0, 1.02, -0.32, 0.38, 0.38, 0.24, blue);
+      for (const sx of [-1, 1]) { m.box(sx * 0.22, 0.98, -0.1, 0.1, 0.1, 0.36, shirt); m.box(sx * 0.12, 0.5, 0.05, 0.1, 0.36, 0.1, blue); }
+      m.box(0, 1.33, -0.31, 0.26, 0.26, 0.26, skin);
+      m.box(0, 1.47, -0.31, 0.54, 0.04, 0.54, straw);
+      m.box(0, 1.54, -0.31, 0.28, 0.12, 0.28, straw);
+      m.box(0, 1.51, -0.31, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
+      } else {
+    const blue = [0.22, 0.38, 0.44], skin = [0.82, 0.66, 0.52], straw = [0.76, 0.68, 0.45], shirt = [0.8, 0.77, 0.66];
+      m.box(0, 0.72, -0.08, 0.34, 0.13, 0.36, blue);
+      m.box(0, 0.98, -0.28, 0.38, 0.38, 0.24, blue);
+      for (const s of [-1, 1]) m.box(s * 0.22, 0.95, -0.06, 0.1, 0.1, 0.36, shirt);
+      m.box(0, 1.29, -0.27, 0.26, 0.26, 0.26, skin);
+      m.box(0, 1.43, -0.27, 0.54, 0.04, 0.54, straw);
+      m.box(0, 1.5, -0.27, 0.28, 0.12, 0.28, straw);
+      m.box(0, 1.47, -0.27, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
+      }
+    return m.v;
+  }
+  // the gardener on foot, facing +z; arms forward to hold the scythe
+  function walker() {
+    const m = new Mesh(), blue = [0.22, 0.38, 0.44], skin = [0.82, 0.66, 0.52], straw = [0.76, 0.68, 0.45], shirt = [0.8, 0.77, 0.66], boot = [0.25, 0.19, 0.15];
+    for (const sx of [-1, 1]) { m.box(sx * 0.1, 0.36, 0, 0.13, 0.62, 0.15, blue); m.box(sx * 0.1, 0.05, 0.03, 0.14, 0.1, 0.22, boot); }
+    m.box(0, 0.86, 0, 0.38, 0.42, 0.24, blue);
+    m.box(0, 0.98, 0.01, 0.4, 0.2, 0.25, shirt);
+    for (const sx of [-1, 1]) m.box(sx * 0.24, 0.9, 0.14, 0.1, 0.1, 0.34, shirt);
+    m.box(0, 1.22, 0, 0.26, 0.26, 0.26, skin);
+    m.box(0, 1.36, 0, 0.54, 0.04, 0.54, straw);
+    m.box(0, 1.43, 0, 0.28, 0.12, 0.28, straw);
+    m.box(0, 1.4, 0, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
+    return m.v;
+  }
+  // the scythe: long wooden snath with a grip, curved steel blade at the bottom
+  function scythe() {
+    const m = new Mesh(), wood = [0.55, 0.38, 0.22], steel = [0.72, 0.74, 0.72];
+    for (let i = 0; i < 6; i++) m.box(0.28 - i * 0.02, 0.95 - i * 0.16, 0.3 + i * 0.03, 0.05, 0.18, 0.05, wood);
+    m.box(0.2, 0.75, 0.38, 0.16, 0.04, 0.04, wood);
+    for (let i = 0; i < 6; i++) m.box(0.14 - i * 0.13, 0.08, 0.48 + Math.sin(i * 0.5) * 0.1, 0.14, 0.03, 0.06, steel, -0.3 + i * 0.12);
     return m.v;
   }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
-  return { world, mower, mowerDeluxe, plane };
+  return { world, mower, mowerDeluxe, rider, walker, scythe, plane };
 })();

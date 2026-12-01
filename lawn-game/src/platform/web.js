@@ -9,7 +9,7 @@
   const lang = (Q.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { season: Q.get('season') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 
@@ -39,6 +39,8 @@
     const b = hud.hit(x, y);
     if (b === 'again') { game.setMode('mow'); hud.dirty = true; return; }
     if (b === 'next') { seed += 1; game.load(seed); hud.dirty = true; return; }
+    if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
+    if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
     if (game.modeName !== 'mow' || game.job.phase !== 'play' || stick.active) return;
@@ -72,6 +74,8 @@
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
       else if (e.type === 'finishing') hud.dirty = true;
       else if (e.type === 'flowers') buzz(40);
+      else if (e.type === 'scythe') buzz(15);
+      else if (e.type === 'tooTall' || e.type === 'mount' || e.type === 'dismount') hud.dirty = true;
       else if (e.type === 'fuelEmpty' || e.type === 'spill') { buzz(60); hud.dirty = true; }
       else if (e.type === 'fuelLow' || e.type === 'refuelled') { buzz(20); hud.dirty = true; }
     }
@@ -90,6 +94,15 @@
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
   if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
+  if (Q.get('foot')) {
+    const p = game.level.growth.patches[0];
+    game.mower.place({ x: p.x + 0.4, z: p.z + p.r + 1.9, a: Math.PI }); B.modes.mow.dismount(game);
+    game.walker.place(p.x - 0.3, p.z + p.r * 0.75, Math.PI);
+    if (Q.get('cutx')) game.grass.scythe(p.x - 0.3, p.z + p.r * 0.75 + 0.3, 1.3, 0, -1, B.SCYTHE_TO_H, null);
+    if (Q.get('swing')) game.walker.swing = +Q.get('swing');
+    game.camera.snap(game.walker.x, game.walker.z); moved = true;
+  }
   if (Q.get('model')) game.mower.model = Q.get('model');
   if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
   if (Q.get('refuel')) game.pushMode('refuel');
@@ -103,7 +116,9 @@
     game.update(dt, readInput());
     handleEvents();
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName, refuel: game.refuel, wall,
+    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
+      ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall,
       showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' && game.modeName === 'mow' ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {

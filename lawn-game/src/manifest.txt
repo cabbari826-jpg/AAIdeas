@@ -3,6 +3,7 @@ core/rng.js
 core/levelgen.js
 core/grass.js
 core/mower.js
+core/walker.js
 core/particles.js
 core/camera.js
 core/sun.js
