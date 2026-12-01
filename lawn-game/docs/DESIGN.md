@@ -104,7 +104,7 @@ A tuxedo cat lives in the garage. It is a pet, not a companion on jobs.
 
 ## 8. Seasons, days and nights
 
-**Time is the sun (decided).** There is no clock or countdown on screen. The player
+**Time is the sun (decided).** The sunlight in the world itself is the clock: light direction, warmth, shadow length and the sky change visibly during one job (a day lasts ~7 minutes of play in summer, ~4 in winter). There is no clock, countdown or sun icon on screen; at most a small line with the client's wish ("by sunset"). The player
 starts early in the morning and the sun moves across the sky during the job; its
 position, the light colour and the shadow length tell the time. Clients say
 "finish before sunset" or "before I'm back at noon". Finishing earlier earns a

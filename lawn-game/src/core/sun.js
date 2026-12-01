@@ -4,10 +4,10 @@
 // Rust: `struct DayClock` + `fn sun_state(frac, season) -> SunState`.
 B.SEASONS = {
   //          daylight in play-seconds, highest sun (radians)
-  spring: { dayLen: 720, maxEl: 0.95 },
-  summer: { dayLen: 900, maxEl: 1.10 },
-  autumn: { dayLen: 660, maxEl: 0.80 },
-  winter: { dayLen: 480, maxEl: 0.52 },
+  spring: { dayLen: 360, maxEl: 0.95 },
+  summer: { dayLen: 420, maxEl: 1.10 },
+  autumn: { dayLen: 330, maxEl: 0.80 },
+  winter: { dayLen: 260, maxEl: 0.52 },
 };
 B.DayClock = class {
   constructor(season = 'summer', startFrac = 0.06) {
