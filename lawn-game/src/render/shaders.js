@@ -1,0 +1,209 @@
+// render/shaders.js — GLSL ES 3.00 sources. Kept as plain strings so they can be
+// moved to .glsl files and fed to wgpu/naga in a Rust build unchanged.
+B.buildShaders = function (cfg) {
+  const P = B.PALETTE;
+  const hx = h => { const n = parseInt(h.slice(1), 16); return `vec3(${((n >> 16 & 255) / 255).toFixed(3)},${((n >> 8 & 255) / 255).toFixed(3)},${((n & 255) / 255).toFixed(3)})`; };
+  const ramp = (name, list) => `const vec3 ${name}[${list.length}]=vec3[${list.length}](${list.map(hx).join(',')});`;
+
+  const COMMON = `#version 300 es
+  precision highp float;
+  precision highp int;
+  precision highp sampler2D;
+  uniform vec3 uSun; uniform vec3 uCam; uniform float uTime;
+  uniform sampler2D uShadow; uniform mat4 uSunVP;
+  uniform sampler2D uShadow2; uniform mat4 uSunVP2;
+  uniform sampler2D uMarks;   // painted cluster maps: r,g,b = marks, a = tuft height
+  uniform sampler2D uRegion;  // broad regions: r = soil, g = detail density, b = dry
+  const float MARK=${cfg.mark.toFixed(3)};
+  ${ramp('FOL', P.FOL)}
+  ${ramp('GRS', P.GRS)}
+  ${ramp('LAWN', P.LAWN)}
+  ${ramp('MEAD', P.MEAD)}
+  ${ramp('EARTH', P.EARTH)}
+  ${ramp('WATER', P.WATER)}
+  ${ramp('BARK', P.BARK)}
+  ${ramp('STONE', P.STONE)}
+  #define PICK(A,N,v) A[clamp(int(floor((v)*float(N))),0,N-1)]
+  // broken colour, as in Impressionist painting: complementary dabs sit among the
+  // local colour - lilac and violet in shade, gold, peach and rose in the light
+  vec3 brk(vec3 c, vec4 m, float sh, float amt){
+    float b=m.b;
+    if(sh<.5){
+      if(b>.78) return mix(c,vec3(.56,.52,.74),.42*amt);
+      if(b<.1) return mix(c,vec3(.36,.44,.66),.38*amt);
+    } else {
+      if(b>.86) return mix(c,vec3(.95,.82,.42),.55*amt);
+      if(b<.06) return mix(c,vec3(.9,.6,.5),.42*amt);
+      if(b>.7&&m.g>.8) return mix(c,vec3(.98,.9,.62),.4*amt);
+    }
+    return c;
+  }
+  // gusts of wind roll across the scene as soft bands, like wind over a wheat field
+  float gust(vec2 p){
+    float a=dot(p,vec2(.86,.5))*.32-uTime*1.5, b=dot(p,vec2(.6,-.8))*.21-uTime*.9;
+    return pow(max(0.,sin(a)),4.)*(.55+.45*sin(b));
+  }
+  vec4 marks(ivec2 c){ return texelFetch(uMarks, c & 511, 0); }
+  // the whole world sits on a woven canvas: faint crossing threads in screen space
+  vec3 canvas(vec3 c){
+    vec2 f=gl_FragCoord.xy;
+    float wv=abs(sin(f.x*.85+sin(f.y*.19)*1.3))*abs(sin(f.y*.85+sin(f.x*.17)*1.3));
+    return c*(.955+.075*wv);
+  }
+  float mk(vec4 m, int ch){ return (m[ch]-.5)*2.; }           // -1..1, clustered
+  float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
+    vec4 p=vp*vec4(wp,1.); vec3 c=p.xyz/p.w*.5+.5;
+    if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.) return 1.;
+    return c.z-bias>texture(t,c.xy).r ? 0. : 1.; }
+  float shadowAt(vec3 wp){ return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
+  vec3 snap(vec3 p){ return (floor(p/MARK)+.5)*MARK; }
+  // light value 0..1: lit tops warm and bright, faces away and shadows cool and dark
+  float lightV(vec3 N, float sh){ float d=max(dot(N,uSun),0.); return .27+.62*d*sh+.08*N.y; }
+  vec4 regionAt(vec2 p){ return texture(uRegion, (p+vec2(48.,40.))/vec2(96.,96.)); }
+  `;
+  // ---- objects. aCol.a = material: 0 painted colour, 1 foliage, 2 bark, 3 wood, 4 stone
+  const OBJ_VS = `#version 300 es
+  in vec3 aPos; in vec3 aNrm; in vec4 aCol;
+  uniform mat4 uVP; uniform mat4 uModel;
+  out vec3 vW; out vec3 vN; out vec4 vC; out vec3 vL;
+  void main(){ vec4 w=uModel*vec4(aPos,1.); vW=w.xyz; vL=aPos; vN=mat3(uModel)*aNrm; vC=aCol; gl_Position=uVP*w; }`;
+  const OBJ_FS = COMMON + `
+  in vec3 vW; in vec3 vN; in vec4 vC; in vec3 vL; out vec4 o;
+  uniform float uDepthOnly; uniform float uLocal;
+  ivec2 cellOf(vec3 p, vec3 N){
+    vec3 c=floor(p/MARK); vec3 a=abs(N);
+    return a.y>a.x&&a.y>a.z ? ivec2(c.xz) : (a.x>a.z ? ivec2(c.zy)+ivec2(211,0) : ivec2(c.xy)+ivec2(0,307));
+  }
+  void main(){
+    vec3 N=normalize(vN);
+    vec3 P = uLocal>.5 ? vL : vW;                 // the mower is painted in its own space
+    ivec2 cc=cellOf(P,N);
+    vec4 m=marks(cc);
+    int mat=int(vC.a+.5);
+    if(mat==1){
+      float g=0.;
+      if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(sin(uTime*.9+vW.y*1.3+vW.x*.4)*(1.+2.5*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
+      // foliage: clustered leaf groups eat into the silhouette
+      vec3 V = uDepthOnly>.5 ? uSun : normalize(uCam-vW);
+      float rim=dot(N,V);
+      if(rim < .7*m.b+.06) discard;
+      if(uDepthOnly>.5){ o=vec4(0.); return; }
+      vec3 s=snap(vW);
+      float sh=shadowAt(s+N*.12);
+      float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim) + .14*g;
+      vec3 c=brk(PICK(FOL,7,v*.95+.06),m,sh*max(dot(N,uSun),0.)*2.,1.);
+      o=vec4(canvas(c),1.); return;
+    }
+    if(uDepthOnly>.5){ o=vec4(0.); return; }
+    vec3 s = uLocal>.5 ? vW : snap(vW);
+    float sh=shadowAt(s+N*.03);
+    float v=lightV(N,sh);
+    vec3 c;
+    if(mat==2) c=PICK(BARK,5,v+.12*mk(m,1)+.05);
+    else if(mat==3) c=PICK(EARTH,6,v*.9+.08*mk(m,1)+.12);
+    else if(mat==4) c=PICK(STONE,5,v+.1*mk(m,2));
+    else {
+      // painted colour: 4 tones per hue, shadows lean to cool green-charcoal
+      float t=v+.1*mk(m,1);
+      vec3 b=vC.rgb;
+      c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
+    }
+    o=vec4(canvas(c),1.);
+  }`;
+
+  // ---- ground: lawn (reads the cut mask), meadow, path, pond, flower bed
+  const GROUND_VS = `#version 300 es
+  in vec3 aPos; uniform mat4 uVP; out vec3 vW;
+  void main(){ vW=aPos; gl_Position=uVP*vec4(aPos,1.); }`;
+  const GROUND_FS = COMMON + `
+  in vec3 vW; out vec4 o;
+  uniform sampler2D uMask; uniform vec2 uLawn; uniform vec4 uPond; uniform vec3 uMower;
+  void main(){
+    vec2 p=vW.xz;
+    ivec2 cc=ivec2(floor(p/MARK));
+    vec4 m=marks(cc);
+    vec3 s=vec3((vec2(cc)+.5)*MARK,0.).xzy;
+    float sh=shadowAt(s);
+    float v=lightV(vec3(0,1,0),sh);
+    vec4 rg=regionAt(s.xz);
+    float dens=rg.g;                               // where the painting is busy or calm
+    v += .06*gust(s.xz);
+    // soft contact shade under the mower
+    v -= .16*smoothstep(1.,.35,length(s.xz-uMower.xz));
+    vec3 c;
+    bool lawn = abs(p.x)<uLawn.x && abs(p.y)<uLawn.y;
+    vec2 pq=(s.xz-uPond.xy)/uPond.zw;
+    if(length(pq)<1.1){ vec2 fp=p+vec2(uTime*.09,sin(uTime*.25+p.x*.3)*.12); cc=ivec2(floor(fp/MARK)); m=marks(cc); }
+    float pd=length(pq)+.22*(rg.r-.5)+.06*mk(m,2);
+    if(lawn){
+      vec4 mm=texture(uMask,(s.xz+uLawn)/(2.*uLawn));
+      if(mm.b>.5) c=PICK(EARTH,6,v*.95+.13*mk(m,0)+.02);
+      else if(mm.r>.5){
+        float t=v*1.02+.11*(mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
+        c=brk(PICK(LAWN,7,t),m,sh,.75);
+        if(m.g>.9 && rg.b>.55) c=mix(c,vec3(.85,.72,.45),.55*sh+.2);  // dry clippings
+      } else c=PICK(GRS,7,v*.3+.03*mk(m,0));
+    } else if(pd<1.){
+      // water: broad and quiet, a few lighter marks catch the sky
+      float t=.32+.22*sh+.14*(1.-pd)+.1*mk(m,0);
+      c=PICK(WATER,5,t);
+      if(m.b>.82) c=mix(c,vec3(.68,.62,.84),.5);           // lilac sky
+      else if(m.b<.05 && sh>.5) c=mix(c,vec3(.96,.86,.56),.6); // sun glints
+      if(rg.b>.55 && m.a>.6 && pd<.8) c=mix(vec3(.36,.52,.33),vec3(.55,.66,.38),step(.85,m.a)); // lily pads
+      if(rg.b>.55 && m.a>.97 && pd<.8) c=vec3(.93,.7,.75);
+    } else if(pd<1.2){
+      c=PICK(EARTH,6,v*.9+.14*mk(m,0)+.08);       // muddy bank
+    } else {
+      float path=step(abs(p.x+sin(p.y*.35)*.4),1.0+.15*mk(m,2))*step(uLawn.y+.15,p.y);
+      float soil=step(.6,rg.r+.12*mk(m,1));
+      if(path>.5) c=PICK(EARTH,6,v*.95+.1*mk(m,0)*(.5+dens)+.12);
+      else if(soil>.5) c=PICK(EARTH,6,v*.9+.12*mk(m,0)+.1);
+      else {
+        c=brk(PICK(MEAD,6,v*.95+.11*mk(m,0)*(.25+dens)+.03),m,sh,.9);
+        if(m.a>.99) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.95,.9,.78);
+        if(m.a>.96 && dens>.45) c=mix(c,vec3(.93,.82,.52),.7*sh+.15);      // pale dry grass accents
+      }
+    }
+    o=vec4(canvas(c),1.);
+  }`;
+
+  // ---- tall grass: stacked shells, each mark a tuft of its own height
+  const GRASS_VS = `#version 300 es
+  in vec3 aPos; uniform mat4 uVP; uniform float uLayer; uniform float uH; out vec3 vW;
+  void main(){ vec3 w=aPos; w.y=uLayer*uH; vW=w; gl_Position=uVP*vec4(w,1.); }`;
+  const GRASS_FS = COMMON + `
+  in vec3 vW; out vec4 o;
+  uniform sampler2D uMask; uniform vec2 uLawn; uniform float uLayer; uniform vec3 uMower; uniform float uGrow;
+  void main(){
+    vec2 p=vW.xz;
+    float k=uLayer*uLayer;
+    float g=gust(p);
+    // sway, gust push and lean away from the mower; tops move in whole marks
+    p += vec2(sin(uTime*1.3+p.y*.45+p.x*.2), cos(uTime*1.05+p.x*.4-p.y*.15)*.6)*.06*k;
+    p += vec2(.86,.5)*g*.16*k;
+    vec2 d=p-uMower.xz; float dl=length(d);
+    if(dl<1.2) p+=d/max(dl,.01)*(1.2-dl)*.28*k;
+    ivec2 cc=ivec2(floor(p/MARK));
+    vec2 sp=(vec2(cc)+.5)*MARK;
+    vec4 mm=texture(uMask,(sp+uLawn)/(2.*uLawn));
+    if(mm.r>.5||mm.b>.5) discard;
+    vec4 m=marks(cc);
+    float h=m.a*uGrow;
+    if(h<uLayer) discard;
+    float sh=shadowAt(vec3(sp.x,vW.y,sp.y));
+    float v=lightV(vec3(0,1,0),sh)*(.3+.82*uLayer*uLayer)+.12*mk(m,0)+.1*(h-.7)+.05+.2*g*uLayer;
+    vec3 c=brk(PICK(GRS,7,v),m,sh*uLayer*1.3,1.);
+    // poppies and cornflowers in the long grass
+    if(m.a>.985 && uLayer>.8) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.55,.56,.86);
+    o=vec4(canvas(c),1.);
+  }`;
+
+  // ---- particles: grass clippings
+  const PART_VS = `#version 300 es
+  in vec3 aPos; in vec3 aNrm; in vec4 aCol; uniform mat4 uVP; uniform float uPx; out vec3 vC;
+  void main(){ vC=aCol.rgb; gl_Position=uVP*vec4(aPos,1.); gl_PointSize=uPx*aCol.a; }`;
+  const PART_FS = `#version 300 es
+  precision mediump float; in vec3 vC; out vec4 o; void main(){ o=vec4(vC,1.); }`;
+
+  return { OBJ_VS, OBJ_FS, GROUND_VS, GROUND_FS, GRASS_VS, GRASS_FS, PART_VS, PART_FS };
+};

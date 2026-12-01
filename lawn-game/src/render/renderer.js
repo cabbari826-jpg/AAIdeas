@@ -1,0 +1,184 @@
+// render/renderer.js — WebGL2 backend. Reads game state, never changes it.
+// Rust: the same passes map to wgpu render passes (shadow, ground, objects, grass, particles).
+B.Renderer = class {
+  constructor(gl, cfg = {}) {
+    this.gl = gl; this.cfg = Object.assign({ mark: 0.06, grassH: 0.42, shells: 7 }, cfg);
+    this.sun = B.math.norm3([-0.55, 0.62, -0.56]);   // direction towards the sun
+    const S = B.buildShaders(this.cfg);
+    this.P = { obj: this.compile(S.OBJ_VS, S.OBJ_FS), ground: this.compile(S.GROUND_VS, S.GROUND_FS),
+      grass: this.compile(S.GRASS_VS, S.GRASS_FS), part: this.compile(S.PART_VS, S.PART_FS) };
+    this.marks = this.tex(512, B.paint.paintMarks(512, 4242), gl.NEAREST);
+    this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
+    this.mowerMesh = this.upload(B.meshes.mower());
+    this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
+    this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
+    this.sunVP1 = this.sunVP(0, 0, 30, 45); this.sunVP2 = this.sunVP(0, 0, 2.6, 12);
+    this.ident = B.math.modelMat(0, 0, 0, 0);
+    this.pMax = 400; this.pBuf = new Float32Array(this.pMax * 10);
+    this.pVao = gl.createVertexArray(); gl.bindVertexArray(this.pVao);
+    this.pGL = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.pGL);
+    gl.bufferData(gl.ARRAY_BUFFER, this.pBuf.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+    gl.bindVertexArray(null);
+    this.levelVersion = -1; this.w = 1; this.h = 1;
+  }
+  compile(vs, fs) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) + '\n' + s.split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
+      gl.attachShader(p, sh);
+    }
+    gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aNrm'); gl.bindAttribLocation(p, 2, 'aCol');
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
+    return { p, u };
+  }
+  tex(N, data, filter, w = N, h = N) {
+    const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  upload(v, posOnly) {
+    const gl = this.gl, vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+    const stride = posOnly ? 12 : 40;
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, stride, 0);
+    if (!posOnly) {
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 40, 12);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 24);
+    }
+    gl.bindVertexArray(null);
+    return { vao, b, n: v.length / (posOnly ? 3 : 10) };
+  }
+  free(m) { if (m) { this.gl.deleteVertexArray(m.vao); this.gl.deleteBuffer(m.b); } }
+  shadowTarget(size) {
+    const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+    const c = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, c);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, size, size);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, c);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { t, f, size };
+  }
+  sunVP(cx, cz, half, dist) {
+    const M = B.math, s = this.sun, e = [cx + s[0] * dist, s[1] * dist, cz + s[2] * dist];
+    return M.mul(M.ortho(-half, half, -half, half, 0.5, dist * 2), M.lookAt(e, [cx, 0, cz], [0, 1, 0]));
+  }
+  resize(w, h) { this.w = w; this.h = h; }
+  // (re)build everything that depends on the level
+  setLevel(g) {
+    const gl = this.gl, L = g.level;
+    this.free(this.world); this.free(this.lawnQ);
+    this.world = this.upload(B.meshes.world(L));
+    this.lawnQ = this.upload(B.meshes.plane(-L.lawn.hx, -L.lawn.hz, L.lawn.hx, L.lawn.hz), true);
+    if (this.mask) gl.deleteTexture(this.mask);
+    this.mask = this.tex(0, null, gl.NEAREST, g.grass.nx, g.grass.nz);
+    g.grass.dirty = true;
+    this.pond = L.pond ? [L.pond.x, L.pond.z, L.pond.rx, L.pond.rz] : [0, -999, 0.01, 0.01];
+    this.staticShadowFrames = 0; this.levelVersion = g.levelVersion;
+  }
+  bindCommon(P, vp, g) {
+    const gl = this.gl, u = P.u;
+    gl.useProgram(P.p);
+    if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, vp);
+    if (u.uSun) gl.uniform3fv(u.uSun, this.sun);
+    if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
+    if (u.uTime) gl.uniform1f(u.uTime, g.time);
+    if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }
+    if (u.uRegion) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.regions); gl.uniform1i(u.uRegion, 4); }
+    if (u.uPond) gl.uniform4fv(u.uPond, this.pond);
+    if (u.uMower) gl.uniform3f(u.uMower, g.mower.x, 0, g.mower.z);
+    if (u.uShadow) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sh1.t); gl.uniform1i(u.uShadow, 1); gl.uniformMatrix4fv(u.uSunVP, false, this.sunVP1); }
+    if (u.uShadow2) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.sh2.t); gl.uniform1i(u.uShadow2, 2); gl.uniformMatrix4fv(u.uSunVP2, false, this.sunVP2); }
+    if (u.uMask) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.mask); gl.uniform1i(u.uMask, 0); }
+    if (u.uLawn) gl.uniform2f(u.uLawn, g.level.lawn.hx, g.level.lawn.hz);
+  }
+  drawShadow(target, vp, items) {
+    const gl = this.gl, P = this.P.obj;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.f);
+    gl.viewport(0, 0, target.size, target.size);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+    gl.colorMask(false, false, false, false);
+    gl.useProgram(P.p);
+    gl.uniformMatrix4fv(P.u.uVP, false, vp);
+    gl.uniform3fv(P.u.uSun, this.sun);
+    gl.uniform1f(P.u.uDepthOnly, 1); gl.uniform1f(P.u.uLocal, 0);
+    gl.uniform1i(P.u.uMarks, 3); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks);
+    // the shadow pass must not sample its own target
+    gl.uniform1i(P.u.uShadow, 1); gl.uniform1i(P.u.uShadow2, 2);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+    for (const [mesh, model] of items) {
+      gl.uniformMatrix4fv(P.u.uModel, false, model);
+      gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
+    }
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  render(g, shells) {
+    const gl = this.gl, M = B.math, P = this.P;
+    if (g.levelVersion !== this.levelVersion) this.setLevel(g);
+    if (g.grass.dirty) {
+      gl.bindTexture(gl.TEXTURE_2D, this.mask);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.grass.nx, g.grass.nz, gl.RGBA, gl.UNSIGNED_BYTE, g.grass.cells);
+      g.grass.dirty = false;
+    }
+    const m = g.mower, model = M.modelMat(m.x, 0, m.z, m.a);
+    this.sunVP2 = this.sunVP(m.x, m.z, 2.6, 12);
+    this.drawShadow(this.sh2, this.sunVP2, [[this.mowerMesh, model]]);
+    if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
+
+    gl.viewport(0, 0, this.w, this.h);
+    gl.clearColor(0.23, 0.27, 0.34, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    const cam = g.camera, vp = M.mul(M.perspective(cam.fov, this.w / this.h, 0.5, 120), M.lookAt(cam.pos, cam.target, [0, 1, 0]));
+
+    this.bindCommon(P.ground, vp, g);
+    gl.bindVertexArray(this.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.ground.n);
+
+    this.bindCommon(P.obj, vp, g);
+    gl.uniform1f(P.obj.u.uDepthOnly, 0); gl.uniform1f(P.obj.u.uLocal, 0);
+    gl.uniformMatrix4fv(P.obj.u.uModel, false, this.ident);
+    gl.bindVertexArray(this.world.vao); gl.drawArrays(gl.TRIANGLES, 0, this.world.n);
+    gl.uniform1f(P.obj.u.uLocal, 1);
+    gl.uniformMatrix4fv(P.obj.u.uModel, false, model);
+    gl.bindVertexArray(this.mowerMesh.vao); gl.drawArrays(gl.TRIANGLES, 0, this.mowerMesh.n);
+
+    this.bindCommon(P.grass, vp, g);
+    gl.uniform1f(P.grass.u.uGrow, g.job ? g.job.grow : 1);
+    gl.uniform1f(P.grass.u.uH, this.cfg.grassH);
+    gl.bindVertexArray(this.lawnQ.vao);
+    for (let i = 1; i <= shells; i++) { gl.uniform1f(P.grass.u.uLayer, i / shells); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+
+    const parts = g.particles.list;
+    if (parts.length) {
+      const n = Math.min(parts.length, this.pMax), b = this.pBuf;
+      for (let i = 0; i < n; i++) {
+        const p = parts[i], o = i * 10;
+        b[o] = p.x; b[o + 1] = p.y; b[o + 2] = p.z;
+        b[o + 6] = p.c[0]; b[o + 7] = p.c[1]; b[o + 8] = p.c[2]; b[o + 9] = p.s;
+      }
+      gl.useProgram(P.part.p);
+      gl.uniformMatrix4fv(P.part.u.uVP, false, vp);
+      gl.uniform1f(P.part.u.uPx, Math.max(2, Math.round(this.h / 260)));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.pGL);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, b, 0, n * 10);
+      gl.bindVertexArray(this.pVao); gl.drawArrays(gl.POINTS, 0, n);
+    }
+    gl.bindVertexArray(null);
+  }
+};

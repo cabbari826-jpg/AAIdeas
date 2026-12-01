@@ -1,0 +1,69 @@
+// core/levelgen.js — procedural job sites. generate(seed) returns plain data
+// (no engine objects), so the same description feeds physics, the grass field,
+// the mesh builder and, later, a save file. Deterministic per seed.
+//
+// LevelData {
+//   seed, season: 'summer'|'autumn'|'winter'|'spring', time: 'day'|'night',
+//   lawn: {hx, hz},                       half-size of the work area (metres)
+//   start: {x, z, a},                     mower start pose
+//   beds:  [{x, z, r}],                   flower beds (owner penalises damage)
+//   trees: [{x, z, s, seed, inLawn}],     trees; inLawn ones are obstacles
+//   rocks: [{x, z, r, seed}],             rocks in the grass (hazards)
+//   bushes:[{x, y, z, r, seed}],          decoration outside the lawn
+//   pond:  {x, z, rx, rz} | null,
+//   gate:  {x, w}                          gap in the near fence
+// }
+B.levelgen = (() => {
+  function generate(seed, opts = {}) {
+    const r = new B.Rng(seed);
+    const hx = Math.round(r.range(9.5, 12.5) * 2) / 2, hz = Math.round(r.range(6.5, 8.5) * 2) / 2;
+    const L = { seed, season: opts.season || 'summer', time: opts.time || 'day', lawn: { hx, hz },
+      start: { x: 0, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 } };
+    const solid = [];   // things the mower must not overlap, for placement
+    const free = (x, z, rad) => solid.every(o => Math.hypot(x - o.x, z - o.z) > rad + o.r) &&
+      Math.hypot(x - L.start.x, z - L.start.z) > rad + 2.2;
+    const add = (list, o, rad) => { list.push(o); solid.push({ x: o.x, z: o.z, r: rad }); };
+
+    // flower beds: one in the middle, or a mirrored pair
+    if (r.chance(0.6)) add(L.beds, { x: 0, z: r.range(-1, 0.5), r: r.range(1.25, 1.65) }, 1.9);
+    else {
+      const bx = hx * r.range(0.35, 0.5), bz = r.range(-1.5, 1), br = r.range(1.0, 1.3);
+      for (const s of [-1, 1]) add(L.beds, { x: s * bx, z: bz, r: br }, br + 0.5);
+    }
+    // shade trees in the lawn: usually a mirrored pair near the back
+    if (r.chance(0.85)) {
+      const tx = hx * r.range(0.45, 0.6), tz = -hz * r.range(0.35, 0.55);
+      for (const s of [-1, 1]) if (free(s * tx, tz, 1.2)) add(L.trees, { x: s * tx, z: tz, s: r.range(0.9, 1.1), seed: r.int(1, 1e6), inLawn: true }, 1.2);
+    }
+    // a few rocks hidden in the grass
+    const rocks = r.int(0, 3);
+    for (let i = 0, tries = 0; i < rocks && tries < 40; tries++) {
+      const x = r.range(-hx + 1.5, hx - 1.5), z = r.range(-hz + 1.5, hz - 2.5), rad = r.range(0.25, 0.4);
+      if (free(x, z, rad + 1)) { add(L.rocks, { x, z, r: rad, seed: r.int(1, 1e6) }, rad + 0.6); i++; }
+    }
+    // surroundings: pond behind, woods, bushes
+    const fz = hz + 0.15, fx = hx + 0.15;
+    if (r.chance(0.75)) L.pond = { x: 0, z: -hz - 3.6, rx: r.range(3.6, 4.6), rz: r.range(1.9, 2.3) };
+    for (let i = 0; i < 12; i++) {
+      const x = -24 + i * 4.36 + r.range(-0.6, 0.6);
+      if (!L.pond || Math.abs(x) > L.pond.rx + 1.6) L.trees.push({ x, z: -hz - 3.6 - r.range(0, 1.4), s: r.range(1.05, 1.4), seed: r.int(1, 1e6), inLawn: false });
+      L.trees.push({ x: x + 1.5, z: -hz - 7.4 - r.range(0, 1.2), s: r.range(1.15, 1.5), seed: r.int(1, 1e6), inLawn: false });
+    }
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) L.trees.push({ x: sx * (hx + 3.6 + r.range(0, 1.5)), z: -hz + 2 + i * 4.6, s: r.range(1.0, 1.3), seed: r.int(1, 1e6), inLawn: false });
+      for (let i = 0; i < 5; i++) L.bushes.push({ x: sx * (3 + i * 2.1 + r.range(0, 0.4)), y: 0.42, z: fz + 1.2 + r.range(0, 0.5), r: r.range(0.7, 0.9), seed: r.int(1, 1e6) });
+      for (let i = 0; i < 4; i++) L.bushes.push({ x: sx * (fx + 1.0 + r.range(0, 0.3)), y: 0.4, z: -hz + 2 + i * 4 + r.next(), r: r.range(0.65, 0.85), seed: r.int(1, 1e6) });
+      if (L.pond) for (let i = 0; i < 3; i++) L.bushes.push({ x: sx * (L.pond.rx + 0.2 + r.range(0, 0.6)), y: 0.25, z: L.pond.z + r.range(-1, 1), r: r.range(0.4, 0.55), seed: r.int(1, 1e6) });
+    }
+    return L;
+  }
+  // circles the mower collides with
+  function obstacles(L) {
+    const o = [];
+    for (const t of L.trees) if (t.inLawn) o.push({ x: t.x, z: t.z, r: 0.42, kind: 'tree' });
+    for (const b of L.beds) o.push({ x: b.x, z: b.z, r: b.r + 0.1, kind: 'bed' });
+    for (const k of L.rocks) o.push({ x: k.x, z: k.z, r: k.r + 0.05, kind: 'rock' });
+    return o;
+  }
+  return { generate, obstacles };
+})();

@@ -1,0 +1,54 @@
+# Biçin — Engine layout
+
+Goal: add new modules (minigames, seasons, garage) without touching the rest,
+and keep the code close enough to plain data + functions that it can be ported
+to Rust for a PC build.
+
+## Layers
+
+| Layer | Folder | Knows about | Rust port |
+|---|---|---|---|
+| Core simulation | `src/core/` | numbers and plain objects only (no DOM, no WebGL, no time source, no Math.random) | a `core` crate of plain structs + `impl` blocks |
+| Rendering | `src/render/` | core state (read-only), WebGL2 | `wgpu`; the GLSL shaders can be reused via `naga` |
+| UI | `src/ui/` | strings, a 2D canvas, view state | the same pixel font drawn as a texture atlas |
+| Platform | `src/platform/web.js` | DOM, input, resize, vibration, the main loop | `winit` on PC, `android-activity` on Android |
+
+Rule: arrows only go downwards. `core` never imports render/UI/platform.
+
+## Bundle
+
+`src/manifest.txt` lists files in order; `tools/build_html.py` wraps them in one
+`(function(){ const B = {}; ... })()` and puts the result into `web/index.tpl.html`.
+Each file adds to the namespace `B` (in Rust: one module per file).
+
+## Core pieces
+
+- `B.Rng(seed)` — deterministic Park–Miller generator with seed scrambling. All randomness in core goes through it.
+- `B.levelgen.generate(seed) -> LevelData` — plain data: `{seed, season, time, lawn:{hx,hz}, start, beds[], trees[], rocks[], bushes[], pond, gate}`. `obstacles(L)` turns it into collision circles. Serialisable as JSON/RON.
+- `B.GrassField` — byte grid of cut/stripe/blocked cells (`Vec<u8>` in Rust).
+- `B.Mower` — position, heading, speed; stats `fuel`, `blade`, `engine` (0..1) ready for the breakdown modules.
+- `B.Particles`, `B.FollowCamera` — fixed-size pools / plain math.
+- `B.Game(seed)` — owns the level and state, runs a **fixed timestep of 1/60 s**, keeps an **event queue** (`milestone`, `finishing`, `done`, `bump`) that the platform drains for sound/vibration/UI.
+
+## Modes (how to add a module)
+
+`B.modes` is a registry. A mode is an object:
+
+```js
+B.modes.refuel = {
+  enter(game) {},             // set up state
+  update(game, dt, input) {}, // one fixed step
+  overview(game) { return false; }, // camera zoomed out?
+  exit(game) {},
+};
+```
+
+`game.setMode('refuel')` switches. Mowing is `B.modes.mow` (`core/job.js`).
+Repair minigames, snow clearing, leaf raking and the garage are planned as new modes;
+each brings its own core file, and if needed its own render/UI file, registered in
+the manifest. In Rust: a `trait Mode` with the same four methods.
+
+## Testing
+
+- `node tools/test_core.js` — runs the core headless for several seeds, checks determinism (same seed + same input = same result) and the level generator.
+- `node tools/shot.js` — screenshots through headless Chromium (hash params `seed`, `demo`, `done`, `lang`, ...).

@@ -1,0 +1,34 @@
+// core/game.js — owns the world state and runs the active mode at a fixed step.
+// Everything here is platform-free: input comes in as plain data, events go out
+// as a list the platform layer drains (haptics, sounds, UI).
+B.Game = class {
+  constructor(seed) {
+    this.time = 0; this.acc = 0; this.STEP = 1 / 60; this.events = [];
+    this.rng = new B.Rng(seed * 7 + 1);
+    this.mower = new B.Mower();
+    this.particles = new B.Particles();
+    this.camera = new B.FollowCamera();
+    this.load(seed);
+  }
+  load(seed) {
+    this.seed = seed;
+    this.level = B.levelgen.generate(seed);
+    this.obstacles = B.levelgen.obstacles(this.level);
+    this.grass = new B.GrassField(this.level);
+    this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
+    this.setMode('mow');
+    this.camera.snap(this.mower.x, this.mower.z);
+  }
+  setMode(name) { if (this.mode) this.mode.exit(this); this.mode = B.modes[name]; this.mode.enter(this); }
+  emit(type, data) { this.events.push({ type, data }); }
+  drainEvents() { const e = this.events; this.events = []; return e; }
+  update(dt, input) {
+    this.acc += Math.min(dt, 0.1);
+    while (this.acc >= this.STEP) {
+      this.acc -= this.STEP; this.time += this.STEP;
+      this.mode.update(this, this.STEP, input);
+      this.particles.step(this.STEP);
+      this.camera.update(this.STEP, this.mower.x, this.mower.z, this.mode.overview(this), this.level.lawn);
+    }
+  }
+};
