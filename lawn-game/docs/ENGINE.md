@@ -1,4 +1,4 @@
-# Biçin — Engine layout
+# Lawn Seasons — Engine layout
 
 Goal: add new modules (minigames, seasons, garage) without touching the rest,
 and keep the code close enough to plain data + functions that it can be ported

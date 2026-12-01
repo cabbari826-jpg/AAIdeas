@@ -35,7 +35,7 @@
   let moved = false, holding = false;
   // pause menu on the pager, and the title screen after "exit to menu"
   const menu = { open: false, a: 0, page: 0, confirm: false, sel: 0, title: false, hasSave: false };
-  const SAVE_KEY = 'bicin.save.v1';
+  const SAVE_KEY = 'lawnseasons.save.v1';
   const store = { get() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
     set(v) { try { localStorage.setItem(SAVE_KEY, v); return true; } catch (e) { return false; } } };
   function saveGame() {
@@ -82,7 +82,7 @@
       if (b === 'cont' && loadGame()) leaveTitle();
       else if (b === 'new') { seed = playSeed + 1; game.opts = {}; game.load(seed); leaveTitle(); }
       else if (b === 'settings') menu.toast = hud.S.soon;
-      else if (b === 'quit') { try { window.BicinApp && window.BicinApp.quit(); } catch (e) { } }
+      else if (b === 'quit') { try { window.GameApp && window.GameApp.quit(); } catch (e) { } }
       hud.dirty = true; return;
     }
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }

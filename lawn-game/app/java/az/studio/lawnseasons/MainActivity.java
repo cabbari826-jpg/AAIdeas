@@ -1,4 +1,4 @@
-package az.studio.bicin;
+package az.studio.lawnseasons;
 
 import android.app.Activity;
 import android.graphics.Color;
@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface public void quit() {
                 runOnUiThread(new Runnable() { @Override public void run() { finish(); } });
             }
-        }, "BicinApp");
+        }, "GameApp");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         immersive();

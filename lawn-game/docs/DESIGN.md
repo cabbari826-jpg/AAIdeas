@@ -1,6 +1,6 @@
-# Biçin — Game Design Document
+# Lawn Seasons — Game Design Document
 
-Working title: **Biçin** ("mow!" in Azerbaijani). Status: prototype 0.5, procedurally generated lawns.
+Name: **Lawn Seasons**; store title **"Lawn Seasons: Cozy Mowing"** (a different game, "Sunday Lawn Seasons", exists on Google Play, so the subtitle keeps them apart). Prototype codename was Biçin. Package `az.studio.lawnseasons`. Status: prototype 0.5, procedurally generated lawns.
 Platforms: Android first; PC later (the engine is being structured so it can be
 ported to Rust, see `ENGINE.md`).
 
@@ -184,4 +184,3 @@ premium options later.
 1. How harsh should deductions be (flowers, gnomes)? Proposal: visible, but small.
 2. Does the cat ever appear outside the garage (e.g. a photo on the HUD)?
 3. Progression length: how many jobs per season, how many seasons per year of play.
-4. Name of the game.

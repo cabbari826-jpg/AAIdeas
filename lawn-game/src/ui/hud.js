@@ -290,9 +290,10 @@ B.Hud = class {
     const colW = Math.min(170, Math.round(W * 0.42));
     for (let x = 0; x < colW + 40; x++) { t.fillStyle = `rgba(20,18,30,${0.62 * Math.min(1, (colW + 40 - x) / 40)})`; t.fillRect(x, 0, 1, H); }
     const cx = Math.round(colW / 2 + 8);
-    this.textC(t, 'Biçin', cx, 22, 4, '#f3dc9a', 'rgba(20,18,30,0.8)');
+    this.textC(t, 'Lawn', cx, 12, 3, '#f3dc9a', 'rgba(20,18,30,0.8)');
+    this.textC(t, 'Seasons', cx, 38, 3, '#e8c870', 'rgba(20,18,30,0.8)');
     const items = (m.hasSave ? [['cont', S.cont]] : []).concat([['new', S.newGame], ['settings', S.settings], ['quit', S.quit]]);
-    const bw = 124, gap = 7, bh = 20, y0 = Math.max(64, Math.round(H / 2 - (items.length * (bh + gap) - gap) / 2 + 18));
+    const bw = 124, gap = 7, bh = 20, y0 = Math.max(74, Math.round(H / 2 - (items.length * (bh + gap) - gap) / 2 + 18));
     items.forEach(([id, label], i) => {
       if (i === 0) this.button(t, id, label, cx, y0 + i * (bh + gap), bw, true);
       else {

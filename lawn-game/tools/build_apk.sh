@@ -14,5 +14,5 @@ $BT/d8 --release --min-api 24 --lib $JAR --output $OUT/dex $(find $OUT/classes -
 $BT/zipalign -f 4 $OUT/unsigned.apk $OUT/aligned.apk
 KS=${KEYSTORE:-$HOME/.bicin-debug.keystore}
 [ -f $KS ] || keytool -genkeypair -keystore $KS -storepass android -keypass android -alias bicin -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Bicin Prototype" >/dev/null 2>&1
-$BT/apksigner sign --ks $KS --ks-pass pass:android --key-pass pass:android --out $OUT/bicin-debug.apk $OUT/aligned.apk
-ls -la $OUT/bicin-debug.apk
+$BT/apksigner sign --ks $KS --ks-pass pass:android --key-pass pass:android --out $OUT/lawnseasons-debug.apk $OUT/aligned.apk
+ls -la $OUT/lawnseasons-debug.apk
