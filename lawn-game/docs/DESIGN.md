@@ -78,7 +78,7 @@ The mower has simple, visible stats:
 
 | Stat | What happens | Fix (minigame) |
 |---|---|---|
-| Fuel (petrol; electric/battery mowers as later upgrades) | Burns while driving, faster in tall grass; a gauge on the HUD; when empty the mower coughs and stops | Refuel from a can: tilt and pour without spilling. A can is kept near the gate |
+| Fuel (petrol; electric/battery mowers as later upgrades) | Burns while driving, faster in tall grass and with turbo; a round dial in the corner; when empty the mower coughs and stops | **Fuel is limited:** refuel only from jerry cans you bought and brought (one can = 60% of a tank; hold to pour, don't overfill). No cans left: borrow the client's petrol for a small fee (-10), never a dead end |
 | Blade sharpness | Dull blades leave uneven, uncut patches | Sharpen: rhythm/drag minigame on a whetstone |
 | Blade jam | Thick grass, branches or stones jam the blade | Clear it: tap out the twigs/stones in order |
 | Engine health | Hitting a rock or a tree damages the engine; heavy damage stalls it | Repair: swap or tighten parts, a short puzzle |
@@ -87,12 +87,14 @@ Rules: warnings come early and clearly (sputter sound, smoke puff, icon). Breakd
 pause the driving and open the repair minigame; the player always can fix things on
 the spot. Upgrades reduce how often things break.
 
+**Nitrous oxide (NOS).** A shop item: a shot gives a short turbo (about 6 s, faster mower, double fuel use). Shown as a small blue bottle with a count under the fuel dial; tap it to fire.
+
 ## 6. Garage (home base)
 
 A cozy, warm-lit garage between jobs.
 - Job board with today's offers.
 - Workbench: upgrades and parts (bigger tank, sharper/stronger blades, bumper, engine, wider deck, lights for night jobs, snow plough attachment, leafblower, rake, leaf collector, pool net and vacuum).
-- Shop shelf: fuel, spare parts, cat food, cat toys.
+- Shop shelf: jerry cans (carry one or several to a job), nitro shots, spare parts, cat food, cat toys.
 - Decorations bought with savings (lamps, plants, posters, radio).
 
 ## 7. The cat
@@ -156,6 +158,11 @@ gives the same map on every device and on PC, so a job can be shared or replayed
 - Pixel UI font (Press Start 2P, OFL) with Azerbaijani letters, dark navy panels, ochre buttons.
 
 ## 12. Controls and accessibility
+
+- **Pause = the pager.** Tapping the pager (or Back on Android, Esc on PC) pauses the game; the
+  pager rises to the middle of the screen, bigger. Arrow keys page through: the current job,
+  Continue, Restart, Settings, Exit to menu. Exiting asks whether to save. The game also
+  pauses itself when the phone leaves the app.
 
 - Drag anywhere to drive (floating joystick); keyboard/gamepad on PC.
 - HUD is drawn as objects from the world: top-left the gardener's **pager** (green LCD:

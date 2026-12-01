@@ -17,15 +17,17 @@ B.machine = {
 // Refuel minigame: hold to pour from the can. Pouring slows near the top so the
 // player can stop in time; overfilling spills a little (a small deduction).
 B.modes.refuel = {
-  FAST: 0.5, SLOW: 0.14, SLOW_AT: 0.82,
-  enter(g) { g.refuel = { t: 0, pouring: false, spilled: false, done: false, doneT: 0 }; },
+  FAST: 0.5, SLOW: 0.14, SLOW_AT: 0.82, CAN: 0.6,
+  enter(g) { g.inv.cans--; g.refuel = { t: 0, pouring: false, spilled: false, done: false, doneT: 0, can: this.CAN }; },   // one can = 60% of a tank
   update(g, dt, input) {
     const r = g.refuel, m = g.mower; r.t += dt;
     g.job.grow = Math.min(1, g.job.grow + dt * 0.8);
     if (r.done) { r.doneT += dt; if (r.doneT > 0.8) g.popMode(); return; }
     r.pouring = !!input.hold;
-    if (r.pouring) {
-      m.fuel += dt * (m.fuel < this.SLOW_AT ? this.FAST : this.SLOW);
+    if (r.pouring && r.can > 0) {
+      const d = Math.min(r.can, dt * (m.fuel < this.SLOW_AT ? this.FAST : this.SLOW));
+      m.fuel += d; r.can -= d;
+      if (r.can <= 0) { r.done = true; r.empty = true; g.emit('refuelled'); }
       if (m.fuel > 1) { m.fuel = 1; r.spilled = true; g.job.spills++; g.emit('spill'); r.done = true; }
     } else if (m.fuel >= 0.9) { r.done = true; g.emit('refuelled'); }
   },

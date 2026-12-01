@@ -19,7 +19,7 @@ B.Mower = class {
       const want = Math.atan2(steer.x, steer.y);
       const d = wrapAngle(want - this.a);
       this.a += clamp(d, -dt * this.turnRate, dt * this.turnRate);
-      target = this.maxSpeed * steer.mag * (Math.abs(d) > 2.2 ? 0.3 : 1);
+      target = this.maxSpeed * (this.boost || 1) * steer.mag * (Math.abs(d) > 2.2 ? 0.3 : 1);
     }
     this.v = lerp(this.v, target, 1 - Math.exp(-dt * 6));
     this.x += this.fx * this.v * dt; this.z += this.fz * this.v * dt;

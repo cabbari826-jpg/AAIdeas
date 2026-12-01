@@ -33,14 +33,56 @@
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
   let moved = false, holding = false;
+  // pause menu on the pager, and the title screen after "exit to menu"
+  const menu = { open: false, a: 0, page: 0, confirm: false, sel: 0, title: false, hasSave: false };
+  const SAVE_KEY = 'bicin.save.v1';
+  const store = { get() { try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; } },
+    set(v) { try { localStorage.setItem(SAVE_KEY, v); return true; } catch (e) { return false; } } };
+  function saveGame() {
+    const d = game.serialize(); let bin = '';
+    for (let i = 0; i < d.cells.length; i += 8192) bin += String.fromCharCode.apply(null, d.cells.subarray(i, i + 8192));
+    d.cells = btoa(bin); store.set(JSON.stringify(d));
+  }
+  function loadGame() {
+    const raw = store.get(); if (!raw) return false;
+    try { const d = JSON.parse(raw), bin = atob(d.cells), c = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) c[i] = bin.charCodeAt(i);
+      d.cells = c; game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
+  }
+  menu.hasSave = !!store.get();
+  window.__back = () => { if (menu.title) return false; if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  window.__pause = () => { if (!menu.title && game.modeName === 'mow') { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
+  const paused = () => menu.open || menu.a > 0 || menu.title;
+  function menuKey(id) {
+    if (menu.confirm) {
+      if (id === 'pgL' || id === 'pgR') menu.sel = 1 - menu.sel;
+      else if (id === 'pgOK') { if (menu.sel === 0) { saveGame(); menu.hasSave = true; } menu.confirm = false; menu.open = false; menu.a = 0; menu.title = true; }
+    } else if (id === 'pgL') menu.page = (menu.page + 4) % 5;
+    else if (id === 'pgR') menu.page = (menu.page + 1) % 5;
+    else if (id === 'pgOK') {
+      if (menu.page <= 1) menu.open = false;
+      else if (menu.page === 2) { game.setMode('mow'); menu.open = false; }
+      else if (menu.page === 4) { menu.confirm = true; menu.sel = 0; }
+    }
+    hud.dirty = true;
+  }
   const toUI = e => { const r = ui.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
   ui.addEventListener('pointerdown', e => {
     const [x, y] = toUI(e);
     const b = hud.hit(x, y);
+    if (menu.title) {
+      if (b === 'cont' && loadGame()) menu.title = false;
+      else if (b === 'new') { seed += 1; game.opts = {}; game.load(seed); menu.title = false; }
+      hud.dirty = true; return;
+    }
+    if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
+    if (b === 'pager' && game.modeName === 'mow') { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
     if (b === 'again') { game.setMode('mow'); hud.dirty = true; return; }
     if (b === 'next') { seed += 1; game.load(seed); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
+    if (b === 'nitro') { B.modes.mow.nitro(game); hud.dirty = true; return; }
+    if (b === 'borrow') { B.modes.mow.borrow(game); stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
     if (game.modeName !== 'mow' || game.job.phase !== 'play' || stick.active) return;
@@ -55,7 +97,11 @@
   });
   const end = e => { holding = false; if (e.pointerId === stick.id) { stick.active = false; hud.dirty = true; } };
   ui.addEventListener('pointerup', end); ui.addEventListener('pointercancel', end);
-  addEventListener('keydown', e => { keys[e.key] = true; });
+  addEventListener('keydown', e => {
+    keys[e.key] = true;
+    if (e.key === 'Escape' && !menu.title) { menu.open = !menu.open; menu.page = 0; menu.confirm = false; hud.dirty = true; }
+    else if (menu.open && menu.a >= 0.99) { if (e.key === 'ArrowLeft') menuKey('pgL'); if (e.key === 'ArrowRight') menuKey('pgR'); if (e.key === 'Enter' || e.key === ' ') menuKey('pgOK'); }
+  });
   addEventListener('keyup', e => { keys[e.key] = false; });
   addEventListener('resize', resize);
   function readInput() {
@@ -93,7 +139,7 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac }); game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
   if (Q.get('foot')) {
     const p = game.level.growth.patches[0];
@@ -103,9 +149,13 @@
     if (Q.get('swing')) game.walker.swing = +Q.get('swing');
     game.camera.snap(game.walker.x, game.walker.z); moved = true;
   }
+  if (Q.get('menu')) { menu.open = true; menu.a = 1; menu.page = +Q.get('menu') - 1; if (Q.get('confirm')) menu.confirm = true; }
+  if (Q.get('title')) { menu.title = true; menu.hasSave = Q.get('title') === '2'; }
   if (Q.get('model')) game.mower.model = Q.get('model');
   if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
+  if (Q.get('cans')) game.inv.cans = +Q.get('cans');
   if (Q.get('refuel')) game.pushMode('refuel');
+  if (Q.get('turbo')) game.job.turbo = 6;
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
@@ -113,12 +163,14 @@
   window.__fps = 0;
   function frame(now) {
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
-    game.update(dt, readInput());
+    menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
+    if (!paused()) game.update(dt, readInput()); else readInput();
     handleEvents();
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
-      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall,
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, inv: game.inv, turbo: game.job.turbo,
+      canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       showHint: !moved && game.job.phase === 'play', stick: stick.active && game.job.phase === 'play' && game.modeName === 'mow' ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {

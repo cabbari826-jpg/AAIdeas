@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(true);
+        s.setDomStorageEnabled(true);   // saves live in localStorage
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
@@ -51,7 +52,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); web.pauseTimers(); }
+    protected void onPause() { web.evaluateJavascript("window.__pause&&window.__pause()", null); super.onPause(); web.onPause(); web.pauseTimers(); }
+
+    /** Back opens/closes the pager menu; on the title screen it leaves the app. */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.__back?window.__back():false", v -> { if (!"true".equals(v)) finish(); });
+    }
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); }

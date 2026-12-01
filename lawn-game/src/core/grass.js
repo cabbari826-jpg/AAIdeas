@@ -72,6 +72,15 @@ B.GrassField = class {
     if (n) this.dirty = true;
     return n;
   }
+  // after loading saved cells: recount what is cut and what is still too tall
+  recount() {
+    const tallA = B.MOWER_MAX_H / B.GRASS_HMAX * 255; this.cut = 0; this.tallLeft = 0;
+    for (let k = 0; k < this.cells.length; k += 4) {
+      if (this.cells[k + 2]) continue;
+      if (this.cells[k]) this.cut++; else if (this.cells[k + 3] > tallA) this.tallLeft++;
+    }
+    this.dirty = true;
+  }
   get progress() { return this.cut / this.cuttable; }
   // cut every grass cell within radius; calls onCut(x, z) for clipping effects
   cutCircle(x, z, rad, fx, fz, onCut, maxH = 99) {

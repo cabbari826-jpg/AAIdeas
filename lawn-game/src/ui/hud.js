@@ -50,6 +50,13 @@ B.Hud = class {
     t.fillStyle = H; t.fillRect(x + 1, y + 2, 1, 4);
     t.fillStyle = D; t.fillRect(x + 2, y + 3, 3, 1); t.fillRect(x + 2, y + 5, 3, 1);
   }
+  // a small blue nitro bottle; glows while the turbo runs
+  nos(t, x, y, on, time) {
+    t.fillStyle = '#2d4f86'; t.fillRect(x, y + 2, 5, 8);
+    t.fillStyle = on && (time * 8 | 0) % 2 ? '#9fd0ff' : '#5f8fd8'; t.fillRect(x + 1, y + 3, 1, 6);
+    t.fillStyle = '#c9c5e6'; t.fillRect(x + 1, y, 3, 2);
+    t.fillStyle = '#e8a48c'; t.fillRect(x, y + 5, 5, 1);
+  }
   // can + 5 segments; low fuel blinks
   fuelGauge(t, x, y, f, blink) {
     this.can(t, x, y);
@@ -69,17 +76,28 @@ B.Hud = class {
     }
   }
   // the gardener's little pager: dark plastic, green LCD with the client's order
-  pager(t, x, y, w, h, time) {
+  pager(t, x, y, w, h, time, menu) {
     this.round(t, x + 1, y + 2, w, h, 4, 'rgba(20,18,30,0.35)');
     this.round(t, x, y, w, h, 4, '#24232c');
     this.round(t, x, y, w, h - 2, 4, '#3d3c48');
     this.round(t, x + 2, y + 1, w - 4, 1, 1, '#5a5966');
-    this.round(t, x + 6, y + 4, w - 12, h - 16, 2, '#1c2018');               // screen frame
-    this.round(t, x + 7, y + 5, w - 14, h - 18, 1, '#a9b97c');               // LCD
-    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(x + 8, y + 6, w - 16, 1);
+    const lb = menu ? 25 : 12;
+    this.round(t, x + 5, y + 3, w - 10, h - lb, 2, '#1c2018');               // screen frame
+    this.round(t, x + 6, y + 4, w - 12, h - lb - 2, 1, '#a9b97c');           // LCD
+    t.fillStyle = 'rgba(255,255,255,0.18)'; t.fillRect(x + 7, y + 5, w - 14, 1);
     // three rubber buttons and a small LED
-    for (let i = 0; i < 3; i++) this.round(t, x + 10 + i * 12, y + h - 9, 9, 4, 1, i === 1 ? '#c8644e' : '#6b6a78');
-    t.fillStyle = (time * 1.2 | 0) % 2 ? '#7fd36a' : '#3f6a36'; t.fillRect(x + w - 10, y + h - 8, 2, 2);
+    if (!menu) {
+      for (let i = 0; i < 3; i++) this.round(t, x + 8 + i * 10, y + h - 7, 7, 3, 1, i === 1 ? '#c8644e' : '#6b6a78');
+    } else {   // big rubber keys: back, OK, forward
+      const kw = 22, ky = y + h - 11, xs = [x + 12, x + w / 2 - kw / 2, x + w - 12 - kw];
+      xs.forEach((kx, i) => {
+        this.round(t, kx, ky, kw, 8, 2, '#1c1b22'); this.round(t, kx, ky - 1, kw, 8, 2, i === 1 ? '#c8644e' : '#6b6a78');
+        t.fillStyle = '#f2efe6'; const cx = kx + kw / 2, cy = ky + 3;
+        if (i === 1) t.fillRect(cx - 1, cy - 1, 3, 3);
+        else for (let k = 0; k < 3; k++) t.fillRect(i === 0 ? cx - 1 + k : cx + 1 - k, cy - k, 1, 1 + 2 * k);
+      });
+    }
+    t.fillStyle = (time * 1.2 | 0) % 2 ? '#7fd36a' : '#3f6a36'; t.fillRect(x + w - 9, y + h - (menu ? 15 : 6), 2, 2);
   }
   // the client's job card: cream paper on a little wooden clipboard with a clip
   clipboard(t, x, y, w, h) {
@@ -104,25 +122,24 @@ B.Hud = class {
     }
   }
   // round fuel dial: chrome bezel, cream face, E..F arc with a red reserve, needle on a hub
-  gasGauge(t, cx, cy, f, blink) {
-    const R = 20, px = (x, y, c) => { t.fillStyle = c; t.fillRect(Math.round(x), Math.round(y), 1, 1); };
-    this.disc(t, cx, cy, R + 2, '#5a2520');
-    this.disc(t, cx, cy, R + 1, '#d8d6cc');
-    this.disc(t, cx, cy, R, '#9a9890');
-    this.disc(t, cx, cy, R - 1, '#f3ead0');
-    const A0 = Math.PI * 1.17, A1 = -Math.PI * 0.17;              // E lower-left, F lower-right
-    const ang = k => A0 + (A1 - A0) * k;
-    for (let k = 0; k <= 1.001; k += 0.01) {
-      const q = ang(k), red = k < 0.25, col = red ? (blink ? '#e0583e' : '#b8443a') : '#3b3050';
-      for (let r = R - 4; r <= R - 3; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, col);
+  gasGauge(t, cx, cy, f, blink, R = 14) {
+    const px = (x, y, c) => { t.fillStyle = c; t.fillRect(Math.round(x), Math.round(y), 1, 1); };
+    this.disc(t, cx + 1, cy + 2, R + 3, 'rgba(20,18,30,0.35)');          // soft shadow
+    this.disc(t, cx, cy, R + 3, '#7c3128');                               // mower-red bezel
+    this.disc(t, cx, cy, R + 2, '#a4483a');
+    this.disc(t, cx, cy, R + 1, '#d8d6cc');                               // chrome ring
+    this.disc(t, cx, cy, R, '#f3ead0');                                   // cream face
+    const A0 = Math.PI * 1.2, A1 = -Math.PI * 0.2, ang = k => A0 + (A1 - A0) * k;
+    for (let k = 0; k <= 1.001; k += 0.012) {
+      const q = ang(k), col = k < 0.25 ? (blink ? '#e0583e' : '#b8443a') : '#3b3050';
+      px(cx + Math.cos(q) * (R - 2), cy - Math.sin(q) * (R - 2), col);
+      if (k < 0.25) px(cx + Math.cos(q) * (R - 3), cy - Math.sin(q) * (R - 3), col);
     }
-    for (let i = 0; i <= 4; i++) { const q = ang(i / 4); for (let r = R - 7; r <= R - 5; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#3b3050'); }
-    this.text(t, 'E', cx - 14, cy + 6, 1, '#b8443a', null);
-    this.text(t, 'F', cx + 9, cy + 6, 1, '#3b3050', null);
-    // tiny pump on the face
-    t.fillStyle = '#8a7f70'; t.fillRect(cx - 2, cy + 8, 4, 5); t.fillRect(cx + 2, cy + 9, 1, 3); t.fillStyle = '#f3ead0'; t.fillRect(cx - 1, cy + 9, 2, 1);
+    for (let i = 0; i <= 4; i++) { const q = ang(i / 4); for (let r = R - 5; r <= R - 3; r++) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#3b3050'); }
+    this.text(t, 'E', cx - R + 3, cy + 2, 1, '#b8443a', null);
+    this.text(t, 'F', cx + R - 7, cy + 2, 1, '#3b3050', null);
     const q = ang(Math.max(0, Math.min(1, f)));
-    for (let r = -2; r <= R - 6; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c0392b');
+    for (let r = -1; r <= R - 4; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c0392b');
     this.disc(t, cx, cy, 2, '#3b3050'); px(cx, cy, '#d8d6cc');
   }
   button(t, id, label, cx, y, w, primary) {
@@ -136,34 +153,46 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    const key = [pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
+    if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
-    const PW = Math.max(110, v.contract ? this.textW(this.S.by[v.contract.deadlineId], 1) + 26 : 0), PH = 54, M = 6, lx = M, rx = W - M - PW, py = M + 2;
-    this.pager(t, lx, py, PW, PH, v.wall);
-    const LCD = '#2c3a24', tx = lx + 11;
-    this.text(t, pct + '%', tx, py + 8, 1, LCD, null);
-    const bx0 = tx + this.textW('100%', 1) + 5, bw = lx + PW - 12 - bx0, fill = Math.round(bw * pct / 100);
-    t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(bx0, py + 10, bw, 4);
-    t.fillStyle = LCD; for (let i = 0; i < fill; i += 2) t.fillRect(bx0 + i, py + 10, 1, 4);   // segmented LCD bar
-    if (v.contract) {
-      const c = v.contract, s1 = this.S.by[c.deadlineId], s2 = String(c.base);
-      this.text(t, s1, tx, py + 20, 1, LCD, null);
-      this.text(t, s2, tx, py + 31, 1, LCD, null);
-      const ox = tx + this.textW(s2, 1) + 3;
-      this.disc(t, ox + 3, py + 35, 3, LCD); this.disc(t, ox + 3, py + 35, 1, '#a9b97c');
+    const M = 6, py = M + 2, PH = 42;
+    const PW = Math.max(86, v.contract ? this.textW(this.S.by[v.contract.deadlineId], 1) + 22 : 0), lx = M;
+    const M2 = v.menu || {}, menuA = M2.a || 0;
+    this.buttons.push({ id: 'pager', x: lx, y: py, w: PW, h: PH });
+    if (menuA <= 0) {
+      this.pager(t, lx, py, PW, PH, v.wall);
+      const LCD = '#2c3a24', tx = lx + 10, rr = lx + PW - 10;
+      this.text(t, pct + '%', tx, py + 6, 1, LCD, null);
+      if (v.contract) {
+        const c = v.contract, s2 = String(c.base), cw = this.textW(s2, 1);
+        this.text(t, s2, rr - 8 - cw, py + 6, 1, LCD, null);
+        this.disc(t, rr - 3, py + 10, 3, LCD); this.disc(t, rr - 3, py + 10, 1, '#a9b97c');
+        this.text(t, this.S.by[c.deadlineId], tx, py + 16, 1, LCD, null);
+      }
+      const bw = PW - 20, fill = Math.round(bw * pct / 100);   // thin segmented progress line
+      t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, bw, 2);
+      t.fillStyle = LCD; for (let i = 0; i < fill; i += 2) t.fillRect(tx + i, py + 25, 1, 2);
     }
-    this.dashboard(t, rx, py, PW, PH);
-    this.gasGauge(t, rx + PW / 2, py + PH / 2 + 1, v.fuel, blink);
-    if (v.mode === 'mow' && v.phase === 'play' && v.fuel < 1) this.buttons.push({ id: 'refuel', x: rx, y: py - 2, w: PW, h: PH + 4 });
+    // the mower's fuel dial: just a small round gauge in the corner
+    const GR = 14, gx = W - M - GR - 10, gy = py + GR + 3, rx = gx - 20, PWg = 40;
+    this.gasGauge(t, gx, gy, v.fuel, blink, GR);
+    // what is in the trunk: cans (refuel) and nitro shots (turbo), under the dial
+    const inv = v.inv || { cans: 0, nitro: 0 }, iy = gy + GR + 8;
+    this.can(t, gx - 18, iy); this.text(t, 'x' + inv.cans, gx - 9, iy, 1, inv.cans ? this.INK : '#e8a48c', this.SHADE);
+    this.nos(t, gx + 3, iy - 1, v.turbo > 0, v.wall); this.text(t, 'x' + inv.nitro, gx + 10, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
+    if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: gx, y: iy - 5, w: 28, h: 20 });
+    if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
     // an empty tank says so in the middle and points at the gauge
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
       this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
-      this.textC(t, this.S.tapGauge, W / 2, H - 38, 1, '#f3dc9a', this.SHADE);
+      if (v.canBorrow) { this.textC(t, this.S.noCans, W / 2, H - 66, 1, '#e8a48c', this.SHADE); this.button(t, 'borrow', this.S.borrow + ' -10', W / 2, H - 38, 190, true); }
+      else this.textC(t, this.S.tapGauge, W / 2, H - 38, 1, '#f3dc9a', this.SHADE);
     }
     // on foot / off the mower: one context button at the bottom centre
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
@@ -173,6 +202,8 @@ B.Hud = class {
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
+    if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
+    if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
     if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
@@ -203,6 +234,62 @@ B.Hud = class {
       t.globalAlpha = 1;
     }
   }
+  // pause menu: the pager comes up from the corner to the middle, bigger, as if
+  // the gardener lifted it to their face. Pages: job, continue, restart, settings, exit.
+  drawMenu(t, v, W, H, from) {
+    const m = v.menu, a = m.a, e = a * a * (3 - 2 * a);
+    t.fillStyle = `rgba(20,18,30,${0.5 * e})`; t.fillRect(0, 0, W, H);
+    const bw = 150, bh = 84;
+    if (!this.pc) { this.pc = document.createElement('canvas'); }
+    const pc = this.pc; pc.width = bw; pc.height = bh; const p = pc.getContext('2d');
+    this.pager(p, 0, 0, bw, bh, v.wall, true);
+    // the LCD page
+    const LCD = '#2c3a24', lx = 7, ly = 5, lw = bw - 14, lh = bh - 25, cx = bw / 2, S = this.S;
+    const page = m.confirm ? -1 : m.page;
+    if (page === 0) {
+      const c = v.contract, pct = Math.min(100, Math.floor(v.progress * 100));
+      this.textC(p, S.job, cx, ly + 6, 1, LCD, null);
+      p.fillStyle = LCD; p.fillRect(lx + 6, ly + 14, lw - 12, 1);
+      this.text(p, pct + '%', lx + 8, ly + 18, 1, LCD, null);
+      if (c) {
+        this.text(p, S.by[c.deadlineId], lx + 8, ly + 29, 1, LCD, null);
+        const s2 = String(c.base); this.text(p, s2, lx + lw - 18 - this.textW(s2, 1), ly + 18, 1, LCD, null);
+        this.disc(p, lx + lw - 11, ly + 21, 3, LCD); this.disc(p, lx + lw - 11, ly + 21, 1, '#a9b97c');
+      }
+    } else if (page > 0) {
+      const label = [null, S.cont, S.restart, S.settings, S.exit][page];
+      this.textC(p, label, cx, ly + lh / 2 - 6, 1, LCD, null);
+      if (page === 3) this.textC(p, S.soon, cx, ly + lh / 2 + 6, 1, 'rgba(44,58,36,0.6)', null);
+    } else {
+      this.textC(p, S.save, cx, ly + 9, 1, LCD, null);
+      const opts = [S.yes, S.no], ow = 40;
+      opts.forEach((o, i) => {
+        const ox = Math.round(cx + (i ? 6 : -6 - ow)), oy = ly + 26;
+        if (m.sel === i) { this.round(p, ox, oy - 3, ow, 13, 1, LCD); this.textC(p, o, ox + ow / 2, oy + 1, 1, '#a9b97c', null); }
+        else this.textC(p, o, ox + ow / 2, oy + 1, 1, LCD, null);
+      });
+    }
+    if (!m.confirm) for (let i = 0; i < 5; i++) {   // page dots
+      p.fillStyle = i === m.page ? LCD : 'rgba(44,58,36,0.3)'; p.fillRect(cx - 14 + i * 6, ly + lh - 5, 3, 3);
+    }
+    // place it: from the corner to the middle, scaled up
+    const sc = Math.min(2, (H - 30) / bh, (W - 20) / bw), tw = bw * sc, th = bh * sc;
+    const x = from.x + (W / 2 - tw / 2 - from.x) * e, y = from.y + (H / 2 - th / 2 - from.y) * e;
+    const w = from.w + (tw - from.w) * e, h = from.h + (th - from.h) * e;
+    t.imageSmoothingEnabled = false; t.drawImage(pc, Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    if (a >= 0.99) {
+      const k = w / bw, ky = y + (bh - 12) * k, kw = 22 * k, kh = 10 * k;
+      this.buttons = [{ id: 'pgL', x: x + 12 * k, y: ky, w: kw, h: kh }, { id: 'pgOK', x: x + (bw / 2 - 11) * k, y: ky, w: kw, h: kh },
+        { id: 'pgR', x: x + (bw - 34) * k, y: ky, w: kw, h: kh }, { id: 'pgOK', x: x + lx * k, y: y + ly * k, w: lw * k, h: lh * k }];
+    }
+  }
+  drawTitle(t, v, W, H) {
+    t.fillStyle = 'rgba(20,18,30,0.55)'; t.fillRect(0, 0, W, H);
+    this.textC(t, 'Biçin', W / 2, H / 2 - 44, 4, '#f3dc9a', this.SHADE);
+    this.buttons = [];
+    if (v.menu.hasSave) this.button(t, 'cont', this.S.cont, W / 2, H / 2 + 4, 120, true);
+    this.button(t, 'new', this.S.newGame, W / 2, H / 2 + (v.menu.hasSave ? 30 : 4), 120, !v.menu.hasSave);
+  }
   drawRefuel(t, v, W, H) {
     const r = v.refuel, cw = 200, chh = 84, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
@@ -216,7 +303,7 @@ B.Hud = class {
     t.fillStyle = 'rgba(184,214,138,0.28)'; t.fillRect(bx + zone, by + 1, bw - zone - 1, bh - 2);
     t.fillStyle = r.spilled ? '#e8a48c' : '#e2b84a'; t.fillRect(bx + 2, by + 2, Math.round((bw - 4) * Math.min(1, v.fuel)), bh - 4);
     t.fillStyle = '#b8d68a'; t.fillRect(bx + zone, by - 2, 1, bh + 4);
-    const msg = r.done ? (r.spilled ? this.S.spilled : this.S.full) : this.S.hold;
+    const msg = r.done ? (r.spilled ? this.S.spilled : (r.empty ? this.S.canEmpty : this.S.full)) : this.S.hold;
     this.textC(t, msg, W / 2, cy + 64, 1, r.done ? (r.spilled ? '#e8a48c' : '#b8d68a') : '#d6d2e6', null);
   }
   hit(x, y) { return (this.buttons.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) || {}).id || null; }

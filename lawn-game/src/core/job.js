@@ -9,7 +9,9 @@ B.modes.mow = {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
     g.walker = g.walker || new B.Walker(); g.control = 'mower';
-    g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, touching: null, payout: null };
+    g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
+    // until the shop exists every job starts with at least one can and one nitro shot
+    g.inv.cans = Math.max(1, g.inv.cans); g.inv.nitro = Math.max(1, g.inv.nitro);
     g.mower.fuel = 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next();   // whatever was left in the tank
     g.contract = B.contract.make(g.level, g.grass, g.day);
   },
@@ -30,7 +32,11 @@ B.modes.mow = {
     for (const s of [-0.4, 0, 0.4]) if (grass.heightAt(m.x + m.fx * 0.62 + m.fz * s, m.z + m.fz * 0.62 - m.fx * s) > B.MOWER_MAX_H) tall = true;
     if (tall) { m.x = px; m.z = pz; m.v = 0; if (j.tallHint <= 0) g.emit('tooTall'); j.tallHint = 3; }
     j.tallHint = Math.max(0, j.tallHint - dt);
-    if (j.phase === 'play' && !onFoot) B.machine.step(g, m, dt, j.load);
+    // nitro: a short turbo; drinks fuel twice as fast
+    j.turbo = Math.max(0, j.turbo - dt); m.boost = j.turbo > 0 ? 1.6 : 1;
+    if (j.turbo > 0 && Math.abs(m.v) > 0.5 && g.rng.chance(0.5))
+      g.particles.spawn(m.x - m.fx * 0.9, m.z - m.fz * 0.9, -m.fx * 2, -m.fz * 2, g.rng.chance(0.5) ? [0.55, 0.7, 0.95] : [0.95, 0.75, 0.45], 2);
+    if (j.phase === 'play' && !onFoot) B.machine.step(g, m, dt, j.load * (j.turbo > 0 ? 2 : 1));
     if (onFoot) this.stepFoot(g, dt, input);
     j.touching = hit;
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
@@ -44,7 +50,7 @@ B.modes.mow = {
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
       if (!left) {
         j.phase = 'done'; j.doneT = 0;
-        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, endFrac: g.day.frac });
+        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: g.day.frac });
         g.emit('done', { time: j.t, payout: j.payout });
       }
     } else j.doneT += dt;
@@ -78,6 +84,14 @@ B.modes.mow = {
     g.walker.place(m.x + m.fz * 0.9 * s * -1, m.z - m.fx * 0.9 * s * -1, m.a); g.control = 'foot'; g.emit('dismount');
   },
   mount(g) { g.control = 'mower'; g.emit('mount'); },
+  // fuel is limited: cans you brought, then (gently) the client's own can for a fee
+  canRefuel(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.fuel < 0.95 && g.inv.cans > 0; },
+  canBorrow(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.fuel <= 0 && g.inv.cans <= 0; },
+  borrow(g) { g.inv.cans++; g.job.borrowed++; g.emit('borrow'); },
+  nitro(g) {
+    if (g.inv.nitro <= 0 || g.job.turbo > 0 || g.control !== 'mower' || g.mower.fuel <= 0) return false;
+    g.inv.nitro--; g.job.turbo = 6; g.emit('turbo'); return true;
+  },
   exit() { },
 };
 B.CLIP_COLORS = [[0.443, 0.525, 0.29], [0.573, 0.588, 0.353], [0.322, 0.42, 0.247], [0.647, 0.541, 0.353]];
