@@ -81,9 +81,8 @@ B.modes.mow = {
   // get off / on the mower (offered by the HUD as a context button)
   canDismount(g) {
     const m = g.mower;
-    if (g.control !== 'mower' || g.job.phase !== 'play' || Math.abs(m.v) > 0.6 || g.grass.tallLeft <= 0) return false;
-    for (let i = 0; i < 8; i++) if (g.grass.heightAt(m.x + Math.cos(i * 0.785) * 1.4, m.z + Math.sin(i * 0.785) * 1.4) > B.MOWER_MAX_H) return true;
-    return false;   // offered only next to grass the mower cannot take
+    // any time the mower (nearly) stands still: walk off to look around, use the scythe, stretch
+    return g.control === 'mower' && g.job.phase === 'play' && Math.abs(m.v) <= 0.6;
   },
   canMount(g) { return g.control === 'foot' && Math.hypot(g.walker.x - g.mower.x, g.walker.z - g.mower.z) < 1.8; },
   dismount(g) {

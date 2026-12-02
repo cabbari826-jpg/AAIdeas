@@ -191,9 +191,12 @@ B.Hud = class {
     this.gasGauge(t, gx, gy, v.fuel, blink, GR);
     // what is in the trunk: cans (refuel) and nitro shots (turbo), under the dial
     const inv = v.inv || { cans: 0, nitro: 0 }, iy = gy + GR + 8;
-    this.can(t, gx - 18, iy); this.text(t, 'x' + inv.cans, gx - 9, iy, 1, inv.cans ? this.INK : '#e8a48c', this.SHADE);
-    this.nos(t, gx + 3, iy - 1, v.turbo > 0, v.wall); this.text(t, 'x' + inv.nitro, gx + 10, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
-    if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: gx, y: iy - 5, w: 28, h: 20 });
+    // two equal groups (icon, gap, count) centred under the dial with a clear space between them
+    const cs = 'x' + inv.cans, ns = 'x' + inv.nitro, g1 = 7 + 3 + this.textW(cs, 1), g2 = 5 + 3 + this.textW(ns, 1), gap = 8;
+    const ix = Math.round(gx - (g1 + gap + g2) / 2), nx = ix + g1 + gap;
+    this.can(t, ix, iy); this.text(t, cs, ix + 10, iy, 1, inv.cans ? this.INK : '#e8a48c', this.SHADE);
+    this.nos(t, nx, iy - 1, v.turbo > 0, v.wall); this.text(t, ns, nx + 8, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
+    if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: nx - 4, y: iy - 5, w: g2 + 8, h: 20 });
     if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
     // an empty tank says so in the middle and points at the gauge
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
@@ -205,13 +208,14 @@ B.Hud = class {
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
       if (v.ctx === 'dismount') this.button(t, 'dismount', this.S.getOff, W / 2, H - 38, 96, true);
       else if (v.ctx === 'mount') this.button(t, 'mount', this.S.getOn, W / 2, H - 38, 96, true);
-      if (v.tallHint && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
+      if (v.showHint) { }
+      else if (v.tallHint && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint) this.textC(t, this.S.hint, W / 2, H - 20, 1, this.INK, this.SHADE);
+    if (v.showHint) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);

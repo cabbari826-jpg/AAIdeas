@@ -251,3 +251,54 @@ premium options later.
 - Settings (title and pager page 3): language az/ru/en, vibration on/off; stored apart from the save.
 - Colourings: bed, sofa, rug and cat bowl each have 3-4 multi-colour palettes (B.STYLES). Walk up to the owned
   thing, «Сменить расцветку» cycles them for free; swatches on the button show all of them, the current one raised.
+
+## 8b. Mowers as things you live with (user ideas, 2026-12-02) — plan, not built yet
+
+All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition), `core/heat.js`
+(engine temperature), `core/reputation.js`; UI only draws what core reports.
+
+**Ways to have a mower**
+- *Client's own*: poorer clients hand you a push mower, richer ones a ride-on. Free to use,
+  but damage to it is the client's loss: a fine and a lower rating.
+- *Rented ride-on*: from the start the gardener can rent one from the hire shop; the rent is a
+  line on the evening receipt. Good reputation: hire shop gives 10% off.
+- *Own*: bought new, or second-hand. Sold second-hand too.
+- Kinds: push (petrol), push (electric: no fuel, charged at home, the electricity line on the
+  receipt grows), ride-on (petrol). Each has cut width, speed, fuel or battery use.
+
+**Engine heat and breakdowns**
+- Thick or tall grass and full throttle heat the engine; easy grass and idling cool it.
+- A thin vertical thermometer appears beside the mower only while it is warm (no permanent
+  stress meter). Red zone: the engine coughs and slows; at the top it stalls and must cool
+  down (a short wait, or step off and scythe meanwhile). Repeated stalls wear the mower.
+
+**Condition, fines, reputation**
+- Every mower has condition 0..100%: wear from stalls, bumps into rocks and fences.
+  Lower condition = slower, uneven cut, more fuel.
+- Damage to someone else's mower (client's or rented): a fine on the receipt and a lower
+  client rating. Reputation = running average of ratings (stars on the pager).
+- Low reputation hides the best-paid jobs on the board; high reputation unlocks them and the
+  hire discount.
+
+**Second-hand market**
+- A board in the garage (or a "classifieds" page on the pager): used mowers with random
+  condition and price; selling your own gives money by condition.
+
+**Own garage: tuning, first-person close view**
+- Camera goes close to the mower (like the cat treat close-up). Paint colour, stickers,
+  spoiler, engine upgrade (more power, runs hotter or cooler), seat. All cosmetic parts are
+  meshes keyed by ids saved in the game state, like furniture colourings.
+
+**Dirt and cleaning**
+- Mowing dirties the mower bit by bit (shader dirt amount). A cleaning minigame at home
+  (hose and sponge, drag with the finger) brings it back; a clean, shiny mower gives a small
+  tip bonus and looks great.
+
+**Suggested order** (each a release of its own, screenshots first)
+1. Engine heat + thermometer + stall/cool-down (feeds everything after it).
+2. Mower catalogue + condition; client's push mower vs ride-on per job; renting with a receipt line.
+3. Electric push mower: battery, charging at home, electricity on the receipt.
+4. Fines + reputation; board filters by reputation; 10% hire discount.
+5. Second-hand market: buy and sell.
+6. Own garage close-up: colour, stickers, spoiler, engine upgrade.
+7. Dirt and the cleaning minigame, shine bonus.
