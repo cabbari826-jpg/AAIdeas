@@ -54,8 +54,8 @@ B.modes.yard = {
     if (dn.through) { g.enterHome(dn.through.back, g.control === 'mower'); return; }
     let near = null;
     if (g.control === 'mower') near = 'getOff';
+    else if (g.mowerHere && Math.hypot(g.walker.x - m.x, g.walker.z - m.z) < 1.3) near = 'mount';   // before the door (see home.js)
     else if (dn.near) near = 'door:' + dn.near.id;
-    else if (g.mowerHere && Math.hypot(g.walker.x - m.x, g.walker.z - m.z) < 1.3) near = 'mount';
     if (near !== g.near) { g.near = near; g.emit('near', near); }
   },
   toggleDoor(g, id) { g.doors[id] = !g.doors[id]; g.level.yard.doors = Object.assign({}, g.doors); g.levelVersion++; g.emit('door', id); },

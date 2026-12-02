@@ -13,6 +13,7 @@
   const sysLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
   const lang = (Q.get('lang') || settings.lang || (['az', 'ru', 'en'].includes(sysLang) ? sysLang : 'en')).slice(0, 2).toLowerCase();
   if (settings.vibro === undefined) settings.vibro = true;
+  if (settings.saver === undefined) settings.saver = true;   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
   const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
@@ -90,6 +91,7 @@
     if (menu.settings) {   // the settings card sits over everything until "Done"
       if (b && b.startsWith('lang_')) { settings.lang = b.slice(5); hud.S = B.pickStrings(settings.lang); saveSettings(); }
       else if (b === 'vibro') { settings.vibro = !settings.vibro; saveSettings(); buzz(30); }
+      else if (b === 'saver') { settings.saver = !settings.saver; saveSettings(); buzz(15); }
       else if (b === 'setDone') menu.settings = null;
       hud.dirty = true; return;
     }
@@ -227,7 +229,13 @@
 
   let last = performance.now(), frames = 0, fpsT = 0, wall = 0;
   window.__fps = 0;
+  // frame pacing: 60 only while actually mowing with the saver off; menus, home, the yard
+  // and overlays run at 30 (half the GPU work, a cooler phone)
+  let lastDraw = 0;
+  const fast = () => !settings.saver && !paused() && !menu.title && game.modeName === 'mow' && game.job.phase === 'play';
   function frame(now) {
+    if (!fast() && !Q.get('shot') && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
+    lastDraw = now;
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
     if (!Q.get('calfreeze')) flow.step(dt);
     menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
@@ -243,11 +251,11 @@
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, money: game.cal.money, season: game.cal.season, moved,
-      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
+      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
     frames++; fpsT += dt;
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;
-      if (window.__fps < 42 && wall > 3 && qi < QUALITY.length - 1 && !Q.get('shot')) { qi++; resize(); }
+      if (window.__fps < (fast() ? 42 : 24) && wall > 3 && qi < QUALITY.length - 1 && !Q.get('shot')) { qi++; resize(); }
     }
     requestAnimationFrame(frame);
   }

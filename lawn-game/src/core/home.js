@@ -75,8 +75,9 @@ B.modes.home = {
     if (g.control === 'mower') near = 'getOff';
     else {
       for (const s of L.home.spots) if (Math.hypot(w.x - s.x, w.z - s.z) < 1.0 && (s.id !== 'board' || g.canTakeAnother)) near = s.id;
-      if (!near && dn.near) near = 'door:' + dn.near.id;
+      // the mower comes before the door: parked in a doorway it must never lock you out of it
       if (!near && g.mowerHere && Math.hypot(w.x - g.mower.x, w.z - g.mower.z) < 1.3) near = 'mount';
+      if (!near && dn.near) near = 'door:' + dn.near.id;
       if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
       if (!near) {   // the nearest empty place to buy for, or an owned thing to recolour
         let best = 1.3;

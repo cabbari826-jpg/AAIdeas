@@ -12,6 +12,7 @@ B.Renderer = class {
     this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
     this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
+    this.legMesh = this.upload(B.meshes.walkerLeg()); this.armMesh = this.upload(B.meshes.walkerArm()); this.armsFwdMesh = this.upload(B.meshes.walkerArmsFwd()); this.scytheBackMesh = this.upload(B.meshes.scytheBack()); this.walkPh = 0; this.lastT = 0;
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
     this.tint = [1, 1, 1]; this.sky = [0.23, 0.27, 0.34]; this.shadowSun = null;
@@ -163,14 +164,27 @@ B.Renderer = class {
     const fb = g.control === 'foot' ? g.walker : m;
     this.sunVP2 = this.sunVP((m.x + fb.x) / 2, (m.z + fb.z) / 2, 2.6 + Math.hypot(m.x - fb.x, m.z - fb.z) / 2, 12);
     const onFoot = g.control === 'foot', w = g.walker;
+    if (!onFoot) this.lastT = g.time;
     const items = [[this.mowerMesh, model]];
     let wModel = null, sModel = null;
     if (onFoot) {
-      const bob = Math.abs(Math.sin(g.time * 9)) * 0.03 * Math.min(1, w.v);
+      // a stride: legs and arms swing with the distance walked; the step bob follows the stride
+      const dt = Math.max(0, Math.min(0.1, g.time - this.lastT)), sp = Math.min(1, w.v / w.speed); this.lastT = g.time;
+      this.walkPh += dt * w.v * 7.5;
+      const sw = Math.sin(this.walkPh) * 0.55 * sp, bob = Math.abs(Math.cos(this.walkPh)) * 0.035 * sp;
       wModel = M.modelMat(w.x, bob, w.z, w.a);
-      sModel = M.modelMat(w.x, bob, w.z, w.a + (w.swing > 0 ? Math.sin(w.swing * Math.PI) * 1.6 - 0.8 : -0.25));
-      if (g.modeName !== 'treat') items.push([this.walkerMesh, wModel]);   // in the treat close-up the gardener is the player's hand
-      if (g.modeName !== 'home' && g.modeName !== 'treat') items.push([this.scytheMesh, sModel]);
+      const limb = (px, py, pz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, px, py, pz, 1])); };
+      if (g.modeName !== 'treat') {   // in the treat close-up the gardener is the player's hand
+        const cutting = g.modeName === 'mow' && w.swing > 0, scythe = g.modeName === 'mow';
+        items.push([this.walkerMesh, wModel], [this.legMesh, limb(-0.1, 0.67, 0, sw)], [this.legMesh, limb(0.1, 0.67, 0, -sw)]);
+        if (cutting) {   // the scythe in both hands only while it is cutting tall grass
+          sModel = M.modelMat(w.x, bob, w.z, w.a + Math.sin(w.swing * Math.PI) * 1.6 - 0.8);
+          items.push([this.armsFwdMesh, wModel], [this.scytheMesh, sModel]);
+        } else {
+          items.push([this.armMesh, limb(-0.25, 1.04, 0, -sw * 0.8)], [this.armMesh, limb(0.25, 1.04, 0, sw * 0.8)]);
+          if (scythe) items.push([this.scytheBackMesh, wModel]);   // on the job it rides on the back
+        }
+      }
     } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
     if ((g.modeName === 'home' || g.modeName === 'treat') && g.cat) {   // the cat: a little hop while walking
       const c = g.cat; items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v), c.z, c.a)]);

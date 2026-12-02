@@ -68,6 +68,11 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('yard cut cells', cutBefore, '-> same day', cutSame, '-> next day', cutNext);
   if (!(cutBefore > 0) || cutSame !== cutBefore || !(cutNext < cutBefore && cutNext > 0)) ok = false;
   // a save and a fresh game restore the yard's stripes and the doors
+  // the mower parked right in the front doorway still offers a ride, not just the door
+  g.mowerIn = 'yard'; g.goYard({ walker: [-2.0, -1.9, Math.PI], mower: [-2.0, -2.7, 0] }, false); g.doors.entry = true;
+  g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  console.log('mower in the doorway -> near', g.near); if (g.near !== 'mount') ok = false;
+  B.modes.yard.mount(g); g.goHome(0.5); g.mowerIn = 'home';
   // colourings: recolour the rug twice and the bed once, walk up to the rug and see it offered
   g.goHome(0.5); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'bed');
   const pcStyle = B.modes.home.restyle(g, 'pc'), sofaStyle = B.modes.home.restyle(g, 'sofa');
