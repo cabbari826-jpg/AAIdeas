@@ -302,3 +302,11 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
 5. Second-hand market: buy and sell.
 6. Own garage close-up: colour, stickers, spoiler, engine upgrade.
 7. Dirt and the cleaning minigame, shine bonus.
+
+### 8c. Grass heights and the heat bug (user, 2026-12-02) — next week
+- BUG: in 0.28 the engine thermometer never appears on the user's phone (Pixel 7 Pro). Likely the
+  look-ahead height feeding `j.load` stays under the threshold for the grass we generate (or the
+  HUD never gets `heat`). Next: log heat/load into the heat log and fix with a real test drive.
+- Three grass heights instead of two: low (today's grass), medium, tall (today's scythe grass).
+  The mower can cut medium and even tall, but it heats much faster and wears more; tall is better
+  scythed first. Levelgen: patches of medium/tall; contract price per height; heat ∝ height.
