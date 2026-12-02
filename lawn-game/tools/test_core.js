@@ -73,6 +73,10 @@ console.log('levelgen deterministic:', L1 === L2);
   g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
   console.log('mower in the doorway -> near', g.near); if (g.near !== 'mount') ok = false;
   B.modes.yard.mount(g); g.goHome(0.5); g.mowerIn = 'home';
+  // engine heat: a mower worked hard in thick grass stalls, then cools down
+  { const h = new B.Game(5); h.load(5); let st = false; for (let i = 0; i < 600; i++) { h.job.load = 2; h.mower.v = 2; h.update(1 / 60, { steer: { x: 0, y: 20, mag: 1 } }); h.job.load = 2; if (h.job.stall) st = true; }
+    for (let i = 0; i < 600; i++) { h.mower.v = 0; h.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); }
+    console.log('heat stall', st, 'cooled', h.job.heat.toFixed(2), h.job.stall); if (!st || h.job.stall) ok = false; }
   // colourings: recolour the rug twice and the bed once, walk up to the rug and see it offered
   g.goHome(0.5); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'bed');
   const pcStyle = B.modes.home.restyle(g, 'pc'), sofaStyle = B.modes.home.restyle(g, 'sofa');

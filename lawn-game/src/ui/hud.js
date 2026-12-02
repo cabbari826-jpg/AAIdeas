@@ -198,6 +198,13 @@ B.Hud = class {
     this.nos(t, nx, iy - 1, v.turbo > 0, v.wall); this.text(t, ns, nx + 8, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
     if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: nx - 4, y: iy - 5, w: g2 + 8, h: 20 });
     if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
+    // engine thermometer beside the mower, only while the engine is warm; red at the top
+    if (v.mode === 'mow' && v.phase === 'play' && !v.foot && v.heat > 0.25) {
+      const bx = Math.round(W / 2 + 30), bh = 34, by = Math.round(H * 0.56), f = Math.round(bh * v.heat);
+      t.fillStyle = 'rgba(26,24,42,0.8)'; t.fillRect(bx - 1, by - 1, 6, bh + 2); this.disc(t, bx + 2, by + bh + 3, 4, v.heat > 0.8 ? '#d8553f' : '#e2b84a');
+      t.fillStyle = v.stall && (v.wall * 3 | 0) % 2 ? '#f3dc9a' : v.heat > 0.8 ? '#d8553f' : '#e2b84a'; t.fillRect(bx, by + bh - f, 4, f);
+      if (v.stall) this.textC(t, this.S.stall, W / 2, H - 52, 1, this.INK, this.SHADE);
+    }
     // an empty tank says so in the middle and points at the gauge
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
       this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);

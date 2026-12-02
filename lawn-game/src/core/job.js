@@ -25,7 +25,14 @@ B.modes.mow = {
     // long grass is heavy work: slower, thirstier
     const hh = grass.heightAt(m.x + m.fx * 0.6, m.z + m.fz * 0.6);
     j.load = B.math.lerp(j.load || 1, Math.max(1, Math.min(2, hh / 0.45)), 1 - Math.exp(-dt * 5));
-    const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw / (1 + 0.7 * (j.load - 1)) };
+    // engine heat: thick grass and the turbo warm it, easy grass and idling cool it; at the top
+    // it stalls until it has cooled to half (DESIGN 8b.1)
+    const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3;
+    j.heat = B.math.clamp((j.heat || 0) + dt * (busy ? (j.load - 1.15) * 0.16 + (j.turbo > 0 ? 0.1 : 0) : 0) - dt * (busy ? 0.015 : 0.08), 0, 1);
+    if (j.heat >= 1 && !j.stall) { j.stall = true; g.emit('stall'); }
+    if (j.stall && j.heat < 0.5) j.stall = false;
+    const hot = j.stall ? 0 : j.heat > 0.8 ? 0.6 : 1;
+    const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw * hot / (1 + 0.7 * (j.load - 1)) };
     const px = m.x, pz = m.z;
     const hit = m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && pw > 0 && !onFoot);
     // grass taller than the deck stops the mower like a wall
