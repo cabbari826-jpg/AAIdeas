@@ -404,7 +404,10 @@ B.Hud = class {
       this.disc(t, on ? tx + 19 : tx + 7, vy + 7, 5, '#f2efe6');
       this.buttons.push({ id, x: cx + 10, y: vy - 3, w: cw - 20, h: 20 });
     });
-    this.button(t, 'setDone', S.done2, W / 2, cy + chh - 28, 96, true);
+    // bottom row: send the heat log (secondary), done (primary); equal widths
+    const bw = Math.max(96, this.textW(S.shareLog, 1) + 20, this.textW(S.done2, 1) + 20), by = cy + chh - 28;
+    this.button(t, 'shareLog', S.shareLog, W / 2 - bw / 2 - 4, by, bw, false);
+    this.button(t, 'setDone', S.done2, W / 2 + bw / 2 + 4, by, bw, true);
   }
   // the evening receipt: what the day brought and what living costs, then the calendar
   drawDayEnd(t, v, W, H) {

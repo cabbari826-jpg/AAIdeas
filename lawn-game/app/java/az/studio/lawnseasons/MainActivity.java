@@ -36,10 +36,46 @@ public class MainActivity extends Activity {
             @android.webkit.JavascriptInterface public void quit() {
                 runOnUiThread(new Runnable() { @Override public void run() { finish(); } });
             }
+            /** heat diagnostics: battery temperature (C), charge %, charging, thermal status (-1 if unknown) */
+            @android.webkit.JavascriptInterface public String battery() { return batteryJson(); }
+            /** writes the heat log to a file and opens the share sheet with it attached */
+            @android.webkit.JavascriptInterface public void shareLog(final String csv) {
+                runOnUiThread(new Runnable() { @Override public void run() { share(csv); } });
+            }
         }, "GameApp");
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         immersive();
+    }
+
+    private String batteryJson() {
+        android.content.Intent i = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        float temp = -1; int level = -1; boolean charging = false; int thermal = -1;
+        if (i != null) {
+            temp = i.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -10) / 10f;
+            int l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            level = l < 0 ? -1 : Math.round(l * 100f / sc);
+            charging = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            if (pm != null) thermal = pm.getCurrentThermalStatus();
+        }
+        return "{\"temp\":" + temp + ",\"level\":" + level + ",\"charging\":" + charging + ",\"thermal\":" + thermal
+            + ",\"model\":\"" + (Build.MANUFACTURER + " " + Build.MODEL).replace("\"", "") + "\",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+    }
+
+    private void share(String csv) {
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(LogProvider.file(this));
+            o.write(csv.getBytes("UTF-8")); o.close();
+            android.net.Uri u = android.net.Uri.parse("content://" + LogProvider.AUTH + "/" + LogProvider.NAME);
+            android.content.Intent s = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            s.setType("text/csv"); s.putExtra(android.content.Intent.EXTRA_STREAM, u);
+            s.putExtra(android.content.Intent.EXTRA_SUBJECT, "Lawn Seasons heat log");
+            s.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(android.content.Intent.createChooser(s, "Lawn Seasons"));
+        } catch (Exception e) { /* nothing to share */ }
     }
 
     @SuppressWarnings("deprecation")

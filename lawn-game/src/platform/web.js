@@ -93,6 +93,7 @@
       else if (b === 'vibro') { settings.vibro = !settings.vibro; saveSettings(); buzz(30); }
       else if (b === 'saver') { settings.saver = !settings.saver; saveSettings(); buzz(15); }
       else if (b === 'setDone') menu.settings = null;
+      else if (b === 'shareLog') diag.share();
       hud.dirty = true; return;
     }
     if (game.modeName === 'treat') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
@@ -227,6 +228,36 @@
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
   if (Q.get('stick')) Object.assign(stick, { active: true, ox: W * 0.72, oy: H * 0.66, x: W * 0.72 + 14, y: H * 0.66 - 8 });
 
+  // ---- heat diagnostics: every 10 s one CSV line (scene, fps, frame cost, quality, saver,
+  // battery temperature, charge, thermal status) kept in localStorage; "Send heat log" in
+  // Settings shares it as a file. The battery numbers come from the Android shell (GameApp).
+  const diag = (() => {
+    const KEY = 'lawnseasons.heat.v1', MAX = 3000, HEAD = 'time,scene,fps,frame_ms,quality,saver,battery_c,charge,charging,thermal,session_min';
+    let lines = []; try { lines = (localStorage.getItem(KEY) || '').split('\n').filter(Boolean); } catch (e) { }
+    const bat = () => { try { return window.GameApp && GameApp.battery ? JSON.parse(GameApp.battery()) : null; } catch (e) { return null; } };
+    const t0 = Date.now(); let n = 0, work = 0, acc = 0;
+    const push = l => { lines.push(l); if (lines.length > MAX) lines = lines.slice(-MAX); try { localStorage.setItem(KEY, lines.join('\n')); } catch (e) { } };
+    const b0 = bat(); push('# start ' + new Date().toISOString() + ' ' + (b0 ? b0.model + ' sdk' + b0.sdk : navigator.userAgent.replace(/,/g, ' ')));
+    const scene = () => menu.title ? 'title' : menu.settings ? 'settings' : menu.open ? 'menu' : flow.paused ? 'overlay-' + (flow.overlay && flow.overlay.kind) : game.modeName === 'mow' ? 'mow-' + game.job.phase + (game.control === 'foot' ? '-foot' : '') : game.modeName;
+    return {
+      // called once per drawn frame with its wall time and its cost
+      frame(dt, ms) {
+        n++; work += ms; acc += dt;
+        if (acc < 10) return;
+        const b = bat() || {}, d = new Date(), v = x => x === undefined || x === null ? '' : x;
+        push([d.toTimeString().slice(0, 8), scene(), (n / acc).toFixed(1), (work / n).toFixed(1), qi, settings.saver ? 1 : 0, v(b.temp), v(b.level), b.charging ? 1 : 0, v(b.thermal), ((Date.now() - t0) / 60000).toFixed(1)].join(','));
+        n = 0; work = 0; acc = 0;
+      },
+      share() {
+        const csv = HEAD + '\n' + lines.join('\n') + '\n';
+        if (window.GameApp && GameApp.shareLog) { GameApp.shareLog(csv); return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'lawnseasons-heat-log.csv'; a.click();
+      },
+      get lines() { return lines; },
+    };
+  })();
+  window.__diag = diag;
+
   let last = performance.now(), frames = 0, fpsT = 0, wall = 0;
   window.__fps = 0;
   // frame pacing: 60 only while actually mowing with the saver off; menus, home, the yard
@@ -236,6 +267,7 @@
   function frame(now) {
     if (!fast() && !Q.get('shot') && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
     lastDraw = now;
+    const w0 = performance.now();
     const dt = Q.get('rec') ? 1 / 12 : Math.min(0.05, (now - last) / 1000); last = now; wall += dt;
     if (!Q.get('calfreeze')) flow.step(dt);
     menu.a = Math.max(0, Math.min(1, menu.a + (menu.open ? dt : -dt) * 5));
@@ -252,7 +284,7 @@
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
-    frames++; fpsT += dt;
+    frames++; fpsT += dt; diag.frame(dt, performance.now() - w0);
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;
       if (window.__fps < (fast() ? 42 : 24) && wall > 3 && qi < QUALITY.length - 1 && !Q.get('shot')) { qi++; resize(); }
