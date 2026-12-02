@@ -77,6 +77,9 @@ console.log('levelgen deterministic:', L1 === L2);
   { const h = new B.Game(5); h.load(5); let st = false; for (let i = 0; i < 600; i++) { h.job.load = 2; h.mower.v = 2; h.update(1 / 60, { steer: { x: 0, y: 20, mag: 1 } }); h.job.load = 2; if (h.job.stall) st = true; }
     for (let i = 0; i < 600; i++) { h.mower.v = 0; h.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); }
     console.log('heat stall', st, 'cooled', h.job.heat.toFixed(2), h.job.stall); if (!st || h.job.stall) ok = false; }
+  { const r = new B.Game(1); const base = r.offers()[0].base; r.rep = 5; const hi = r.offers()[0].base; r.rep = 1.5; const lo = r.offers()[0].base;
+    console.log('rep offers', lo, base, hi, 'rate perfect', B.reputation.rate({ flowers: 0, spills: 0, borrowed: 0, stalls: 0 }, true), 'rate bad', B.reputation.rate({ flowers: 5, spills: 1, borrowed: 0, stalls: 2 }, false));
+    if (!(lo < base && base < hi)) ok = false; }
   // colourings: recolour the rug twice and the bed once, walk up to the rug and see it offered
   g.goHome(0.5); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'bed');
   const pcStyle = B.modes.home.restyle(g, 'pc'), sofaStyle = B.modes.home.restyle(g, 'sofa');

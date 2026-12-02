@@ -1,0 +1,19 @@
+// core/reputation.js — how clients rate the gardener, and what the town thinks of them.
+// Each finished job gets 1..5 stars (late, trampled flowers, spills, a stalled engine cost
+// stars); the reputation is a slow running average that raises or lowers what clients
+// offer on the board (DESIGN 8b.4). Rust: `fn rate(job) -> u8`, `struct Reputation(f32)`.
+B.reputation = {
+  START: 4,
+  rate(job, onTime) {
+    let s = 5;
+    if (!onTime) s -= 1;
+    if (job.flowers > 0) s -= 1;
+    if (job.flowers > 3) s -= 1;
+    if (job.spills > 0 || job.borrowed > 0) s -= 1;
+    if (job.stalls > 0) s -= 1;
+    return Math.max(1, s);
+  },
+  add(g, stars) { g.rep = (g.rep == null ? this.START : g.rep) * 0.8 + stars * 0.2; return g.rep; },
+  // offers scale with reputation: 3 stars = -7.5%, 5 stars = +15%
+  factor(rep) { return B.math.clamp(0.85 + 0.075 * ((rep == null ? this.START : rep) - 3), 0.85, 1.15); },
+};

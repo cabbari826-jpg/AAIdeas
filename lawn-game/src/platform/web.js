@@ -192,7 +192,7 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.job.stars = +(Q.get('stars') || 4); game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
   if (Q.get('foot')) {
     const p = game.level.growth.patches[0];
@@ -280,7 +280,7 @@
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
-      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stall: !!game.job.stall,
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });

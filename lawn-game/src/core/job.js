@@ -29,7 +29,7 @@ B.modes.mow = {
     // it stalls until it has cooled to half (DESIGN 8b.1)
     const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3;
     j.heat = B.math.clamp((j.heat || 0) + dt * (busy ? (j.load - 1.15) * 0.16 + (j.turbo > 0 ? 0.1 : 0) : 0) - dt * (busy ? 0.015 : 0.08), 0, 1);
-    if (j.heat >= 1 && !j.stall) { j.stall = true; g.emit('stall'); }
+    if (j.heat >= 1 && !j.stall) { j.stall = true; j.stalls = (j.stalls || 0) + 1; g.emit('stall'); }
     if (j.stall && j.heat < 0.5) j.stall = false;
     const hot = j.stall ? 0 : j.heat > 0.8 ? 0.6 : 1;
     const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw * hot / (1 + 0.7 * (j.load - 1)) };
@@ -56,6 +56,7 @@ B.modes.mow = {
       if (g.day.frac >= 1) {
         j.phase = 'done'; j.doneT = 0; j.sunset = true;
         j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: 1, done: grass.progress });
+        j.stars = B.reputation.rate(j, false); B.reputation.add(g, j.stars);
         g.cal.money += j.payout.total; g.cal.today += j.payout.total; g.emit('done', { time: j.t, payout: j.payout, sunset: true });
       } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
@@ -64,6 +65,7 @@ B.modes.mow = {
       if (!left) {
         j.phase = 'done'; j.doneT = 0;
         j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: g.day.frac });
+        j.stars = B.reputation.rate(j, g.day.frac <= g.contract.deadline); B.reputation.add(g, j.stars);
         g.cal.money += j.payout.total; g.cal.today += j.payout.total;
         g.emit('done', { time: j.t, payout: j.payout });
       }

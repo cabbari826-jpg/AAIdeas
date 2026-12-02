@@ -10,6 +10,7 @@ core/camera.js
 core/sun.js
 core/calendar.js
 core/contract.js
+core/reputation.js
 core/economy.js
 core/job.js
 core/machine.js

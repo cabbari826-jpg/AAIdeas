@@ -154,7 +154,7 @@ B.Hud = class {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
@@ -235,7 +235,7 @@ B.Hud = class {
       const title = v.sunset ? this.S.sunset : this.S.done;
       const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8;   // buttons decide the width too
       const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32), rows = P.lines.length, rh = 11;
-      const chh = 52 + rows * rh + 16 + 30, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+      const chh = 52 + rows * rh + 16 + 30 + (v.stars ? 14 : 0), cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
       this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
       this.textC(t, sub, W / 2, cy + 34, 1, '#d6d2e6', null);
@@ -244,6 +244,10 @@ B.Hud = class {
       for (const l of P.lines) { this.money(t, l.id === 'partPay' ? this.S.partPay + l.pct + '%' : this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' || l.id === 'partPay' ? this.INK : '#b8d68a'), l.id !== 'pay' && l.id !== 'partPay'); y += rh; }
       t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
       this.money(t, this.S.total, P.total, lx, lw, y, '#f3dc9a', false);
+      if (v.stars) {   // the client's rating: five little stars, the earned ones gold
+        y += 14; this.text(t, this.S.rating, lx, y, 1, '#d6d2e6', null);
+        for (let i = 0; i < 5; i++) this.star(t, lx + lw - 6 - (4 - i) * 11, y + 3, i < v.stars ? '#f3c94a' : 'rgba(201,197,230,0.35)');
+      }
       // another job while the sun is still high, or home to the garage and the next day
       const by = cy + chh - bh - 10;
       if (v.canMore) {
@@ -319,6 +323,8 @@ B.Hud = class {
       this.disc(t, s.ox + dx, s.oy + dy, 7, 'rgba(244,241,230,0.8)');
     }
   }
+  // a 7x7 pixel star centred on x, y
+  star(t, x, y, c) { t.fillStyle = c; t.fillRect(x - 1, y - 3, 3, 2); t.fillRect(x - 3, y - 1, 7, 2); t.fillRect(x - 2, y + 1, 5, 1); t.fillRect(x - 3, y + 2, 2, 2); t.fillRect(x + 2, y + 2, 2, 2); }
   // a tiny tear-off calendar: red top, white page
   calIcon(t, x, y) { t.fillStyle = '#f4f1e6'; t.fillRect(x, y + 2, 8, 8); t.fillStyle = '#c8503c'; t.fillRect(x, y, 8, 3); t.fillStyle = '#2a2438'; t.fillRect(x + 2, y + 5, 4, 1); t.fillRect(x + 2, y + 7, 4, 1); }
   // the treat pouch: a little foil bag with a fish on it, torn open at the top
