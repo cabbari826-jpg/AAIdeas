@@ -28,7 +28,7 @@ B.modes.mow = {
     // engine heat: thick grass and the turbo warm it, easy grass and idling cool it; at the top
     // it stalls until it has cooled to half (DESIGN 8b.1)
     const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3;
-    j.heat = B.math.clamp((j.heat || 0) + dt * (busy ? (j.load - 1.15) * 0.16 + (j.turbo > 0 ? 0.1 : 0) : 0) - dt * (busy ? 0.015 : 0.08), 0, 1);
+    j.heat = B.math.clamp((j.heat || 0) + dt * (busy ? (j.load - 1) * 0.35 + (j.turbo > 0 ? 0.15 : 0) : 0) - dt * (busy ? 0.01 : 0.08), 0, 1);
     if (j.heat >= 1 && !j.stall) { j.stall = true; j.stalls = (j.stalls || 0) + 1; g.emit('stall'); }
     if (j.stall && j.heat < 0.5) j.stall = false;
     const hot = j.stall ? 0 : j.heat > 0.8 ? 0.6 : 1;
