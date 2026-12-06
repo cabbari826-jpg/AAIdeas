@@ -210,6 +210,7 @@
   if (Q.get('cans')) game.inv.cans = +Q.get('cans');
   if (Q.get('refuel')) game.pushMode('refuel');
   if (Q.get('turbo')) game.job.turbo = 6;
+  if (Q.get('heat')) { game.job.heat = +Q.get('heat'); game.job.stall = !!Q.get('stall'); }
   if (Q.get('day')) { game.cal.day = +Q.get('day'); game.load(seed); }
   if (Q.get('cal')) { flow.tear(); flow.overlay.t = +Q.get('cal'); }
   // #home=1 evening at the garage (#home=2 morning), #board=1 the morning board, #bill=1 the evening bill
@@ -232,7 +233,7 @@
   // battery temperature, charge, thermal status) kept in localStorage; "Send heat log" in
   // Settings shares it as a file. The battery numbers come from the Android shell (GameApp).
   const diag = (() => {
-    const KEY = 'lawnseasons.heat.v1', MAX = 3000, HEAD = 'time,scene,fps,frame_ms,quality,saver,battery_c,charge,charging,thermal,session_min';
+    const KEY = 'lawnseasons.heat.v1', MAX = 3000, HEAD = 'time,scene,fps,frame_ms,quality,saver,battery_c,charge,charging,thermal,session_min,engine_heat';
     let lines = []; try { lines = (localStorage.getItem(KEY) || '').split('\n').filter(Boolean); } catch (e) { }
     const bat = () => { try { return window.GameApp && GameApp.battery ? JSON.parse(GameApp.battery()) : null; } catch (e) { return null; } };
     const t0 = Date.now(); let n = 0, work = 0, acc = 0;
@@ -245,7 +246,7 @@
         n++; work += ms; acc += dt;
         if (acc < 10) return;
         const b = bat() || {}, d = new Date(), v = x => x === undefined || x === null ? '' : x;
-        push([d.toTimeString().slice(0, 8), scene(), (n / acc).toFixed(1), (work / n).toFixed(1), qi, settings.saver ? 1 : 0, v(b.temp), v(b.level), b.charging ? 1 : 0, v(b.thermal), ((Date.now() - t0) / 60000).toFixed(1)].join(','));
+        push([d.toTimeString().slice(0, 8), scene(), (n / acc).toFixed(1), (work / n).toFixed(1), qi, settings.saver ? 1 : 0, v(b.temp), v(b.level), b.charging ? 1 : 0, v(b.thermal), ((Date.now() - t0) / 60000).toFixed(1), (game.job.heat || 0).toFixed(2)].join(','));
         n = 0; work = 0; acc = 0;
       },
       share() {

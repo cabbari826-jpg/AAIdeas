@@ -74,9 +74,10 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('mower in the doorway -> near', g.near); if (g.near !== 'mount') ok = false;
   B.modes.yard.mount(g); g.goHome(0.5); g.mowerIn = 'home';
   // engine heat: a mower worked hard in thick grass stalls, then cools down
-  { const h = new B.Game(5); h.load(5); let st = false; for (let i = 0; i < 600; i++) { h.job.load = 2; h.mower.v = 2; h.update(1 / 60, { steer: { x: 0, y: 20, mag: 1 } }); h.job.load = 2; if (h.job.stall) st = true; }
-    for (let i = 0; i < 600; i++) { h.mower.v = 0; h.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); }
-    console.log('heat stall', st, 'cooled', h.job.heat.toFixed(2), h.job.stall); if (!st || h.job.stall) ok = false; }
+  { const h = new B.Game(7, { tall: true }); h.load(7); const p = h.level.growth.patches[0]; let st = false;
+    for (let i = 0; i < 60 * 20; i++) { const m = h.mower; h.update(1 / 60, { steer: { x: (p.x - m.x) * 5, y: (p.z - m.z) * 5, mag: 1 } }); if (h.job.stall) st = true; }
+    for (let i = 0; i < 60 * 15; i++) h.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+    console.log('heat: tall patch stalls', st, 'then cools', h.job.heat.toFixed(2), 'stalled', h.job.stall, 'tall left', h.grass.tallLeft); if (!st || h.job.stall) ok = false; }
   { const r = new B.Game(1); const base = r.offers()[0].base; r.rep = 5; const hi = r.offers()[0].base; r.rep = 1.5; const lo = r.offers()[0].base;
     console.log('rep offers', lo, base, hi, 'rate perfect', B.reputation.rate({ flowers: 0, spills: 0, borrowed: 0, stalls: 0 }, true), 'rate bad', B.reputation.rate({ flowers: 5, spills: 1, borrowed: 0, stalls: 2 }, false));
     if (!(lo < base && base < hi)) ok = false; }

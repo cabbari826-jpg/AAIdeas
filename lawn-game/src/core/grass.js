@@ -95,6 +95,7 @@ B.GrassField = class {
       if (this.cells[k] || this.cells[k + 2] || this.cells[k + 3] > maxA) continue;
       const [cx, cz] = this.center(i, j);
       if ((cx - x) ** 2 + (cz - z) ** 2 > rad * rad) continue;
+      if (this.cells[k + 3] > B.MOWER_MAX_H / B.GRASS_HMAX * 255) this.tallLeft--;   // the mower took tall grass itself
       this.cells[k] = 255; this.cells[k + 1] = stripe; n++;
       if (onCut && n % 2 === 0) onCut(cx, cz);
     }

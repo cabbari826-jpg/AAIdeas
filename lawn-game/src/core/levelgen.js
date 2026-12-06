@@ -75,7 +75,7 @@ B.levelgen = (() => {
     const la = r.range(0, 6.283);
     L.growth = { style, base: r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
     const tallLevel = opts.tall !== undefined ? opts.tall : r.chance(0.5);   // one patch grown as tall as a person
-    const np = r.int(1, 3);
+    const np = r.int(2, 4);   // medium patches on every lawn, sometimes one tall
     for (let i = 0, tries = 0; i < np && tries < 30; tries++) {
       const x = r.range(-hx + 2.5, hx - 2.5), z = r.range(-hz + 2.5, hz - 3), rad = r.range(1.2, 2.2);
       if (Math.hypot(x - L.start.x, z - L.start.z) > rad + 2) { L.growth.patches.push({ x, z, r: rad, h: tallLevel && i === 0 ? r.range(1.45, 1.7) : r.range(0.7, 0.9) }); i++; }

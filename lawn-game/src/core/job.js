@@ -23,22 +23,24 @@ B.modes.mow = {
     const pw = j.phase === 'play' ? B.machine.power(m) : 1;
     const onFoot = g.control === 'foot', none = { x: 0, y: 0, mag: 0 };
     // long grass is heavy work: slower, thirstier
-    const hh = grass.heightAt(m.x + m.fx * 0.6, m.z + m.fz * 0.6);
-    j.load = B.math.lerp(j.load || 1, Math.max(1, Math.min(2, hh / 0.45)), 1 - Math.exp(-dt * 5));
-    // engine heat: thick grass and the turbo warm it, easy grass and idling cool it; at the top
-    // it stalls until it has cooled to half (DESIGN 8b.1)
-    const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3;
-    j.heat = B.math.clamp((j.heat || 0) + dt * (busy ? (j.load - 1) * 0.35 + (j.turbo > 0 ? 0.15 : 0) : 0) - dt * (busy ? 0.01 : 0.08), 0, 1);
+    // sample just beyond the blade's reach (closer in it is already cut), across the deck
+    const ra = m.cutRadius + 0.3; let hh = 0;
+    for (const s of [-0.35, 0, 0.35]) hh = Math.max(hh, grass.heightAt(m.x + m.fx * ra + m.fz * s, m.z + m.fz * ra - m.fx * s));
+    j.load = B.math.lerp(j.load || 1, Math.max(1, Math.min(3.5, hh / 0.45)), 1 - Math.exp(-dt * 5));
+    // engine heat by grass height (DESIGN 8c): low grass none, medium warms, tall warms fast;
+    // the turbo adds to it; low grass and idling cool it. At the top it stalls until half cooled.
+    const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3, band = B.grassBand(hh);
+    j.band = busy ? band : 0;
+    const warm = busy ? [0, 0.12, 0.25][band] + (j.turbo > 0 ? 0.08 : 0) : 0;
+    j.heat = B.math.clamp((j.heat || 0) + dt * warm - dt * (warm > 0 ? 0 : busy ? 0.02 : 0.08), 0, 1);
     if (j.heat >= 1 && !j.stall) { j.stall = true; j.stalls = (j.stalls || 0) + 1; g.emit('stall'); }
     if (j.stall && j.heat < 0.5) j.stall = false;
     const hot = j.stall ? 0 : j.heat > 0.8 ? 0.6 : 1;
     const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw * hot / (1 + 0.7 * (j.load - 1)) };
     const px = m.x, pz = m.z;
     const hit = m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && pw > 0 && !onFoot);
-    // grass taller than the deck stops the mower like a wall
-    let tall = false;
-    for (const s of [-0.4, 0, 0.4]) if (grass.heightAt(m.x + m.fx * 0.62 + m.fz * s, m.z + m.fz * 0.62 - m.fx * s) > B.MOWER_MAX_H) tall = true;
-    if (tall) { m.x = px; m.z = pz; m.v = 0; if (j.tallHint <= 0) g.emit('tooTall'); j.tallHint = 3; }
+    // tall grass: the mower pushes through it, slowly and hot; a gentle hint that the scythe is easier
+    if (!onFoot && band === 2 && j.phase === 'play') { if (j.tallHint <= 0 && !j.tallTold) { g.emit('tooTall'); j.tallTold = true; } j.tallHint = 3; }
     j.tallHint = Math.max(0, j.tallHint - dt);
     // nitro: a short turbo; drinks fuel twice as fast
     j.turbo = Math.max(0, j.turbo - dt); m.boost = j.turbo > 0 ? 1.6 : 1;
@@ -49,7 +51,7 @@ B.modes.mow = {
     j.touching = hit;
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
-      if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip, B.MOWER_MAX_H);
+      if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
       // the sun has set: the day ends here, the client pays for what was done
