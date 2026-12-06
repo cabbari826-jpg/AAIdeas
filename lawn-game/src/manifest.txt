@@ -13,13 +13,16 @@ core/contract.js
 core/reputation.js
 core/economy.js
 core/job.js
+core/mowers.js
 core/machine.js
 core/furniture.js
+core/homes.js
 core/cat.js
 core/home.js
 core/yard.js
 core/board.js
 core/treat.js
+core/tune.js
 core/dayflow.js
 core/game.js
 render/palette.js
@@ -29,4 +32,5 @@ render/meshes.js
 render/renderer.js
 ui/strings.js
 ui/hud.js
+platform/sound.js
 platform/web.js

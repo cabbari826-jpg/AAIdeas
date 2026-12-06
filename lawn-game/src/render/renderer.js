@@ -9,7 +9,7 @@ B.Renderer = class {
       grass: this.compile(S.GRASS_VS, S.GRASS_FS), part: this.compile(S.PART_VS, S.PART_FS) };
     this.marks = this.tex(512, B.paint.paintMarks(512, 4242), gl.NEAREST);
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
-    this.mowerMeshes = { starter: this.upload(B.meshes.mower()), deluxe: this.upload(B.meshes.mowerDeluxe()) };
+    this.bodies = new Map();   // mower bodies by model + paint + stickers + spoiler + dirt step
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
     this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.legMesh = this.upload(B.meshes.walkerLeg()); this.armMesh = this.upload(B.meshes.walkerArm()); this.armsFwdMesh = this.upload(B.meshes.walkerArmsFwd()); this.scytheBackMesh = this.upload(B.meshes.scytheBack()); this.walkPh = 0; this.lastT = 0;
@@ -159,11 +159,14 @@ B.Renderer = class {
     if (!this.shadowSun || B.math.dot3(this.shadowSun, this.shadowDir) < 0.99995) {
       this.shadowSun = this.shadowDir; this.sunVP1 = this.sunVP(0, 0, 30, 45); this.staticShadowFrames = 0;
     }
-    this.mowerMesh = this.mowerMeshes[g.mower.model] || this.mowerMeshes.starter;
+    const L0 = g.mower.look || {}, bk = [g.mower.model, L0.paint | 0, L0.sticker | 0, L0.spoiler | 0, Math.round((L0.dirt || 0) * 4)].join();
+    if (!this.bodies.has(bk)) { if (this.bodies.size > 12) { for (const v of this.bodies.values()) this.free(v); this.bodies.clear(); } this.bodies.set(bk, this.upload(B.meshes.mowerBody(g.mower.model, L0))); }
+    this.mowerMesh = this.bodies.get(bk);
+    const pushing = g.control !== 'foot' && g.mower.kind === 'push';   // a walk-behind mower: the gardener walks behind it
     const m = g.mower, model = M.modelMat(m.x, 0, m.z, m.a);
     const fb = g.control === 'foot' ? g.walker : m;
     this.sunVP2 = this.sunVP((m.x + fb.x) / 2, (m.z + fb.z) / 2, 2.6 + Math.hypot(m.x - fb.x, m.z - fb.z) / 2, 12);
-    const onFoot = g.control === 'foot', w = g.walker;
+    const onFoot = g.control === 'foot' || pushing, w = g.walker;
     if (!onFoot) this.lastT = g.time;
     const items = [[this.mowerMesh, model]];
     let wModel = null, sModel = null;
@@ -174,10 +177,11 @@ B.Renderer = class {
       const sw = Math.sin(this.walkPh) * 0.55 * sp, bob = Math.abs(Math.cos(this.walkPh)) * 0.035 * sp;
       wModel = M.modelMat(w.x, bob, w.z, w.a);
       const limb = (px, py, pz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, px, py, pz, 1])); };
-      if (g.modeName !== 'treat') {   // in the treat close-up the gardener is the player's hand
-        const cutting = g.modeName === 'mow' && w.swing > 0, scythe = g.modeName === 'mow';
+      if (g.modeName !== 'treat' && g.modeName !== 'tune') {   // in the treat close-up the gardener is the player's hand
+        const cutting = g.modeName === 'mow' && w.swing > 0 && !pushing, scythe = g.modeName === 'mow' && !pushing;
         items.push([this.walkerMesh, wModel], [this.legMesh, limb(-0.1, 0.67, 0, sw)], [this.legMesh, limb(0.1, 0.67, 0, -sw)]);
-        if (cutting) {   // the scythe in both hands only while it is cutting tall grass
+        if (pushing) items.push([this.armsFwdMesh, wModel]);   // both hands on the handle
+        else if (cutting) {   // the scythe in both hands only while it is cutting tall grass
           sModel = M.modelMat(w.x, bob, w.z, w.a + Math.sin(w.swing * Math.PI) * 1.6 - 0.8);
           items.push([this.armsFwdMesh, wModel], [this.scytheMesh, sModel]);
         } else {
@@ -199,6 +203,7 @@ B.Renderer = class {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     const cam = g.camera, vp = M.mul(M.perspective(cam.fov, this.w / this.h, 0.5, 120), M.lookAt(cam.pos, cam.target, [0, 1, 0]));
+    this.vp = vp;   // kept so the HUD can pin a gauge beside something in the world
 
     this.bindCommon(P.ground, vp, g);
     gl.bindVertexArray(this.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.ground.n);

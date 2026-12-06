@@ -10,11 +10,15 @@ B.modes.mow = {
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
     g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
-    // the can is refilled (and paid for) in the evening; nitro is bought on the shopping list
-    g.mower.fuel = 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next();   // whatever was left in the tank
     g.contract = B.contract.make(g.level, g.grass, g.day);
     const o = g.opts.offer;   // the job was picked on the board: keep the terms it showed
     if (o) { g.contract.base = o.base; g.contract.deadlineId = o.deadlineId; g.contract.deadline = B.DEADLINES.find(d => d.id === o.deadlineId).frac; }
+    // today's machine: your own (or the rented one), or the client's (core/mowers.js)
+    const use = B.mowers.forJob(g, g.seed, o ? o.tool : 'own'); g.job.use = use; g.job.cond0 = use.cond;
+    B.mowers.apply(g.mower, use);
+    // the can is refilled (and paid for) in the evening; an electric one was charged overnight;
+    // a client's mower comes with a tank nearly full
+    g.mower.fuel = !g.mower.petrol ? 1 : use.own || use.rented ? 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next() : 0.85;
   },
   update(g, dt, input) {
     const j = g.job, m = g.mower, grass = g.grass;
@@ -31,9 +35,9 @@ B.modes.mow = {
     // the turbo adds to it; low grass and idling cool it. At the top it stalls until half cooled.
     const busy = !onFoot && j.phase === 'play' && Math.abs(m.v) > 0.3, band = B.grassBand(hh);
     j.band = busy ? band : 0;
-    const warm = busy ? [0, 0.12, 0.25][band] + (j.turbo > 0 ? 0.08 : 0) : 0;
+    const warm = busy ? ([0, 0.12, 0.25][band] + (j.turbo > 0 ? 0.08 : 0)) * (m.heatK || 1) : 0;
     j.heat = B.math.clamp((j.heat || 0) + dt * warm - dt * (warm > 0 ? 0 : busy ? 0.02 : 0.08), 0, 1);
-    if (j.heat >= 1 && !j.stall) { j.stall = true; j.stalls = (j.stalls || 0) + 1; g.emit('stall'); }
+    if (j.heat >= 1 && !j.stall) { j.stall = true; j.stalls = (j.stalls || 0) + 1; B.mowers.condition(m, Math.max(0, m.cond - 0.05)); g.emit('stall'); }
     if (j.stall && j.heat < 0.5) j.stall = false;
     const hot = j.stall ? 0 : j.heat > 0.8 ? 0.6 : 1;
     const steer = onFoot ? none : { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * pw * hot / (1 + 0.7 * (j.load - 1)) };
@@ -46,9 +50,13 @@ B.modes.mow = {
     j.turbo = Math.max(0, j.turbo - dt); m.boost = j.turbo > 0 ? 1.6 : 1;
     if (j.turbo > 0 && Math.abs(m.v) > 0.5 && g.rng.chance(0.5))
       g.particles.spawn(m.x - m.fx * 0.9, m.z - m.fz * 0.9, -m.fx * 2, -m.fz * 2, g.rng.chance(0.5) ? [0.55, 0.7, 0.95] : [0.95, 0.75, 0.45], 2);
-    if (j.phase === 'play' && !onFoot) B.machine.step(g, m, dt, j.load * (j.turbo > 0 ? 2 : 1));
+    if (j.phase === 'play' && !onFoot) B.machine.step(g, m, dt, j.load * (j.turbo > 0 ? 2 : 1) * (m.burn || 1));
+    // wear: thick grass, and knocking into things at speed (once per knock)
+    if (j.phase === 'play' && !onFoot) { const knock = !!hit && !j.touching && Math.abs(m.v) > 1; B.mowers.wear(m, busy ? dt : 0, busy ? band : 0, knock); if (knock) g.emit('knock'); }
+    // your own machine gets dirty while it cuts (the client's is their business)
+    if (busy && j.use && j.use.tool === 'own') g.gear.dirt = Math.min(1, g.gear.dirt + dt * 0.0015);
     if (onFoot) this.stepFoot(g, dt, input);
-    j.touching = hit;
+    j.touching = hit; B.mowers.behind(g);
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
       if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip);
@@ -57,23 +65,32 @@ B.modes.mow = {
       // the sun has set: the day ends here, the client pays for what was done
       if (g.day.frac >= 1) {
         j.phase = 'done'; j.doneT = 0; j.sunset = true;
-        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: 1, done: grass.progress });
-        j.stars = B.reputation.rate(j, false); B.reputation.add(g, j.stars);
-        g.cal.money += j.payout.total; g.cal.today += j.payout.total; g.emit('done', { time: j.t, payout: j.payout, sunset: true });
+        this.settle(g, 1, grass.progress); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
       } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
       if (!left) {
         j.phase = 'done'; j.doneT = 0;
-        j.payout = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac: g.day.frac });
-        j.stars = B.reputation.rate(j, g.day.frac <= g.contract.deadline); B.reputation.add(g, j.stars);
-        g.cal.money += j.payout.total; g.cal.today += j.payout.total;
+        this.settle(g, g.day.frac);
         g.emit('done', { time: j.t, payout: j.payout });
       }
     } else j.doneT += dt;
   },
   overview(g) { return g.job.phase !== 'play'; },
+  // the client pays: the contract, then a fine for damage to a mower that is not yours,
+  // a little extra for turning up with a clean shiny machine; the rating; your machine's state
+  settle(g, endFrac, done) {
+    const j = g.job, m = g.mower, u = j.use || { tool: 'own', own: true };
+    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done });
+    j.damage = Math.max(0, (j.cond0 == null ? m.cond : j.cond0) - m.cond);
+    if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
+    if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
+    j.payout = P;
+    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars);
+    if (u.own) g.gear.cond = m.cond;   // the rental is repaired by the hire shop (you paid the fine)
+    g.cal.money += P.total; g.cal.today += P.total; g.monthEarned = (g.monthEarned || 0) + Math.max(0, P.total);
+  },
   // on foot: walk; walking into tall grass swings the scythe and lays it down
   stepFoot(g, dt, input) {
     const w = g.walker, grass = g.grass;
@@ -102,9 +119,14 @@ B.modes.mow = {
   },
   mount(g) { g.control = 'mower'; g.emit('mount'); },
   // fuel is limited: cans you brought, then (gently) the client's own can for a fee
-  canRefuel(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.fuel < 0.95 && g.inv.cans > 0; },
-  canBorrow(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.fuel <= 0 && g.inv.cans <= 0; },
-  borrow(g) { g.inv.cans++; g.job.borrowed++; g.emit('borrow'); },
+  canRefuel(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.petrol !== false && g.mower.fuel < 0.95 && g.inv.cans > 0; },
+  canBorrow(g) { return g.modeName === 'mow' && g.job.phase === 'play' && g.mower.fuel <= 0 && (g.inv.cans <= 0 || g.mower.petrol === false); },
+  // petrol: the client's can (then the pouring minigame); electric: the client's socket, charged at once
+  borrow(g) {
+    g.job.borrowed++; g.emit('borrow');
+    if (g.mower.petrol === false) { g.mower.fuel = 0.7; return false; }
+    g.inv.cans++; return true;
+  },
   nitro(g) {
     if (g.inv.nitro <= 0 || g.job.turbo > 0 || g.control !== 'mower' || g.mower.fuel <= 0) return false;
     g.inv.nitro--; g.job.turbo = 6; g.emit('turbo'); return true;

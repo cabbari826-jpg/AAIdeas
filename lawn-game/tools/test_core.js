@@ -35,7 +35,7 @@ console.log('levelgen deterministic:', L1 === L2);
   g.cal.money = 30; const rugOk = B.modes.home.buy(g, 'rug'), pcOk = B.modes.home.buy(g, 'pc');
   console.log('buy rug', rugOk, 'pc', pcOk, 'money', g.cal.money, 'owned', g.owned.join(','));
   if (!rugOk || pcOk || g.cal.money !== 10) ok = false;
-  g.cal.money = 30;
+  g.cal.money = 45;   // the tractor's hire is on the bill too
   f.endDay(); f.tick('treat'); const nitroOk = f.tick('nitro');
   console.log('ticked', f.overlay.bill.ticked.join(','), 'nitro allowed', nitroOk, 'balance', f.overlay.bill.balance);
   const bal = f.overlay.bill.balance; f.tear(); if (g.inv.treats !== 1 || g.cal.money !== bal) ok = false;
@@ -81,6 +81,26 @@ console.log('levelgen deterministic:', L1 === L2);
   { const r = new B.Game(1); const base = r.offers()[0].base; r.rep = 5; const hi = r.offers()[0].base; r.rep = 1.5; const lo = r.offers()[0].base;
     console.log('rep offers', lo, base, hi, 'rate perfect', B.reputation.rate({ flowers: 0, spills: 0, borrowed: 0, stalls: 0 }, true), 'rate bad', B.reputation.rate({ flowers: 5, spills: 1, borrowed: 0, stalls: 2 }, false));
     if (!(lo < base && base < hi)) ok = false; }
+  // refuel: a hand that keeps the can level fills more than one that lets it sway
+  { const fill = steady => { const q = new B.Game(3); q.load(3); q.inv.cans = 1; q.mower.fuel = 0.2; q.pushMode('refuel'); let u = 0.5;
+      for (let i = 0; i < 60 * 8 && q.modeName === 'refuel'; i++) { const r = q.refuel; if (steady && r) u = (r.u0 == null ? 0.5 : r.u0) - r.sway / 3.2; q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, point: { u, v: 0.5 } }); }
+      return q.mower.fuel; };
+    const a = fill(true), b = fill(false); console.log('refuel steady', a.toFixed(2), 'swaying', b.toFixed(2)); if (!(a > b + 0.05 && a > 0.75)) ok = false; }
+  // mowers: a client's push mower knocked about costs a fine; the market; tuning; electric bill
+  { const q = new B.Game(4); q.opts = { offer: { tool: 'clientPush', base: 60, deadlineId: 'evening', seed: 4 } }; q.load(4);
+    const m = q.mower; console.log('client mower', m.model, m.kind, 'speed', m.maxSpeed.toFixed(2), 'cut', m.cutRadius);
+    B.mowers.condition(m, m.cond - 0.1); B.modes.mow.settle(q, 0.5);
+    const fine = q.job.payout.lines.find(l => l.id === 'damage'); console.log('fine', fine && fine.v, 'stars', q.job.stars);
+    if (m.kind !== 'push' || !fine || fine.v >= 0) ok = false;
+    q.cal.money = 200; q.flow.goHome(); q.flow.openMarket(); const L = q.flow.overlay.list, ei = L.findIndex(l => l.id === 'electric' && !l.used);
+    const bought = q.flow.buyMower(ei); console.log('bought electric', bought, 'gear', q.gear.id, q.gear.rented, 'money', q.cal.money, 'home mower', q.mower.model);
+    if (!bought || q.gear.id !== 'electric' || q.gear.rented || q.mower.model !== 'electric') ok = false;
+    const lines = q.endDay().lines.map(l => l.id); console.log('bill with electric', lines.join(',')); if (!lines.includes('power') || lines.includes('mowerRent')) ok = false;
+    q.flow.overlay = null; q.gear.dirt = 0.6; B.modes.home.garage(q); const st = B.modes.tune.act(q, 'sticker'), pn = B.modes.tune.act(q, 'paint');
+    B.modes.tune.act(q, 'wash'); for (let i = 0; i < 400 && q.gear.dirt > 0; i++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, point: { u: 0.5 + 0.1 * Math.sin(i * 0.5), v: 0.5 } });
+    console.log('tune sticker', st, q.gear.sticker, 'paint', pn, q.gear.paint, 'dirt after wash', q.gear.dirt.toFixed(2), 'money', q.cal.money);
+    if (!st || q.gear.paint !== 1 || q.gear.dirt > 0.02) ok = false;
+    B.modes.tune.leave(q); const sold = q.flow.openMarket() || q.flow.sellMower(); console.log('sold', sold, 'gear', q.gear.id, q.gear.rented); if (!q.gear.rented) ok = false; }
   // colourings: recolour the rug twice and the bed once, walk up to the rug and see it offered
   g.goHome(0.5); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'rug'); B.modes.home.restyle(g, 'bed');
   const pcStyle = B.modes.home.restyle(g, 'pc'), sofaStyle = B.modes.home.restyle(g, 'sofa');
@@ -94,6 +114,23 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('restored yard cut', g2.grass.cut, '(was', cutNext + ')', 'doors', JSON.stringify(g2.doors));
   if (g2.grass.cut !== cutNext || !g2.doors.entry) ok = false;
   g2.goHome(0.5); console.log('restored style', JSON.stringify(g2.level.home.style)); if (g2.level.home.style.rug !== 2) ok = false;
+  // the cat's food: walk to the empty bowl, fill it by hand, the cat comes and eats
+  { const q = new B.Game(7); q.goHome(0.5); q.bowl = 'empty'; B.modes.home.rebuild(q); const b = B.modes.home.bowl(q), n0 = q.inv.catFood;
+    q.walker.place(b.x - 0.45, b.z + 0.2, 0); q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); const nr = q.near;
+    const fed = B.modes.home.feed(q); let t = 0; for (; t < 60 * 60 && q.bowl !== 'eaten'; t++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+    console.log('cat food near', nr, 'fed', fed, 'bag', n0, '->', q.inv.catFood, 'bowl', q.bowl, 'after', (t / 60).toFixed(1) + 's');
+    if (nr !== 'feed' || !fed || q.inv.catFood !== n0 - 1 || q.bowl !== 'eaten') ok = false;
+    // month end: rent and a tenth of the month's earnings in tax
+    while (q.cal.date.dom !== B.MONTH_DAYS[q.cal.date.month]) q.cal.day++;
+    q.monthEarned = 400; const bill = q.endDay(), tx = bill.lines.find(l => l.id === 'tax');
+    console.log('month-end bill', bill.lines.map(l => l.id + ' ' + l.v).join(', ')); if (!tx || tx.v !== -40 || !bill.lines.find(l => l.id === 'rent')) ok = false;
+    }
+  // moving house: the fee, the new rent on the month's bill, an earlier morning
+  { const q = new B.Game(9); q.goHome(0.5); q.cal.money = 100; const no = B.homes.move(q, 1); q.cal.money = 500; const yes = B.homes.move(q, 1);
+    q.goHome(0.5); const tier = q.level.home.tier; while (q.cal.date.dom !== B.MONTH_DAYS[q.cal.date.month]) q.cal.day++;
+    const rent = q.endDay().lines.find(l => l.id === 'rent'); q.nextMorning(); const down = B.homes.move(q, 0);
+    console.log('move poor', no, 'move', yes, 'money', q.cal.money, 'tier', tier, 'rent', rent && rent.v, 'wake', q.day.frac.toFixed(3), 'down', down, q.home);
+    if (no || !yes || tier !== 1 || !rent || rent.v !== -200 || q.day.frac > 0.04 || !down || q.home !== 0) ok = false; }
   g.goHome(0.06);
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
   if (g.cal.day !== 32 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;

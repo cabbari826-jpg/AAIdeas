@@ -20,7 +20,8 @@ B.Cat = class {
     if (this.t <= 0) {
       // a cat's choice: mostly sit, sometimes stroll, often come to say hello
       const k = r.next();
-      if (home.bed && r.next() < (home.winter ? 0.7 : 0.2)) { this.state = 'toBed'; this.t = 8; }
+      if ((home.food || home.hungry) && r.next() < 0.85) { this.state = 'bowl'; this.t = 10; }   // supper first
+      else if (home.bed && r.next() < (home.winter ? 0.7 : 0.2)) { this.state = 'toBed'; this.t = 8; }
       else if (dp < 4 && k < 0.45) { this.state = 'come'; this.t = 4; }
       else if (k < 0.75) { this.state = 'walk'; this.t = r.range(2, 4); this.tx = r.range(-lawn.hx + 1, lawn.hx - 1); this.tz = r.range(-lawn.hz + 0.6, lawn.hz - 0.6); }
       else { this.state = 'sit'; this.t = r.range(2, 5); }
@@ -28,6 +29,11 @@ B.Cat = class {
     let tx = this.tx, tz = this.tz, speed = 0;
     if (this.state === 'toBed') { tx = home.bed.x; tz = home.bed.z; const db = Math.hypot(tx - this.x, tz - this.z); speed = db > 0.12 ? 0.8 : 0;
       if (!speed) { this.state = 'sleep'; this.t = r.range(12, 30); this.x = tx; this.z = tz; this.a = 1.2; } }
+    if (this.state === 'bowl' && home.bowl) {   // to the bowl: eat if there is food, else sit there and wait
+      tx = home.bowl.x; tz = home.bowl.z + 0.38; const db = Math.hypot(tx - this.x, tz - this.z); speed = db > 0.12 ? 0.9 : 0;
+      if (!speed) { this.a = Math.PI; if (home.food) { this.eat = 3; this.ate = true; this.state = 'sit'; this.t = 4; } else { this.state = 'waitBowl'; this.t = r.range(5, 9); } }
+    }
+    if (this.state === 'waitBowl') { this.a = Math.PI; if (home.food) { this.state = 'bowl'; } else if (r.next() < dt * 0.12) this.meow = true; }
     if (this.state === 'come') { tx = who.x; tz = who.z; speed = dp > 0.75 ? 1.1 : 0; if (dp <= 0.75) { this.state = 'sit'; this.t = r.range(3, 6); } }
     else if (this.state === 'walk') { speed = Math.hypot(tx - this.x, tz - this.z) > 0.2 ? 0.7 : 0; if (!speed) { this.state = 'sit'; this.t = r.range(2, 5); } }
     if (speed > 0) {

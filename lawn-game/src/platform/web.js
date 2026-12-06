@@ -13,7 +13,9 @@
   const sysLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
   const lang = (Q.get('lang') || settings.lang || (['az', 'ru', 'en'].includes(sysLang) ? sysLang : 'en')).slice(0, 2).toLowerCase();
   if (settings.vibro === undefined) settings.vibro = true;
-  if (settings.saver === undefined) settings.saver = true;   // 30 frames a second: a cool phone over a long cozy session
+  if (settings.saver === undefined) settings.saver = true;
+  if (settings.sound === undefined) settings.sound = true;
+  const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
   const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
@@ -60,8 +62,10 @@
       game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
-  window.__back = () => { if (menu.settings) { menu.settings = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
-  window.__pause = () => { if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
+  window.__back = () => { if (menu.settings) { menu.settings = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  window.__resume = () => sound.resume(); if (Q.get('shot')) window.__snd = sound;
+  document.addEventListener('visibilitychange', () => document.hidden ? sound.pause() : sound.resume());
+  window.__pause = () => { sound.pause(); if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
   const paused = () => menu.open || menu.a > 0 || flow.paused;
   // the main menu plays a demo level behind itself; the autopilot mows it
   let pilot = null, demoSeed = 100, playSeed = seed;
@@ -88,15 +92,23 @@
   ui.addEventListener('pointerdown', e => {
     const [x, y] = toUI(e);
     const b = hud.hit(x, y);
+    sound.unlock(); if (b) sound.play('click');
     if (menu.settings) {   // the settings card sits over everything until "Done"
       if (b && b.startsWith('lang_')) { settings.lang = b.slice(5); hud.S = B.pickStrings(settings.lang); saveSettings(); }
       else if (b === 'vibro') { settings.vibro = !settings.vibro; saveSettings(); buzz(30); }
       else if (b === 'saver') { settings.saver = !settings.saver; saveSettings(); buzz(15); }
+      else if (b === 'sound') { settings.sound = !settings.sound; sound.setOn(settings.sound); saveSettings(); }
       else if (b === 'setDone') menu.settings = null;
       else if (b === 'shareLog') diag.share();
       hud.dirty = true; return;
     }
-    if (game.modeName === 'treat') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
+    if (game.modeName === 'tune') {   // the garage: rows of buttons, and rubbing the mower while washing
+      if (b === 'tuneDone') B.modes.tune.leave(game);
+      else if (b && b.startsWith('tune_')) { if (B.modes.tune.act(game, b.slice(5))) buzz(15); }
+      else { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } }
+      hud.dirty = true; return;
+    }
+    if (game.modeName === 'treat' || game.modeName === 'refuel') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
     if (menu.title) {
       menu.toast = null;
       if (b === 'cont' && loadGame()) leaveTitle();
@@ -113,11 +125,19 @@
       else if (b && b.startsWith('tick_')) { if (flow.tick(b.slice(5))) buzz(10); }
       else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
       else if (b === 'stay') flow.stayHome();
+      else if (b && b.startsWith('mkBuy')) { if (flow.buyMower(+b.slice(5))) buzz(40); }
+      else if (b === 'mkSell') { if (flow.sellMower()) buzz(30); }
+      else if (b === 'mkClose') flow.closeMarket();
+      else if (b && b.startsWith('mkTab_')) flow.marketTab(b.slice(6));
+      else if (b && b.startsWith('mkMove')) { if (flow.moveHome(+b.slice(6))) buzz(60); }
       else if (b === 'home') { flow.goHome(); moved = false; }
       seed = game.seed; hud.dirty = true; return;
     }
     if (b === 'more' || b === 'ctx_board') { stick.active = false; flow.openBoard(b === 'more' ? 'more' : 'wall'); hud.dirty = true; return; }
     if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
+    if (b === 'ctx_feed') { if (B.modes.home.feed(game)) buzz(20); hud.dirty = true; return; }
+    if (b === 'ctx_market') { stick.active = false; flow.openMarket(); hud.dirty = true; return; }
+    if (b === 'ctx_garage') { stick.active = false; B.modes.home.garage(game); hud.dirty = true; return; }
     if (b === 'ctx_calendar') { stick.active = false; flow.endDay(); hud.dirty = true; return; }
     if (b === 'ctx_style' && game.near) { if (B.modes.home.restyle(game, game.near.slice(6))) buzz(12); hud.dirty = true; return; }
     if (b === 'ctx_buy' && game.near) { if (B.modes.home.buy(game, game.near.slice(4))) buzz(30); hud.dirty = true; return; }
@@ -129,7 +149,7 @@
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
     if (b === 'nitro') { B.modes.mow.nitro(game); hud.dirty = true; return; }
-    if (b === 'borrow') { B.modes.mow.borrow(game); stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
+    if (b === 'borrow') { if (B.modes.mow.borrow(game)) game.pushMode('refuel'); stick.active = false; hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
     const walking = game.modeName === 'home' || game.modeName === 'yard' || (game.modeName === 'mow' && game.job.phase === 'play');
@@ -138,7 +158,7 @@
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
   });
   ui.addEventListener('pointermove', e => {
-    if (game.modeName === 'treat' && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
+    if ((game.modeName === 'treat' || game.modeName === 'refuel' || game.modeName === 'tune') && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
     if (!stick.active || e.pointerId !== stick.id) return;
     const [x, y] = toUI(e); stick.x = x; stick.y = y;
     const dx = x - stick.ox, dy = y - stick.oy, l = Math.hypot(dx, dy);
@@ -166,6 +186,7 @@
   function handleEvents() {
     if (menu.title) { game.drainEvents(); return; }
     for (const e of game.drainEvents()) {
+      sound.play(e.type);
       if (e.type === 'milestone') buzz(12);
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
       else if (e.type === 'finishing') hud.dirty = true;
@@ -215,11 +236,17 @@
   if (Q.get('cal')) { flow.tear(); flow.overlay.t = +Q.get('cal'); }
   // #home=1 evening at the garage (#home=2 morning), #board=1 the morning board, #bill=1 the evening bill
   if (Q.get('style')) for (const kv of Q.get('style').split(',')) game.style[kv.replace(/\d+$/, '')] = +kv.match(/\d+$/)[0];   // #style=bed2,rug1
+  // #gear=deluxe&paint=2&sticker=2&spoiler=1&engine=1&dirt=0.5&cond=0.7 your own machine; #tool=clientPush the job's mower
+  if (Q.get('gear')) { game.gear = Object.assign(B.mowers.fresh(Q.get('gear'), +(Q.get('cond') || 1)), { paint: +(Q.get('paint') || 0), sticker: +(Q.get('sticker') || 0), spoiler: +(Q.get('spoiler') || 0), engine: +(Q.get('engine') || 0), dirt: +(Q.get('dirt') || 0) }); if (!Q.get('home') && !Q.get('yard')) game.load(game.seed); }
+  if (Q.get('tool')) { game.opts.offer = { tool: Q.get('tool'), base: 60, deadlineId: 'evening' }; game.load(game.seed); }
+  if (Q.get('tier')) game.home = +Q.get('tier');
   if (Q.get('own')) for (const id of Q.get('own').split(',')) if (!game.owned.includes(id)) game.owned.push(id);
-  if (Q.get('home')) { if (Q.get('earned')) { game.cal.money += +Q.get('earned'); game.cal.today = +Q.get('earned'); game.inv.cans = 0; } game.goHome(Q.get('home') === '2' ? 0.06 : 0.88); moved = !!Q.get('moved'); }
+  if (Q.get('home')) { if (Q.get('earned')) { game.cal.money += +Q.get('earned'); game.cal.today = +Q.get('earned'); game.monthEarned = +Q.get('earned'); game.inv.cans = 0; } game.goHome(Q.get('home') === '2' ? 0.06 : 0.88); moved = !!Q.get('moved'); }
   if (Q.get('wx')) { game.walker.place(+Q.get('wx'), +Q.get('wz'), +(Q.get('wa') || Math.PI)); game.camera.snap(game.walker.x, game.walker.z); }
   if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }
   if (Q.get('purr')) B.modes.home.pet(game);
+  if (Q.get('market')) flow.openMarket(Q.get('market') === 'homes' ? 'homes' : 'mowers');
+  if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); }
   if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }
@@ -264,6 +291,9 @@
   // frame pacing: 60 only while actually mowing with the saver off; menus, home, the yard
   // and overlays run at 30 (half the GPU work, a cooler phone)
   let lastDraw = 0;
+  // a world point on the HUD canvas (column-major view-projection from the last frame)
+  const toHud = (x, y, z) => { const m = renderer.vp; if (!m) return null; const w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w <= 0) return null;
+    return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * W, (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * H]; };
   const fast = () => !settings.saver && !paused() && !menu.title && game.modeName === 'mow' && game.job.phase === 'play';
   function frame(now) {
     if (!fast() && !Q.get('shot') && now - lastDraw < 30) { requestAnimationFrame(frame); return; }
@@ -277,14 +307,16 @@
       if (pilot.i >= pilot.pts.length || game.job.phase === 'done' && game.job.doneT > 3) { demoSeed++; game.load(demoSeed); pilot = new B.Autopilot(game.level); }
       game.update(dt, { steer: pilot.steer(game.mower, dt) }); readInput();
     } else if (!paused()) game.update(dt, readInput()); else readInput();
-    handleEvents();
+    handleEvents(); sound.frame(game, dt, menu.title || paused());
     renderer.render(game, QUALITY[qi][1]);
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, money: game.cal.money, season: game.cal.season, moved,
-      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, point, hold: holding,
+      tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine') } : null,
+      home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
+      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
     frames++; fpsT += dt; diag.frame(dt, performance.now() - w0);
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;

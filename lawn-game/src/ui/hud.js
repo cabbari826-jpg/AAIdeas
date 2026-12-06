@@ -154,8 +154,8 @@ B.Hud = class {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1].join();
-    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel') return;
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
+    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
@@ -164,6 +164,8 @@ B.Hud = class {
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
+    if (v.marketUI) { this.drawMarket(t, v, W, H); return; }
+    if (v.mode === 'tune' && v.tuneUI) { this.drawTune(t, v, W, H); return; }
     if (v.mode === 'treat' && v.treatGame) { this.drawTreat(t, v, W, H); return; }
     if (v.mode === 'home' || v.mode === 'yard') { this.drawHome(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
@@ -200,9 +202,9 @@ B.Hud = class {
     if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
     // engine thermometer beside the mower, only while the engine is warm; red at the top
     if (v.mode === 'mow' && v.phase === 'play' && !v.foot && v.heat > 0.15) {
-      const bx = Math.round(W / 2 + 40), bh = 34, by = Math.round(H * 0.5), f = Math.round(bh * v.heat);
-      t.fillStyle = 'rgba(26,24,42,0.8)'; t.fillRect(bx - 1, by - 1, 6, bh + 2); this.disc(t, bx + 2, by + bh + 3, 4, v.heat > 0.8 ? '#d8553f' : '#e2b84a');
-      t.fillStyle = v.stall && (v.wall * 3 | 0) % 2 ? '#f3dc9a' : v.heat > 0.8 ? '#d8553f' : '#e2b84a'; t.fillRect(bx, by + bh - f, 4, f);
+      const P = v.mowerUI, bh = 18, bx = Math.round(P ? Math.min(W - 8, P[0] + 18) : W / 2 + 34), by = Math.round(P ? Math.max(4, P[1] - bh / 2) : H * 0.56), f = Math.round(bh * v.heat), c = v.heat > 0.8 ? '#d8553f' : '#e2b84a';
+      t.fillStyle = 'rgba(26,24,42,0.8)'; t.fillRect(bx - 1, by - 1, 4, bh + 2); this.disc(t, bx + 1, by + bh + 2, 3, 'rgba(26,24,42,0.8)'); this.disc(t, bx + 1, by + bh + 2, 2, c);
+      t.fillStyle = v.stall && (v.wall * 3 | 0) % 2 ? '#f3dc9a' : c; t.fillRect(bx, by + bh - f, 2, f);
       if (v.stall) this.textC(t, this.S.stall, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
     // an empty tank says so in the middle and points at the gauge
@@ -213,8 +215,9 @@ B.Hud = class {
     }
     // on foot / off the mower: one context button at the bottom centre
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
-      if (v.ctx === 'dismount') this.button(t, 'dismount', this.S.getOff, W / 2, H - 38, 96, true);
-      else if (v.ctx === 'mount') this.button(t, 'mount', this.S.getOn, W / 2, H - 38, 96, true);
+      const push = v.kind === 'push', off = push ? this.S.letGo : this.S.getOff, on = push ? this.S.takeMower : this.S.getOn;
+      if (v.ctx === 'dismount') this.button(t, 'dismount', off, W / 2, H - 38, Math.max(96, this.textW(off, 1) + 20), true);
+      else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
       if (v.showHint) { }
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
@@ -222,7 +225,7 @@ B.Hud = class {
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint && !v.stall && !v.tallHint) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
+    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel') this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
@@ -284,9 +287,13 @@ B.Hud = class {
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
-    const label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'cat' ? S.pet : near === 'mount' ? S.getOn : near === 'getOff' ? S.getOff
+    const push = v.kind === 'push', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
-    if (near === 'cat' && v.inv && v.inv.treats > 0) {   // two equal buttons: pet, or give a treat
+    if (near === 'mount' && v.gear && !v.gear.rented && v.mode === 'home') {   // your own mower: ride it, or the garage close-up
+      const l1 = push ? S.takeMower : S.getOn, bw = Math.max(96, this.textW(l1, 1) + 20, this.textW(S.garage, 1) + 20);
+      this.button(t, 'ctx_mount', l1, W / 2 - bw / 2 - 4, H - 38, bw, false);
+      this.button(t, 'ctx_garage', S.garage, W / 2 + bw / 2 + 4, H - 38, bw, true);
+    } else if (near === 'cat' && v.inv && v.inv.treats > 0) {   // two equal buttons: pet, or give a treat
       const t2 = S.treatBtn + ' x' + v.inv.treats, bw = Math.max(96, this.textW(t2, 1) + 20, this.textW(S.pet, 1) + 20);
       this.button(t, 'ctx_cat', S.pet, W / 2 - bw / 2 - 4, H - 38, bw, false);
       this.button(t, 'ctx_treat', t2, W / 2 + bw / 2 + 4, H - 38, bw, true);
@@ -315,6 +322,7 @@ B.Hud = class {
       this.coin(t, bx + bw - 15, by + 7);
       if (can) this.buttons.push({ id: 'ctx_buy', x: bx, y: by, w: bw, h: 20 });
     }
+    else if (near === 'noFood') this.textC(t, S.noFood, W / 2, H - 30, 1, '#e8a48c', this.SHADE);
     else if (!v.moved) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
@@ -388,6 +396,7 @@ B.Hud = class {
       const tags = [];
       if (o.tight) tags.push([S.tightTag, '#b8524a']);
       if (o.rush) tags.push([S.rushTag, '#c08a2a']);
+      if (o.tool && o.tool !== 'own') tags.push([o.tool === 'clientPush' ? S.clientPush : S.clientRide, '#3f6a8a']);   // the client's own mower
       if (o.tall) tags.push([S.scytheTag, '#5a7a3a']);
       for (const [tg, col] of tags.slice(0, 2)) { this.textC(t, tg, cx, yy + 1, 1, col, null); yy += 11; }
       this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
@@ -395,12 +404,137 @@ B.Hud = class {
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
     this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, false);
   }
+  // a condition bar: green to red, 30 px
+  condBar(t, x, y, c) {
+    const w = 30; t.fillStyle = 'rgba(42,36,56,0.25)'; t.fillRect(x, y, w, 4);
+    t.fillStyle = c > 0.7 ? '#7fb35a' : c > 0.45 ? '#e2b84a' : '#d8553f'; t.fillRect(x, y, Math.round(w * c), 4);
+  }
+  // a tiny mower pictogram: a ride-on or a walk-behind, in its paint
+  mowerIcon(t, x, y, id, paint = 0) {
+    const P = B.PAINTS[paint].map(c => 'rgb(' + c.map(k => Math.round(k * 255)).join(',') + ')'), push = B.mowers.spec(id).kind === 'push';
+    t.fillStyle = '#2a2438';
+    if (push) { t.fillRect(x + 1, y + 7, 3, 3); t.fillRect(x + 8, y + 7, 3, 3); t.fillStyle = P[0]; t.fillRect(x, y + 4, 12, 4); t.fillStyle = '#2a2438'; t.fillRect(x + 11, y, 1, 5); t.fillRect(x + 9, y, 3, 1); }
+    else { t.fillRect(x, y + 6, 4, 4); t.fillRect(x + 10, y + 7, 3, 3); t.fillStyle = P[0]; t.fillRect(x + 1, y + 3, 12, 4); t.fillStyle = P[1]; t.fillRect(x + 8, y + 2, 5, 2); t.fillStyle = '#2a2438'; t.fillRect(x + 2, y, 3, 3); }
+  }
+  // the classifieds: your machine (or the rental) on top, then new and used mowers to buy
+  drawMarket(t, v, W, H) {
+    if (v.marketUI.tab === 'homes') { this.drawHomes(t, v, W, H); return; }
+    const S = this.S, o = v.marketUI, G = v.gear, ink = '#3b3050', dim = '#8a7f88', list = o.list;
+    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    const rh = 14, cw = 340, chh = 24 + 22 + list.length * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
+    t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
+    t.fillStyle = '#d9cfb6'; for (let yy = cy + 46; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);   // newsprint
+    this.marketTabs(t, v, W, cy);
+    t.fillStyle = '#3b3050'; t.fillRect(cx + 8, cy + 18, cw - 16, 1);
+    // yours (or the hire shop's) on top
+    let y = cy + 24; t.fillStyle = '#e4dbc2'; t.fillRect(cx + 8, y - 2, cw - 16, 18);
+    this.mowerIcon(t, cx + 14, y + 1, G.id, G.paint);
+    this.text(t, S.mowerNames[G.id], cx + 32, y + 4, 1, ink, null);
+    const nx = cx + 32 + this.textW(S.mowerNames[G.id], 1) + 8;
+    if (G.rented) this.text(t, S.rented + ' ' + o.rent + ' ' + S.perDay, nx, y + 4, 1, dim, null);
+    else {
+      this.condBar(t, nx, y + 6, G.cond);
+      const lb = S.sell + ' ' + o.value, bw = this.textW(lb, 1) + 26, bx = cx + cw - 12 - bw;
+      this.panel(t, bx, y - 1, bw, 15, 'rgba(255,255,255,0.5)', '#b9ad92'); this.text(t, lb, bx + 7, y + 3, 1, ink, null); this.coin(t, bx + bw - 13, y + 4);
+      this.buttons.push({ id: 'mkSell', x: bx, y: y - 1, w: bw, h: 15 });
+    }
+    y += 22;
+    list.forEach((l, i) => {
+      const yy = y + i * rh, cost = Math.max(0, l.price - o.value), can = v.money >= cost;
+      this.mowerIcon(t, cx + 14, yy + 1, l.id, l.used ? (i % 5) : 0);
+      this.text(t, S.mowerNames[l.id], cx + 32, yy + 4, 1, ink, null);
+      const tx = cx + 32 + this.textW(S.mowerNames[l.id], 1) + 8;
+      this.text(t, l.used ? S.usedTag : S.newTag, tx, yy + 4, 1, l.used ? '#a0663a' : '#5a7a3a', null);
+      if (l.used) this.condBar(t, tx + this.textW(S.usedTag, 1) + 6, yy + 6, l.cond);
+      const lb = S.buy + ' ' + cost, bw = Math.max(64, this.textW(lb, 1) + 26), bx = cx + cw - 12 - bw;
+      this.panel(t, bx, yy, bw, 13, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
+      this.text(t, lb, bx + 7, yy + 3, 1, can ? '#2a2438' : dim, null); this.coin(t, bx + bw - 13, yy + 4);
+      if (can) this.buttons.push({ id: 'mkBuy' + i, x: bx, y: yy, w: bw, h: 13 });
+    });
+    { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
+  }
+  // the newspaper's two pages, mowers and homes: two headings either side of the centre, the open one underlined
+  marketTabs(t, v, W, cy) {
+    const S = this.S, tab = v.marketUI.tab || 'mowers';
+    [['mowers', S.marketTitle, -1], ['homes', S.homesTitle, 1]].forEach(([id, label, side]) => {
+      const tw = this.textW(label, 1), x = Math.round(W / 2 + side * 60 - tw / 2), on = tab === id;
+      this.text(t, label, x, cy + 6, 1, on ? '#3b3050' : '#8a7f88', null);
+      if (on) { t.fillStyle = '#c69a2e'; t.fillRect(x, cy + 14, tw, 2); }
+      this.buttons.push({ id: 'mkTab_' + id, x: x - 8, y: cy, w: tw + 16, h: 18 });
+    });
+    t.fillStyle = '#b9ad92'; t.fillRect(W / 2, cy + 5, 1, 9);
+  }
+  // a tiny house pictogram in the colours of each home
+  homeIcon(t, x, y, i) {
+    const C = [['#d8c9a0', '#8a5a3a', '#6f8a7a'], ['#c7d6b0', '#a0463a', '#f1ead8'], ['#a9bcd0', '#3b3050', '#e2b84a']][i];
+    t.fillStyle = C[1]; for (let k = 0; k < 5; k++) t.fillRect(x + 5 - k * 1.2 | 0, y + k, 6 + k * 2.4 | 0, 1);
+    t.fillStyle = C[0]; t.fillRect(x + 1, y + 5, 14, 8); t.fillStyle = C[2]; t.fillRect(x + 3, y + 7, 3, 3);
+    if (i >= 1) t.fillRect(x + 10, y + 7, 3, 3);
+    t.fillStyle = '#5a3a2a'; t.fillRect(x + 7, y + 8, 2, 5); if (i === 2) { t.fillStyle = '#6f9a4a'; t.fillRect(x - 2, y + 10, 3, 3); t.fillRect(x + 15, y + 10, 3, 3); }
+  }
+  // the property page: the three homes, where you live now, and a removal fee to move up
+  drawHomes(t, v, W, H) {
+    const S = this.S, o = v.marketUI, ink = '#3b3050', dim = '#8a7f88', rh = 32, n = B.HOMES.length;
+    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    const cw = 380, chh = 24 + n * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
+    t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
+    t.fillStyle = '#d9cfb6'; for (let yy = cy + 24; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);
+    this.marketTabs(t, v, W, cy);
+    t.fillStyle = '#3b3050'; t.fillRect(cx + 8, cy + 18, cw - 16, 1);
+    B.HOMES.forEach((h, i) => {
+      const y = cy + 24 + i * rh, here = i === v.home, fee = i > v.home ? h.fee : 0, can = !here && v.money >= fee;
+      if (here) { t.fillStyle = '#e4dbc2'; t.fillRect(cx + 8, y, cw - 16, rh - 4); }
+      this.homeIcon(t, cx + 16, y + 7, i);
+      this.text(t, S.homeNames[h.id], cx + 42, y + 5, 1, ink, null);
+      this.text(t, S.homePerks[h.id], cx + 42, y + 17, 1, dim, null);
+      const rent = '' + h.rent, rx = cx + 42 + Math.max(...B.HOMES.map(q => this.textW(S.homeNames[q.id], 1))) + 10, rw = this.textW(rent, 1);
+      this.text(t, rent, rx, y + 5, 1, '#a0663a', null); this.coin(t, rx + rw + 2, y + 6); this.text(t, S.perMonth, rx + rw + 12, y + 5, 1, '#a0663a', null);
+      const lb = here ? S.youLiveHere : fee ? S.moveIn + ' ' + fee : S.moveIn, bw = Math.max(84, this.textW(lb, 1) + (fee ? 26 : 14)), bx = cx + cw - 14 - bw, by = y + 7;
+      if (here) this.textC(t, lb, bx + bw / 2, by + 3, 1, '#5a7a3a', null);
+      else {
+        this.panel(t, bx, by, bw, 14, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
+        this.text(t, lb, bx + 7, by + 3, 1, can ? '#2a2438' : dim, null); if (fee) this.coin(t, bx + bw - 13, by + 4);
+        if (can) this.buttons.push({ id: 'mkMove' + i, x: bx, y: by, w: bw, h: 14 });
+      }
+    });
+    { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
+  }
+  // the garage close-up: a column of tuning rows on the left, the mower on the right
+  drawTune(t, v, W, H) {
+    const S = this.S, T = v.tuneUI, G = v.gear, rows = [['paint', S.paint], ['sticker', S.stickers], ['spoiler', S.spoiler], ['engine', S.engine], ['wash', T.washing ? S.washing : S.wash]];
+    const cw = 150, rh = 24, chh = 30 + rows.length * rh + 30, cx = 12, cy = Math.round(H / 2 - chh / 2);
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.88)', this.LINE);
+    this.textC(t, S.garage, cx + cw / 2, cy + 9, 1, this.INK, null);
+    rows.forEach(([id, label], i) => {
+      const y = cy + 26 + i * rh, price = id === 'wash' ? 0 : v.tunePrice[id];
+      const on = id === 'wash' ? T.washing : false, can = price <= 0 ? price === 0 : v.money >= price;
+      this.panel(t, cx + 8, y, cw - 16, 20, on ? '#e2b84a' : 'rgba(255,255,255,0.08)', on ? '#f3dc9a' : this.LINE);
+      this.text(t, label, cx + 15, y + 7, 1, on ? '#2a2438' : (can || price < 0 ? this.INK : '#8a869a'), null);
+      const rx = cx + cw - 15;
+      if (id === 'paint') B.PAINTS[G.paint].forEach((c, k) => { t.fillStyle = 'rgb(' + c.map(q => Math.round(q * 255)).join(',') + ')'; t.fillRect(rx - 24 + k * 8, y + 6, 7, 8); });
+      else if (price > 0) { const s2 = String(price), w2 = this.textW(s2, 1); this.text(t, s2, rx - 10 - w2, y + 7, 1, can ? '#f3dc9a' : '#8a869a', null); this.coin(t, rx - 7, y + 8); }
+      else if (id === 'engine') this.text(t, '+' + G.engine, rx - this.textW('+' + G.engine, 1), y + 7, 1, '#b8d68a', null);
+      else if (id === 'wash') { const s2 = Math.round(G.dirt * 100) + '%', w2 = this.textW(s2, 1); this.text(t, s2, rx - w2, y + 7, 1, on ? '#2a2438' : '#d6d2e6', null); }
+      else { const s2 = id === 'sticker' ? String(G.sticker) : (G.spoiler ? S.yes : S.no), w2 = this.textW(s2, 1); this.text(t, s2, rx - w2, y + 7, 1, '#d6d2e6', null); }
+      if (can || id === 'wash') this.buttons.push({ id: 'tune_' + id, x: cx + 8, y, w: cw - 16, h: 20 });
+    });
+    this.button(t, 'tuneDone', S.done2, cx + cw / 2, cy + chh - 26, cw - 16, true);
+    // condition and wallet under the mower
+    const info = S.condition + ' ' + Math.round(G.cond * 100) + '%';
+    this.textC(t, info, W * 0.62, H - 22, 1, this.INK, this.SHADE);
+    if (T.washing) {
+      this.textC(t, S.washHint, W * 0.62, 18, 1, this.INK, this.SHADE);
+      if (v.point && v.hold) { const x = Math.round(v.point.u * W), y = Math.round(v.point.v * H); t.fillStyle = '#e8c24a'; t.fillRect(x - 6, y - 4, 12, 8); t.fillStyle = '#c9a23a'; t.fillRect(x - 6, y + 2, 12, 2); t.fillStyle = '#f4f1e6'; t.fillRect(x - 3, y - 6, 2, 2); t.fillRect(x + 2, y - 7, 2, 2); }
+    }
+  }
   // settings: language as three equal segments, vibration as a switch, then Done
   drawSettings(t, v, W, H) {
     const S = this.S, st = v.settings, ink = this.INK;
     this.buttons = [];
     t.fillStyle = 'rgba(20,18,30,0.7)'; t.fillRect(0, 0, W, H);
-    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = 156, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
+    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
     this.textC(t, S.settings, W / 2, cy + 12, 2, ink, null);
     // language
@@ -414,8 +548,8 @@ B.Hud = class {
     });
     // vibration switch: green when on, grey when off
     // two switches, the same row each: vibration, battery saver (30 frames a second)
-    [['vibro', S.vibration, st.vibro], ['saver', S.saver, st.saver]].forEach(([id, label, on], i) => {
-      const vy = cy + 82 + i * 22, tx = cx + cw - 16 - 26;
+    [['sound', S.sound, st.sound], ['vibro', S.vibration, st.vibro], ['saver', S.saver, st.saver]].forEach(([id, label, on], i) => {
+      const vy = cy + 78 + i * 19, tx = cx + cw - 16 - 26;
       this.text(t, label, cx + 16, vy + 4, 1, '#d6d2e6', null);
       this.round(t, tx, vy, 26, 14, 4, on ? '#7fb35a' : '#5a5966');
       this.disc(t, on ? tx + 19 : tx + 7, vy + 7, 5, '#f2efe6');
@@ -430,8 +564,8 @@ B.Hud = class {
   drawDayEnd(t, v, W, H) {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
-    const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 64)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
-    const EX = B.economy.EXTRAS, lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 60, gap = 8;
+    const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 70)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
+    const EX = B.economy.EXTRAS, lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
     const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
     // the paper strip with torn zigzag edges top and bottom, and a soft shadow
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);
@@ -582,20 +716,34 @@ B.Hud = class {
     if (m.toast) this.textC(t, m.toast, cx, H - 16, 1, '#d6d2e6', this.SHADE);
   }
   drawRefuel(t, v, W, H) {
-    const r = v.refuel, cw = 200, chh = 84, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+    const r = v.refuel, cw = Math.max(220, this.textW(this.S.hold, 1) + 28), chh = 112, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
     this.textC(t, this.S.refTitle, W / 2, cy + 12, 2, this.INK, null);
-    // the tank: a long bar with the "full" zone marked, the can tilts while pouring
-    const bx = cx + 30, bw = cw - 48, by = cy + 38, bh = 12;
-    this.can(t, cx + 12 + (r.pouring ? 2 : 0), by + 2 - (r.pouring ? 2 : 0));
-    if (r.pouring) { t.fillStyle = '#e2b84a'; t.fillRect(cx + 21, by + 3, 1, 3); t.fillRect(cx + 22, by + 5, 1, 2); }
-    this.panel(t, bx, by, bw, bh, 'rgba(255,255,255,0.08)', this.LINE);
-    const zone = Math.round(bw * 0.9);
-    t.fillStyle = 'rgba(184,214,138,0.28)'; t.fillRect(bx + zone, by + 1, bw - zone - 1, bh - 2);
-    t.fillStyle = r.spilled ? '#e8a48c' : '#e2b84a'; t.fillRect(bx + 2, by + 2, Math.round((bw - 4) * Math.min(1, v.fuel)), bh - 4);
-    t.fillStyle = '#b8d68a'; t.fillRect(bx + zone, by - 2, 1, bh + 4);
-    const msg = r.done ? (r.spilled ? this.S.spilled : (r.empty ? this.S.canEmpty : this.S.full)) : this.S.hold;
-    this.textC(t, msg, W / 2, cy + 64, 1, r.done ? (r.spilled ? '#e8a48c' : '#b8d68a') : '#d6d2e6', null);
+    // a spirit level: the bubble shows the can's tilt; inside the green band nothing spills
+    const lx = cx + 20, lw = cw - 40, ly = cy + 34, mid = lx + lw / 2, band = Math.round(lw / 2 * 0.28 / 0.9);
+    this.panel(t, lx, ly, lw, 10, 'rgba(255,255,255,0.08)', this.LINE);
+    t.fillStyle = 'rgba(184,214,138,0.35)'; t.fillRect(mid - band, ly + 1, band * 2, 8);
+    t.fillStyle = '#b8d68a'; t.fillRect(mid - band, ly - 2, 1, 14); t.fillRect(mid + band, ly - 2, 1, 14);
+    const bx = Math.round(mid + B.math.clamp(r.tilt / 0.9, -1, 1) * (lw / 2 - 6));
+    this.disc(t, bx, ly + 5, 4, r.spilling ? '#e8a48c' : '#f2efe6');
+    // the can itself, drawn big and tilted, drops falling into the funnel or beside it
+    const ccx = cx + 34, ccy = cy + 66, a = r.tilt * 0.9;
+    t.save(); t.translate(ccx, ccy); t.rotate(a); t.scale(2, 2); this.can(t, -3, -4); t.restore();
+    if (r.pouring && r.can > 0) {
+      const sx = ccx + 10 + Math.round(r.tilt * 14);
+      t.fillStyle = r.spilling ? '#e8a48c' : '#e2b84a';
+      for (let i = 0; i < 3; i++) t.fillRect(sx, ccy + 6 + i * 4 + ((v.wall * 20 | 0) % 4), 1, 2);
+    }
+    t.fillStyle = '#5a5966'; t.fillRect(ccx + 6, ccy + 20, 9, 2); t.fillRect(ccx + 9, ccy + 22, 3, 3);   // funnel
+    // the tank: fuel bar with the full zone
+    const tx = cx + 60, tw = cw - 80, ty = cy + 62, th = 10, zone = Math.round(tw * 0.9);
+    this.panel(t, tx, ty, tw, th, 'rgba(255,255,255,0.08)', this.LINE);
+    t.fillStyle = 'rgba(184,214,138,0.28)'; t.fillRect(tx + zone, ty + 1, tw - zone - 1, th - 2);
+    t.fillStyle = r.spilled ? '#e8a48c' : '#e2b84a'; t.fillRect(tx + 2, ty + 2, Math.round((tw - 4) * Math.min(1, v.fuel)), th - 4);
+    t.fillStyle = '#b8d68a'; t.fillRect(tx + zone, ty - 2, 1, th + 4);
+    const lostPct = Math.round(r.lost / 0.6 * 100);
+    const msg = r.done ? (r.spilled ? this.S.spilled : lostPct > 5 ? this.S.lostSome + ' ' + lostPct + '%' : (r.empty ? this.S.canEmpty : this.S.full)) : r.spilling ? this.S.tooTilted : this.S.hold;
+    this.textC(t, msg, W / 2, cy + 90, 1, r.done ? (r.spilled || lostPct > 5 ? '#e8a48c' : '#b8d68a') : r.spilling ? '#e8a48c' : '#d6d2e6', null);
   }
   hit(x, y) { return (this.buttons.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) || {}).id || null; }
 };

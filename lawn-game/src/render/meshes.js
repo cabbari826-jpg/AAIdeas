@@ -122,10 +122,11 @@ B.meshes = (() => {
   // the home inside: plank floor, three walls (the front one is cut away for the camera),
   // the roll-up door open on the right, and whatever furniture is owned
   function room(m, L) {
-    const H = L.home, hx = L.lawn.hx, hz = L.lawn.hz, h = H.wallH, t = 0.18;
-    const wall = [0.88, 0.8, 0.64], wallLo = [0.78, 0.68, 0.52], skirt = [0.45, 0.32, 0.24], trim = [0.36, 0.46, 0.4];
-    // floor: planks of slightly different shades, a concrete patch where the mower stands
-    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, k % 2 ? [0.74, 0.54, 0.37] : [0.69, 0.49, 0.33], 0, 6); }
+    const H = L.home, hx = L.lawn.hx, hz = L.lawn.hz, h = H.wallH, t = 0.18, TI = H.tier || 0, T = HOME_LOOK[TI];
+    const wall = T.wall, wallLo = T.lo, skirt = T.skirt, trim = T.trim;
+    // floor: planks of slightly different shades (parquet in the house), a concrete patch where the mower stands
+    for (let k = 0; k < 14; k++) { const z = -hz + (k + 0.5) * (hz * 2 / 14); m.box(-0.3, -0.04, z, hx * 2 - 0.6 + 0.6, 0.1, hz * 2 / 14 - 0.03, T.floor[k % 2], 0, 6); }
+    if (TI === 2) for (let k = 0; k < 14; k++) for (let x = -hx + 0.6 + (k % 2) * 0.6; x < hx - 0.3; x += 1.2) m.box(x, 0.012, -hz + (k + 0.5) * (hz * 2 / 14), 0.04, 0.01, hz * 2 / 14 - 0.03, T.floor[(k + 1) % 2], 0, 6);
     m.box(3.75, 0.02, -1.0, 2.3, 0.04, 4.6, [0.56, 0.55, 0.5]);
     // walls with a wainscot stripe and a skirting board
     const P6 = (x, y, z, sx, sy, sz, c) => m.box(x, y, z, sx, sy, sz, c, 0, 6);
@@ -133,8 +134,8 @@ B.meshes = (() => {
     P6(0, 0.45, -hz + 0.01, hx * 2, 0.9, 0.02, wallLo); P6(0, 0.06, -hz + 0.03, hx * 2, 0.12, 0.04, skirt);
     P6(-hx - t / 2, h / 2, 0, t, h, hz * 2, wall); P6(-hx + 0.01, 0.45, 0, 0.02, 0.9, hz * 2, wallLo); P6(-hx + 0.03, 0.06, 0, 0.04, 0.12, hz * 2, skirt);
     // wallpaper: soft vertical stripes above the wainscot, a rail between
-    for (let x = -hx + 0.2; x < hx; x += 0.4) P6(x, 1.65, -hz + 0.015, 0.14, 1.5, 0.01, [0.84, 0.72, 0.56]);
-    for (let z = -hz + 0.2; z < hz; z += 0.4) P6(-hx + 0.015, 1.65, z, 0.01, 1.5, 0.14, [0.84, 0.72, 0.56]);
+    for (let x = -hx + 0.2; x < hx; x += 0.4) P6(x, 1.65, -hz + 0.015, T.sw, 1.5, 0.01, T.stripe);
+    for (let z = -hz + 0.2; z < hz; z += 0.4) P6(-hx + 0.015, 1.65, z, 0.01, 1.5, T.sw, T.stripe);
     P6(0, 0.92, -hz + 0.03, hx * 2, 0.05, 0.04, skirt); P6(-hx + 0.03, 0.92, 0, 0.04, 0.05, hz * 2, skirt);
     P6(0, h, -hz + 0.02, hx * 2, 0.08, 0.06, skirt); P6(-hx + 0.02, h, 0, 0.06, 0.08, hz * 2, skirt);
     // fairy lights along the top of the walls
@@ -153,12 +154,24 @@ B.meshes = (() => {
     // a window on the back wall over the kitchen, with a little sill plant
     m.box(-0.9, 1.65, -hz + 0.02, 1.3, 0.8, 0.04, trim); m.box(-0.9, 1.65, -hz + 0.04, 1.14, 0.64, 0.04, [0.62, 0.78, 0.86]);
     m.box(-0.9, 1.65, -hz + 0.06, 0.04, 0.64, 0.03, trim);
-    for (const sx of [-1, 1]) m.box(-0.9 + sx * 0.72, 1.62, -hz + 0.1, 0.26, 0.95, 0.05, [0.78, 0.36, 0.3]);
+    for (const sx of [-1, 1]) m.box(-0.9 + sx * 0.72, 1.62, -hz + 0.1, 0.26, 0.95, 0.05, T.curtain);
+    // a nicer home: a window in the left wall, more green, and in the house a chandelier and a big rug
+    if (TI >= 1) {
+      m.box(-hx + 0.02, 1.65, -1.0, 0.04, 0.8, 0.9, trim); m.box(-hx + 0.04, 1.65, -1.0, 0.04, 0.64, 0.76, [0.66, 0.8, 0.88]); m.box(-hx + 0.06, 1.65, -1.0, 0.03, 0.64, 0.04, trim);
+      for (const sz of [-1, 1]) m.box(-hx + 0.1, 1.62, -1.0 + sz * 0.52, 0.05, 0.95, 0.2, T.curtain);
+      for (const [px, pz, pr, sd] of [[hx - 0.45, hz - 0.45, 0.3, 21], [-2.55, -hz + 0.3, 0.22, 27]]) { m.box(px, 0.17, pz, 0.3, 0.34, 0.3, T.pot); bush(m, { x: px, y: 0.52, z: pz, r: pr, seed: sd }); }
+      for (const hxp of [0.35, -2.0]) { m.box(hxp, h - 0.25, -hz + 0.25, 0.02, 0.5, 0.02, skirt); m.box(hxp, h - 0.55, -hz + 0.25, 0.2, 0.14, 0.2, T.pot); bush(m, { x: hxp, y: h - 0.62, z: -hz + 0.25, r: 0.16, seed: 33 }); }
+    }
+    if (TI === 2) {
+      for (const [wx, wz] of [[-hx + 0.25, 0.75], [-hx + 0.25, -1.75], [-1.6 - 0.75, -hz + 0.22], [-0.9 + 0.95, -hz + 0.22]]) { m.box(wx, 1.9, wz, 0.08, 0.14, 0.08, [0.85, 0.7, 0.36]); m.box(wx, 2.0, wz, 0.12, 0.08, 0.12, [1, 0.88, 0.6], 0, 5); }   // brass wall lamps
+      m.box(1.6, 0.01, 2.0, 2.6, 0.02, 1.6, [0.5, 0.3, 0.32]); m.box(1.6, 0.018, 2.0, 2.3, 0.02, 1.3, [0.78, 0.62, 0.4]); m.box(1.6, 0.024, 2.0, 1.6, 0.02, 0.7, [0.42, 0.5, 0.62]);
+    }
     m.box(-0.9, 2.1, -hz + 0.1, 1.8, 0.05, 0.05, skirt);
     // pictures on the walls, a shelf of books over the bed, plants in pots
     const pic = (x, y, z, w, hh, c, side) => { if (side) { m.box(x, y, z, 0.04, hh, w, skirt); m.box(x + 0.02, y, z, 0.02, hh - 0.1, w - 0.1, c); } else { m.box(x, y, z, w, hh, 0.04, skirt); m.box(x, y, z + 0.02, w - 0.1, hh - 0.1, 0.02, c); } };
     pic(-hx + 0.03, 1.7, 1.6, 0.8, 0.55, [0.55, 0.7, 0.5], true); pic(-hx + 0.03, 1.75, 2.6, 0.45, 0.6, [0.9, 0.7, 0.45], true);
     pic(1.05 + 0.6, 1.75, -hz + 0.03, 0.5, 0.4, [0.5, 0.62, 0.78], false);
+    if (TI === 2) pic(-hx + 0.03, 1.75, 0.45, 0.5, 0.4, [0.78, 0.55, 0.45], true);
     m.box(-3.85, 1.45, -hz + 0.12, 1.4, 0.05, 0.22, skirt);
     const BK = [[0.6, 0.3, 0.26], [0.3, 0.45, 0.55], [0.82, 0.7, 0.4], [0.4, 0.55, 0.38], [0.7, 0.5, 0.6]];
     for (let i = 0, x = -4.45; i < 9; i++) { const bw = 0.07 + (i % 3) * 0.02, bh = 0.2 + (i * 7 % 5) * 0.03; m.box(x + bw / 2, 1.475 + bh / 2, -hz + 0.12, bw, bh, 0.16, BK[i % 5]); x += bw + 0.01; }
@@ -193,7 +206,7 @@ B.meshes = (() => {
     m.box(3.85, 0.45, -3.35, 1.5, 0.08, 0.5, [0.55, 0.4, 0.26]);                      // workbench
     for (const sx of [-1, 1]) m.box(3.85 + sx * 0.65, 0.22, -3.35, 0.08, 0.44, 0.44, [0.45, 0.32, 0.22]);
     m.box(3.5, 0.55, -3.35, 0.3, 0.12, 0.2, [0.7, 0.3, 0.24]); m.box(4.2, 0.53, -3.3, 0.28, 0.08, 0.12, [0.5, 0.52, 0.5]);
-    STY = H.style || {};
+    STY = H.style || {}; FOOD = H.bowl === 'full' && (H.owned.includes('fancyBowl') ? 'fancyBowl' : 'bowl');
     for (const id of H.owned) { const f = B.furniture.item(id); if (f && ITEMS[id]) ITEMS[id](m, f); }
     // empty places where something can be bought: a light taped outline on the floor
     for (const f of B.furniture.forSale(H.owned)) {
@@ -202,8 +215,15 @@ B.meshes = (() => {
       for (let z = z0; z < z1 - 0.05; z += 0.2) { m.box(x0, y, Math.min(z + 0.06, z1), 0.04, 0.01, 0.12, c); m.box(x1, y, Math.min(z + 0.06, z1), 0.04, 0.01, 0.12, c); }
     }
   }
+  // the three homes (core/homes.js): walls, wainscot, stripes, floor, curtains, pots
+  const HOME_LOOK = [
+    { wall: [0.88, 0.8, 0.64], lo: [0.78, 0.68, 0.52], stripe: [0.84, 0.72, 0.56], sw: 0.14, skirt: [0.45, 0.32, 0.24], trim: [0.36, 0.46, 0.4], floor: [[0.74, 0.54, 0.37], [0.69, 0.49, 0.33]], curtain: [0.78, 0.36, 0.3], pot: [0.68, 0.38, 0.26] },
+    { wall: [0.78, 0.84, 0.68], lo: [0.6, 0.68, 0.52], stripe: [0.88, 0.86, 0.7], sw: 0.1, skirt: [0.5, 0.38, 0.28], trim: [0.92, 0.88, 0.76], floor: [[0.82, 0.64, 0.42], [0.77, 0.58, 0.37]], curtain: [0.44, 0.56, 0.74], pot: [0.82, 0.56, 0.36] },
+    { wall: [0.62, 0.7, 0.8], lo: [0.48, 0.38, 0.46], stripe: [0.86, 0.76, 0.5], sw: 0.06, skirt: [0.36, 0.26, 0.24], trim: [0.94, 0.9, 0.8], floor: [[0.58, 0.4, 0.28], [0.52, 0.35, 0.25]], curtain: [0.84, 0.66, 0.36], pot: [0.36, 0.5, 0.62] },
+  ];
   // furniture, each built in its slot (see core/furniture.js)
-  let STY = {};   // the colourings of the room being built
+  let STY = {}, FOOD = false;   // the colourings of the room being built; is there food in the bowl
+  const kibble = (m, f) => { if (FOOD === f.id) for (let i = 0; i < 7; i++) m.box(f.x + Math.sin(i * 2.4) * 0.05, 0.1 + (i % 3) * 0.012, f.z + Math.cos(i * 2.4) * 0.05, 0.04, 0.03, 0.04, i % 2 ? [0.55, 0.36, 0.2] : [0.66, 0.46, 0.26], i); };
   const pal = id => B.STYLES[id][STY[id] || 0] || B.STYLES[id][0];
   const ITEMS = {
     bed(m, f) {
@@ -236,6 +256,7 @@ B.meshes = (() => {
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(f.x + sx * (f.w / 2 - 0.08), 0.36, f.z + sz * (f.d / 2 - 0.08), 0.07, 0.72, 0.07, [0.5, 0.36, 0.24]);
       for (const sx of [-1, 1]) { m.box(f.x + sx * 0.4, 0.45, f.z + f.d / 2 + 0.25, 0.4, 0.05, 0.4, [0.55, 0.4, 0.27]); m.box(f.x + sx * 0.4, 0.22, f.z + f.d / 2 + 0.25, 0.32, 0.44, 0.32, [0.5, 0.36, 0.24]); }
       m.box(f.x + 0.2, 0.81, f.z, 0.16, 0.08, 0.16, [0.9, 0.88, 0.82]);
+      m.box(f.x + 0.38, 0.775, f.z + 0.2, 0.36, 0.012, 0.26, [0.92, 0.9, 0.84], 0.2); for (let i = 0; i < 3; i++) m.box(f.x + 0.38, 0.782, f.z + 0.12 + i * 0.07, 0.26, 0.004, 0.025, [0.4, 0.38, 0.42], 0.2);   // the classifieds
       m.box(f.x - 0.25, 0.8, f.z - 0.05, 0.42, 0.05, 0.42, [0.86, 0.74, 0.52]); m.box(f.x - 0.25, 0.83, f.z - 0.05, 0.2, 0.01, 0.12, [0.8, 0.3, 0.24]);   // a delivery box
     },
     stove(m, f) {
@@ -256,8 +277,8 @@ B.meshes = (() => {
       for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; m.box(f.x + Math.cos(a) * 0.26, 0.08, f.z + Math.sin(a) * 0.26, 0.12, 0.16, 0.08, c, -a); }
       m.box(f.x, 0.05, f.z, 0.46, 0.06, 0.46, [0.86, 0.5, 0.46]);
     },
-    bowl(m, f) { const P = pal('bowl'); m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, P[0]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, P[1]); },
-    fancyBowl(m, f) { m.box(f.x, 0.05, f.z, 0.3, 0.09, 0.3, [0.3, 0.5, 0.72]); m.box(f.x, 0.1, f.z, 0.22, 0.02, 0.22, [0.85, 0.78, 0.6]); m.box(f.x, 0.06, f.z + 0.16, 0.08, 0.04, 0.02, [0.95, 0.85, 0.4]); },
+    bowl(m, f) { const P = pal('bowl'); m.box(f.x, 0.04, f.z, 0.24, 0.07, 0.24, P[0]); m.box(f.x, 0.08, f.z, 0.16, 0.02, 0.16, P[1]); kibble(m, f); },
+    fancyBowl(m, f) { m.box(f.x, 0.05, f.z, 0.3, 0.09, 0.3, [0.3, 0.5, 0.72]); m.box(f.x, 0.1, f.z, 0.22, 0.02, 0.22, [0.85, 0.78, 0.6]); m.box(f.x, 0.06, f.z + 0.16, 0.08, 0.04, 0.02, [0.95, 0.85, 0.4]); kibble(m, f); },
     rug(m, f) {
       const P = pal('rug');
       m.box(f.x, 0.015, f.z, f.w, 0.02, f.d, P[0]);
@@ -368,13 +389,13 @@ B.meshes = (() => {
     for (const sx of [-1, 1]) this.box(cx + sx * (w / 2 + 0.005), cy, cz, 0.012, r * 0.9, r * 0.9, hub);
   };
   // the starter mower: small, boxy, a bit worn
-  function mower() {
+  function mower(P = B.PAINTS[0]) {
     const m = new Mesh();
-    const red = [0.6, 0.27, 0.22], dark = [0.16, 0.17, 0.17], deck = [0.3, 0.33, 0.31];
+    const red = P[0], dark = [0.16, 0.17, 0.17], deck = [0.3, 0.33, 0.31];
     m.box(0, 0.2, 0.12, 0.98, 0.14, 1.1, deck);
     m.box(0, 0.44, 0.38, 0.78, 0.3, 0.58, red);
     m.box(0, 0.41, -0.3, 0.86, 0.24, 0.62, red);
-    m.box(0, 0.6, 0.38, 0.6, 0.06, 0.4, [0.68, 0.32, 0.25]);
+    m.box(0, 0.6, 0.38, 0.6, 0.06, 0.4, P[1]);
     m.box(0, 0.5, 0.68, 0.3, 0.09, 0.04, [0.83, 0.75, 0.5]);
     m.box(0, 0.6, -0.3, 0.46, 0.1, 0.42, [0.27, 0.22, 0.18]);
     m.box(0, 0.8, -0.52, 0.46, 0.34, 0.08, [0.27, 0.22, 0.18]);
@@ -389,9 +410,9 @@ B.meshes = (() => {
   }
   // upgrade (bought later): ride-on mower, forward = +z. Hood and engine in front, seat over the rear
   // wheels, grass catcher behind. Built from simple parts, painted by the shader.
-  function mowerDeluxe() {
+  function mowerDeluxe(P = B.PAINTS[0]) {
     const m = new Mesh();
-    const red = [0.64, 0.25, 0.2], redHi = [0.74, 0.33, 0.25], redLo = [0.46, 0.18, 0.16];
+    const red = P[0], redHi = P[1], redLo = P[2];
     const dark = [0.15, 0.15, 0.16], steel = [0.42, 0.44, 0.43], cream = [0.88, 0.8, 0.58], tyre = [0.13, 0.13, 0.14];
     const khaki = [0.5, 0.52, 0.36], khakiLo = [0.38, 0.4, 0.28], seat = [0.22, 0.19, 0.17];
     // chassis and cutting deck with side chute
@@ -433,6 +454,43 @@ B.meshes = (() => {
     // exhaust
     m.box(-0.26, 0.7, 0.26, 0.05, 0.16, 0.05, dark);
     // the gardener
+    return m.v;
+  }
+  // walk-behind mowers: a deck on four small wheels, the motor (petrol) or a battery pack
+  // (electric) on top, and a long handle back to the gardener's hands
+  function pushMower(id, P = B.PAINTS[0]) {
+    const m = new Mesh(), dark = [0.16, 0.17, 0.17], steel = [0.5, 0.52, 0.5], tyre = [0.13, 0.13, 0.14], cream = [0.88, 0.8, 0.58];
+    m.box(0, 0.16, 0.08, 0.66, 0.14, 0.72, P[0]);
+    m.box(0, 0.24, 0.08, 0.56, 0.04, 0.6, P[1]);
+    m.box(0, 0.1, 0.08, 0.7, 0.04, 0.76, P[2]);
+    if (id === 'electric') { m.box(0, 0.32, 0.08, 0.34, 0.14, 0.34, [0.22, 0.24, 0.26]); m.box(0, 0.4, 0.08, 0.3, 0.03, 0.3, P[1]); m.box(0.1, 0.42, 0.18, 0.05, 0.02, 0.05, [0.6, 0.95, 0.55], 0, 5); }
+    else { m.box(0, 0.34, 0.12, 0.3, 0.2, 0.3, dark); m.box(0, 0.46, 0.12, 0.22, 0.05, 0.22, steel); m.box(0.12, 0.4, -0.04, 0.06, 0.06, 0.06, cream); }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.wheel(sx * 0.35, 0.1, 0.08 + sz * 0.27, 0.1, 0.06, tyre, cream);
+    m.box(0, 0.24, -0.38, 0.4, 0.18, 0.18, [0.5, 0.52, 0.36]);                  // grass bag
+    for (const sx of [-1, 1]) for (let i = 0; i < 5; i++) m.box(sx * 0.2, 0.3 + i * 0.13, -0.32 - i * 0.1, 0.035, 0.16, 0.035, dark);
+    m.box(0, 0.92, -0.78, 0.46, 0.04, 0.04, dark); m.box(0, 0.92, -0.78, 0.3, 0.05, 0.05, [0.24, 0.2, 0.18]);
+    return m.v;
+  }
+  // a machine's body with its paint, stickers, spoiler and dirt (look = core/mowers lookOf)
+  function mowerBody(id, look = {}) {
+    const P = B.PAINTS[look.paint || 0], kind = B.mowers.spec(id).kind;
+    const v = kind === 'push' ? pushMower(id, P) : id === 'deluxe' ? mowerDeluxe(P) : mower(P);
+    const m = new Mesh(); m.v = v;
+    const ride = kind === 'ride', hy = ride ? 0.6 : 0.255, hz = ride ? 0.4 : 0.08, hw = ride ? 0.4 : 0.34;
+    if (look.sticker === 1) for (const dx of [-0.1, 0.1]) m.box(dx, hy + 0.012, hz, 0.06, 0.012, ride ? 0.5 : 0.62, [0.97, 0.95, 0.9]);           // racing stripes
+    if (look.sticker === 2) for (const sx of [-1, 1]) { m.box(sx * hw, hy - 0.1, hz + 0.1, 0.012, 0.08, 0.2, [0.98, 0.62, 0.2]); m.box(sx * hw, hy - 0.08, hz - 0.06, 0.012, 0.05, 0.16, [0.98, 0.86, 0.3]); }   // flames on the sides
+    if (look.sticker === 3) for (const sx of [-1, 1]) { m.box(sx * hw, hy - 0.08, hz, 0.012, 0.12, 0.12, [0.97, 0.95, 0.9], 0.78); m.box(sx * (hw + 0.004), hy - 0.08, hz, 0.012, 0.05, 0.05, [0.98, 0.8, 0.25]); }   // daisies
+    if (look.spoiler) {   // a little wing on two posts over the back
+      const sz = ride ? (id === 'deluxe' ? -1.12 : -0.62) : -0.5, sy = ride ? 0.98 : 0.5;
+      for (const sx of [-0.22, 0.22]) m.box(sx, sy - 0.1, sz, 0.04, 0.2, 0.04, [0.16, 0.17, 0.17]);
+      m.box(0, sy, sz, ride ? 0.8 : 0.6, 0.04, 0.16, P[1]); m.box(0, sy + 0.025, sz - 0.07, ride ? 0.8 : 0.6, 0.03, 0.03, P[2]);
+    }
+    // dirt: colours pulled towards mud, most at the bottom
+    const d = Math.round((look.dirt || 0) * 4) / 4;
+    if (d > 0) for (let i = 0; i < m.v.length; i += 10) {
+      const k = d * (0.25 + 0.5 * Math.max(0, 1 - m.v[i + 1] / 0.7));
+      m.v[i + 6] = lerp(m.v[i + 6], 0.36, k); m.v[i + 7] = lerp(m.v[i + 7], 0.3, k); m.v[i + 8] = lerp(m.v[i + 8], 0.2, k);
+    }
     return m.v;
   }
   // the gardener seated on each mower model (drawn only while driving)
@@ -522,5 +580,5 @@ B.meshes = (() => {
   // a little fish-shaped cat treat
   function treat() { const m = new Mesh(), c = [0.92, 0.6, 0.32]; m.box(0, 0.03, 0, 0.12, 0.05, 0.06, c); m.box(-0.08, 0.03, 0, 0.05, 0.06, 0.08, [0.85, 0.5, 0.28]); return m.v; }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
-  return { world, cat, catSleep, tongue, treat, mower, mowerDeluxe, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
+  return { world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
 })();

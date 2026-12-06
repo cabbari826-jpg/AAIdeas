@@ -11,6 +11,7 @@ B.reputation = {
     if (job.flowers > 3) s -= 1;
     if (job.spills > 0 || job.borrowed > 0) s -= 1;
     if (job.stalls > 0) s -= 1;
+    if (job.damage > 0.04) s -= 1;   // the client's or the hire shop's mower came back hurt
     return Math.max(1, s);
   },
   add(g, stars) { g.rep = (g.rep == null ? this.START : g.rep) * 0.8 + stars * 0.2; return g.rep; },

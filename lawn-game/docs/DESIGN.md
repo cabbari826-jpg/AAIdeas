@@ -252,7 +252,7 @@ premium options later.
 - Colourings: bed, sofa, rug and cat bowl each have 3-4 multi-colour palettes (B.STYLES). Walk up to the owned
   thing, «Сменить расцветку» cycles them for free; swatches on the button show all of them, the current one raised.
 
-## 8b. Mowers as things you live with (user ideas, 2026-12-02) — plan, not built yet
+## 8b. Mowers as things you live with (user ideas, 2026-12-02) — built in 0.29
 
 All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition), `core/heat.js`
 (engine temperature), `core/reputation.js`; UI only draws what core reports.
@@ -303,10 +303,31 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
 6. Own garage close-up: colour, stickers, spoiler, engine upgrade.
 7. Dirt and the cleaning minigame, shine bonus.
 
-### 8c. Grass heights and the heat bug (user, 2026-12-02) — next week
+### 8c. Grass heights and the heat bug (user, 2026-12-02) — built in 0.29
 - BUG: in 0.28 the engine thermometer never appears on the user's phone (Pixel 7 Pro). Likely the
   look-ahead height feeding `j.load` stays under the threshold for the grass we generate (or the
   HUD never gets `heat`). Next: log heat/load into the heat log and fix with a real test drive.
 - Three grass heights instead of two: low (today's grass), medium, tall (today's scythe grass).
   The mower can cut medium and even tall, but it heats much faster and wears more; tall is better
   scythed first. Levelgen: patches of medium/tall; contract price per height; heat ∝ height.
+
+### 8d. Living better, the cat's bowl, taxes, refuelling, sound (user, 2026-12-06) — built in 0.29
+- **Refuelling by hand.** Holding the can level is the minigame: it sways on its own, the
+  finger counters it. Tilted too far, part of the petrol misses the tank, so the tank gets less;
+  a careless pour counts as a spill for the client's rating. (core/machine.js)
+- **Homes.** As the income grows the gardener can move: converted garage (rent 120/month),
+  cottage (200, removal fee 150), house with a garden (320, fee 400). A nicer home is a brighter,
+  greener room (walls, floor, curtains, a second window, plants, brass lamps, a big rug) and a
+  rested, earlier start of the day, so more daylight for jobs. Moving down is free. The newspaper
+  on the table has two pages: Mowers and Homes. (core/homes.js, B.HOMES; saved as g.home)
+- **The cat's food costs money and the bowl is filled by hand.** A bag of food (7 servings, 12)
+  is on the receipt's shopping list. Every morning the bowl is empty; walk up to it and press
+  "Fill the bowl". The cat comes to eat; if the bowl stays empty it waits there and meows now
+  and then. With the bag empty the bowl says so. Nothing bad ever happens to the cat (no stress).
+- **Taxes.** On the last day of each month the receipt takes 10% of what the month earned,
+  next to the rent.
+- **Sound.** All synthesised (no audio files, the APK stays small): engine hum by speed, load,
+  turbo and machine kind (the electric one whines softly), the hiss of cutting, purring, meowing,
+  kibble into the bowl, doors, coins, the scythe, knocks, a stall, pouring, chimes.
+  Settings has a Sound switch; audio stops when the app goes to the background. (platform/sound.js)
+- Later ideas: a different yard per home; cat minigames on days at home (8a).
