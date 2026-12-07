@@ -346,4 +346,10 @@ console.log('levelgen deterministic:', L1 === L2);
   const fromAlbum = g.grass.progress, wasAlbum = g.job.replay.album; g.replayBack();
   const good = pts > 100 && kept && !twice && mid < 0.01 && Math.abs(again - cut) < 0.08 && Math.abs(fromAlbum - again) < 0.001 && wasAlbum && g.modeName === 'home';
   ok = ok && good; console.log('album: pts', pts, 'cut', cut.toFixed(3), 'replay', again.toFixed(3), 'from album', fromAlbum.toFixed(3), good ? 'ok' : 'FAIL'); }
+// 0.36 helper: Sam asks once, takes the smallest plain lawn, 40% on the receipt
+{ const g = new B.Game(1); g.flow.newGame(); g.story.left = true; g.rep = 4.3; g.cal.day += 70; g.story.start = g.story.start || 0;
+  const c = B.helper.unlock(g), again = B.helper.unlock(g); const offs = g.offers(), mine = offs.filter(o => o.helper);
+  const bill = B.economy.bill(g), line = bill.lines.find(l => l.id === 'helperPay');
+  const good = c && c.key === 'helper' && !again && mine.length <= 1 && (!mine.length || mine[0].locked && line && line.v === Math.round(mine[0].base * 0.4));
+  ok = ok && good; console.log('helper:', !!c, mine.length, line && line.v, good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);

@@ -571,3 +571,7 @@ core/weather.js: one weather per calendar day, deterministic (seed = day). Sprin
 
 ## 8s. Photo album + replay, built (0.35)
 core/album.js. While riding, the mower's position is noted every 0.2 s (5 cm steps, up to 3000 points). A 5★ job goes into the album by itself; any other board job can be kept with the small photo button on the result card (left of Home). The play button (right of Another job) replays the job: the lawn grows back and is cut again along the same path in 8 s, with Skip, then back to the card. "Album" button at home (under End day): pages of four snapshots (the plan with the mower's path dotted over it, date, pay, stars); tap one to replay that lawn, grown again from its board card, then return home where you stood. Album holds 24 pages (oldest non-5★ dropped first). Settings > Graphics > Replays switch. Debug: #albumDemo=1, #replayAt=0..1, #doneCard=1.
+
+## 8t. Hired helper, built (0.36)
+core/helper.js. After the uncle's week, from day 60 with rating 4.0+, a note: Sam, the lad from next door, asks for work. From then on he takes the smallest plain lawn of each morning board (not a regular's, pattern, pitch or night job). That card is faded with the tag "Sam's lawn" and can't be taken, and the evening receipt has "Sam (40%)": 40% of its pay. No wages, no management, no risk. Saved as save.helper. Debug: #helper=1, #card=helper.
+Walter's meeting as a proper office scene: not done yet (needs a new interior scene); the meeting is still the card sequence at home.

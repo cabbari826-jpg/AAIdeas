@@ -14,7 +14,7 @@ B.DayFlow = class {
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
-    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.garden = []; g.album = []; g.mowerIn = 'home';
+    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.garden = []; g.album = []; g.helperS = null; g.mowerIn = 'home';
     g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
     this.show(B.story.intro(), () => this.openBoard('morning'));
   }
@@ -67,5 +67,5 @@ B.DayFlow = class {
     this.overlay = { kind: 'calendar', t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } };
   }
   get canStartDay() { return this.is('calendar') && this.overlay.t > 1.9; }
-  startDay() { if (!this.canStartDay) return false; this.overlay = null; B.story.overnight(this.g); this.g.nextMorning(); const mc = B.story.morning(this.g), dn = B.districts.unlock(this.g); if (dn) mc.push(dn); this.show(mc, () => this.openBoard('morning')); return true; }
+  startDay() { if (!this.canStartDay) return false; this.overlay = null; B.story.overnight(this.g); this.g.nextMorning(); const mc = B.story.morning(this.g), dn = B.districts.unlock(this.g); if (dn) mc.push(dn); const hn = B.helper.unlock(this.g); if (hn) mc.push(hn); this.show(mc, () => this.openBoard('morning')); return true; }
 };

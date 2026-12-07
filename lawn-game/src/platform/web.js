@@ -301,7 +301,7 @@
   if (Q.get('dist')) game.districts = B.DISTRICTS.slice(0, +Q.get('dist')).map(D => D.id);   // debug: open districts
   if (Q.get('kit')) { game.kitten = { day: game.cal.day - +(Q.get('kitd') || 0), told: { home: true } }; if (Q.get('kit') !== '?') { game.kitten.name = Q.get('kit'); game.kitten.named = game.kitten.day; } }   // debug: a kitten at home, named or not
   if (Q.get('card')) { const c = Q.get('card'), k = +(Q.get('ci') || 0);
-    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : c === 'finale' ? B.districts.finale(game, { district: 'city' }) : c === 'district' ? [{ type: 'note', key: 'district', i: 0, district: Q.get('d') || 'riverside' }] : [];
+    const cards = c === 'helper' ? [{ type: 'note', key: 'helper', i: 0 }] : c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : c === 'finale' ? B.districts.finale(game, { district: 'city' }) : c === 'district' ? [{ type: 'note', key: 'district', i: 0, district: Q.get('d') || 'riverside' }] : [];
     flow.show(cards.slice(k)); }
   if (Q.get('cold')) { game.job.comfort = +Q.get('cold'); game.job.coldTold = true; }
   if (Q.get('tea')) { game.inv.tea = +Q.get('tea'); game.inv.energy = +Q.get('tea'); }
@@ -362,6 +362,7 @@
   if (Q.get('market')) flow.openMarket(Q.get('market'));
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); if (Q.get('repair')) B.modes.tune.act(game, Q.get('repair')); }
   if (Q.get('rep')) game.rep = +Q.get('rep');
+  if (Q.get('helper')) game.helperS = { since: 0 };   // debug: Sam is already hired
   if (Q.get('board')) { flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning'); if (Q.get('map')) flow.openMap(); }
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }

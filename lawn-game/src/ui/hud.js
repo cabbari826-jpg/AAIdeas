@@ -575,6 +575,7 @@ B.Hud = class {
       this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
+      if (o.helper) tags.push([S.helperTag, '#4a6a8a']);   // core/helper.js: Sam mows this one
       if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
       else if (o.district && o.district !== 'village') tags.push([S.districts[o.district], '#6a5a3a']);   // where in town
       if (o.weather === 'rain' && o.kind === 'mow') tags.push([S.rainTag, '#3a6a9a']);   // core/weather.js: it rained overnight, the grass grew
@@ -614,6 +615,7 @@ B.Hud = class {
         const w = tg.split(' '), h = Math.ceil(w.length / 2);
         this.textC(t, w.slice(0, h).join(' '), cx, yy + 1, 1, col, null); this.textC(t, w.slice(h).join(' '), cx, yy + 10, 1, col, null); yy += 19;
       }
+      if (o.helper) this.round(t, x, y + tilt, nw, nh, 2, 'rgba(244,236,214,0.4)');   // Sam's: faded, not yours to take
       if (!o.locked) this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24, this.textW(S.mapBtn, 1) + 24), by = Math.min(H - 24, y0 + nh + 8);

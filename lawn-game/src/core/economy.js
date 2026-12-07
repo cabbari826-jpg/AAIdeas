@@ -36,6 +36,7 @@ B.economy = {
     if (tax) lines.push({ id: 'tax', v: -tax });
     if (g.gear && g.gear.rented) lines.push({ id: 'mowerRent', v: -B.mowers.rentPrice(g) });   // the hire shop's tractor
     else if (g.gear && g.gear.id === 'electric') lines.push({ id: 'power', v: -B.mowers.ELECTRIC });   // charging overnight
+    const hp = B.helper.bill(g); if (hp) lines.push(hp);   // Sam's lawn: your share (core/helper.js)
     const extra = this.EXTRAS.filter(e => ticked.includes(e.id)).reduce((s, e) => s + B.sale.price(g, e.price), 0);
     if (extra) lines.push({ id: 'extras', v: -extra });
     const day = lines.reduce((s, l) => s + l.v, 0), spent = day - g.cal.today;
