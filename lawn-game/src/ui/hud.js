@@ -656,7 +656,7 @@ B.Hud = class {
     // the land: soft meadow patches, a river from the top through Riverside, painted dabs
     const R = new B.Rng(7); for (let k = 0; k < 240; k++) { t.fillStyle = ['#cfd49a', '#c4cc8c', '#d9d3a2', '#bfc98a'][k % 4]; t.fillRect(cx + 3 + Math.floor(R.next() * (cw - 9)), cy + 3 + Math.floor(R.next() * (ch - 8)), 3 + Math.floor(R.next() * 4), 2); }
     const P = B.DISTRICTS.map((D, i) => [Math.round(cx + cw * (0.12 + i * 0.19)), cy + (i % 2 ? Math.round(ch * 0.64) : Math.round(ch * 0.4))]);
-    for (let y = cy + 2; y < cy + ch - 2; y++) { const x = Math.round((P[0][0] + P[1][0]) / 2 - 8 + Math.sin((y - cy) * 0.09) * 8); t.fillStyle = '#7fa6c4'; t.fillRect(x - 3, y, 6, 1); t.fillStyle = '#a9c6da'; t.fillRect(x - 1, y, 2, 1); }
+    for (let y = cy + 2; y < cy + ch - 2; y++) { const x = Math.round((P[0][0] + P[1][0]) / 2 + 2 + Math.sin((y - cy) * 0.09) * 4); t.fillStyle = '#7fa6c4'; t.fillRect(x - 3, y, 6, 1); t.fillStyle = '#a9c6da'; t.fillRect(x - 1, y, 2, 1); }
     t.fillStyle = '#b89a6a'; for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 16; k++) { const a = k / 16; t.fillRect(Math.round(P[i][0] + (P[i + 1][0] - P[i][0]) * a) - 1, Math.round(P[i][1] + 10 + (P[i + 1][1] - P[i][1]) * a), 3, 2); }   // the road
     B.DISTRICTS.forEach((D, i) => {
       const [x, y] = P[i], open = M.open.includes(D.id);
