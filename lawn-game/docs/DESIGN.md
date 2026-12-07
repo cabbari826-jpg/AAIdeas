@@ -428,9 +428,11 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   language). The sign hangs over the garage door in the yard, painted in the game's own pixel letters.
 - **New game** starts in the yard by the house: three short intro cards, then the uncle's grumpy welcome
   ("a city boy... have you ever even seen a mower?"), then the job board.
-- **The uncle's week = the tutorial** (story days 1–6). He stands in the yard by his sign and at home by the
-  workbench ("Talk": one grumbling line). Every morning one practical tip (fuel, tall grass, the sun as the
-  clock, flower beds, the cat's bowl, "tomorrow something important"); he **fills the mower** before every
+- **The uncle's week = the tutorial** (story days 1–6): every morning he explains ONE mechanic, nothing is
+  locked or forced (day 0 controls and the first job; 1 fuel; 2 the blade and the efficiency plate; 3 the
+  garage workbench, tall grass and heat; 4 the sun as the deadline, flower beds; 5 extra services: watering
+  and stripes; 6 the cat's bowl, "tomorrow something important"). He stands in the yard and at home by the
+  workbench ("Talk": one grumbling line). He **fills the mower** before every
   job ("Your uncle filled the mower") and **mends it overnight** (blade sharp, engine back to the repair
   level, "I sharpened the blade last night... the workbench is in the garage"). He cooks: the bill shows
   "Uncle's supper 0". Evening cards: a grudging compliment after a good job, comfort after a bad one.
@@ -466,3 +468,41 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
 | 0.35 | **Hiring a helper** for the simple lawns (earns a share while you take the hard ones) |
 Each goes in as its own small module (core logic pure and deterministic, render/ui separate), measured on
 a weak phone before release.
+
+### 8l. What Lawn Seasons is about (user + shared notes, 2026-12-07)
+**Not a game about becoming the best mower. A game about starting a new, quiet life in a small town, slowly
+finding your place and doing work you like.** Mowing is the core play; the emotional value is the world.
+Every new feature is checked against this sentence.
+
+**The uncle (Walter) is a person, not a tutorial voice.**
+1. He does not babysit: he gives the city kid a chance, he does not think him helpless.
+2. His grumbling is not a mask of kindness: he can be irritated, stubborn, disagree with the player.
+3. He has his own plans: going to the city is something he wanted for years, not a device to clear the stage.
+4. The relationship grows quietly: a short letter, a gifted tool, an unexpected "how is it going?".
+5. He does not vanish after day 7: letters, small gifts, rare visits; meeting him in the last district (8j).
+
+**Letters are a world-building tool**, from several senders: the uncle (his new work, advice, grumbling, small
+gifts), mum and dad (life, health, something from home), clients (thanks, complaints, extra services,
+invitations), town (school, town hall, sports club: events, new districts, seasonal news). 0.30 has the
+uncle and parents; clients and the town come with regular clients (0.32) and the map (0.31).
+
+**Regular clients with small evolving stories**, told through notes and their gardens, never cut-scenes.
+Example, the rose lady: 1st job plain mowing; 2nd she asks to be careful by the roses; 3rd a thank-you
+note; in autumn pumpkins on her porch; in winter a card in the mailbox.
+
+**Two stages.** *The First Season* (story): arrive, the uncle's week, meet the town, become independent,
+meet the uncle again in the last district. Then *Your Own Way* (free play) after a closing card: "Some time
+has passed since you came here. You know the people now, you have your own home, work, and a place to call
+yours. Many seasons lie ahead. And nobody is rushing you." The game goes on with no limits.
+
+**A world that changes over time**: clients' seasonal decorations, plants that change, houses repaired,
+holiday decorations in the streets, residents changing habits after events.
+**Small cozy interactions**: sit on the porch, drink tea from a thermos (also on a bench during a winter
+job, engine off), check the mailbox, watch the rain from the garage, play with the cat, switch on the radio.
+Drinks stay pleasant extras, never survival.
+
+**Priority (replaces the order in 8k where they differ):**
+1. Story intro and tutorial (0.30, done) · 2. Regular clients + letters from clients/town (0.31)
+· 3. Town map and districts (0.32) · 4. Mowing feel (0.32, small, rides along) · 5. Own garden (0.33)
+· 6. Weather and seasonal interactions, cozy interactions (0.34) · 7. Photo album (0.35)
+· 8. Staff and growing the business (last: costly system, needs worker AI).
