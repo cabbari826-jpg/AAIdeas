@@ -3,7 +3,8 @@
 // Each item has a fixed place (a slot) in the room; some come in several colourings,
 // changed for free at the item itself (B.STYLES; g.style holds the chosen index).
 // Rust: `struct Item { id, price, slot: Rect, starter, needs }`.
-// slot: centre x/z, size w (along x) by d (along z), in metres; rot: 0 faces +z (the camera)
+// slot: centre x/z, size w (along x) by d (along z), in metres, as placed in the starting garage;
+// the other homes put each item in their own place (B.HOMES[i].room.place, may turn it)
 B.FURNITURE = [
   { id: 'bed',       price: 0,   starter: true, x: -3.85, z: -2.25, w: 1.6, d: 2.3 },
   { id: 'kitchen',   price: 0,   starter: true, x: -0.9,  z: -3.05, w: 2.2, d: 0.7 },
@@ -30,10 +31,21 @@ B.STYLES = {
   bowl: [[[0.6, 0.6, 0.62], [0.6, 0.42, 0.28]], [[0.78, 0.34, 0.3], [0.96, 0.86, 0.6]], [[0.36, 0.52, 0.72], [0.98, 0.94, 0.86]], [[0.88, 0.72, 0.32], [0.5, 0.36, 0.3]]],
 };
 B.furniture = {
-  item(id) { return B.FURNITURE.find(f => f.id === id); },
+  // which home's plan the slots come from (core/homes.js); set when a home is built
+  tier: 0,
+  useHome(tier) { this.tier = tier || 0; this.cache = null; },
+  // an item where it stands in the current home: x, z, the footprint w by d as placed,
+  // and for the mesh its own size w0 by d0 and quarter turns r
+  item(id) {
+    if (!this.cache) this.cache = {};
+    if (this.cache[id]) return this.cache[id];
+    const f = B.FURNITURE.find(q => q.id === id); if (!f) return f;
+    const p = (B.HOMES[this.tier] && B.HOMES[this.tier].room.place[id]) || [f.x, f.z, 0], r = p[2] & 3;
+    return (this.cache[id] = Object.assign({}, f, { x: p[0], z: p[1], r, w0: f.w, d0: f.d, w: r % 2 ? f.d : f.w, d: r % 2 ? f.w : f.d }));
+  },
   starter() { return B.FURNITURE.filter(f => f.starter).map(f => f.id); },
   // can be bought now: not owned, and whatever it needs is already there
-  forSale(owned) { return B.FURNITURE.filter(f => !owned.includes(f.id) && (!f.needs || owned.includes(f.needs))); },
+  forSale(owned) { return B.FURNITURE.filter(f => !owned.includes(f.id) && (!f.needs || owned.includes(f.needs))).map(f => this.item(f.id)); },
   // the chosen colouring of an item, and the next one round
   style(g, id) { return (g.style && g.style[id]) || 0; },
   restyle(g, id) {
@@ -44,7 +56,8 @@ B.furniture = {
   rect(f) { return { x0: f.x - f.w / 2, z0: f.z - f.d / 2, x1: f.x + f.w / 2, z1: f.z + f.d / 2 }; },
   buy(g, id) {
     const f = this.item(id);
-    if (!f || g.owned.includes(id) || g.cal.money < f.price) return false;
-    g.cal.money -= f.price; g.owned.push(id); g.emit('bought', id); return true;
+    const p = f ? B.sale.price(g, f.price) : 0;
+    if (!f || g.owned.includes(id) || g.cal.money < p) return false;
+    g.cal.money -= p; g.owned.push(id); g.emit('bought', id); return true;
   },
 };

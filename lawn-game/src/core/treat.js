@@ -38,7 +38,7 @@ B.modes.treat = {
     }
   },
   // back to the room; an unfinished pouch stays in the bag
-  leave(g) { g.focus = null; g.camera.near = 0.8; g.camera.lift = 0; g.camera.flat = 1; g.treatGame = null; g.popMode(); },
+  leave(g) { g.focus = null; g.camera.near = B.homes.camNear(g.level); g.camera.lift = 0; g.camera.flat = 1; g.treatGame = null; g.popMode(); },
   overview() { return false; },
   exit() { },
 };

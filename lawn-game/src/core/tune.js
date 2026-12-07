@@ -32,7 +32,7 @@ B.modes.tune = {
     if (!B.mowers.tune(g, what)) return false;
     this.refresh(g); return true;
   },
-  leave(g) { g.focus = null; g.camera.near = 0.8; g.camera.lift = 0; g.camera.flat = 1; g.tuneUI = null; g.popMode(); },
+  leave(g) { g.focus = null; g.camera.near = B.homes.camNear(g.level); g.camera.lift = 0; g.camera.flat = 1; g.tuneUI = null; g.popMode(); },
   overview() { return false; },
   exit() { },
 };

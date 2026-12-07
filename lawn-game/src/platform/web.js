@@ -42,6 +42,7 @@
   // ---- input: floating joystick in UI pixels -> steer {x, y, mag}
   const stick = { active: false, id: null, ox: 0, oy: 0, x: 0, y: 0 }, keys = {};
   let moved = false, holding = false, point = null;   // point: the finger in the treat minigame
+  const fingers = new Map();   // every finger down, by pointer id (the refuel can takes two)
   // the order of the day lives in core/dayflow.js; here only taps are forwarded
   const flow = game.flow;
   // pause menu on the pager, and the title screen after "exit to menu"
@@ -108,6 +109,8 @@
       else { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } }
       hud.dirty = true; return;
     }
+    if (game.modeName === 'refuel' && b === 'rfDone') { B.modes.refuel.finish(game); hud.dirty = true; return; }
+    if (game.modeName === 'refuel') fingers.set(e.pointerId, { id: e.pointerId, u: x / W, v: y / H });
     if (game.modeName === 'treat' || game.modeName === 'refuel') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
     if (menu.title) {
       menu.toast = null;
@@ -158,13 +161,14 @@
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
   });
   ui.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) { const [x, y] = toUI(e); fingers.set(e.pointerId, { id: e.pointerId, u: x / W, v: y / H }); }
     if ((game.modeName === 'treat' || game.modeName === 'refuel' || game.modeName === 'tune') && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
     if (!stick.active || e.pointerId !== stick.id) return;
     const [x, y] = toUI(e); stick.x = x; stick.y = y;
     const dx = x - stick.ox, dy = y - stick.oy, l = Math.hypot(dx, dy);
     if (l > 30) { stick.ox = x - dx / l * 30; stick.oy = y - dy / l * 30; }   // base follows the finger
   });
-  const end = e => { holding = false; if (e.pointerId === stick.id) { stick.active = false; hud.dirty = true; } };
+  const end = e => { fingers.delete(e.pointerId); holding = fingers.size > 0; if (e.pointerId === stick.id) { stick.active = false; hud.dirty = true; } };
   ui.addEventListener('pointerup', end); ui.addEventListener('pointercancel', end);
   addEventListener('keydown', e => {
     keys[e.key] = true;
@@ -180,7 +184,7 @@
     const len = Math.hypot(dx, dy), dead = 2, full = 26;
     const mag = len > dead ? Math.min(1, (len - dead) / (full - dead)) : 0;
     if (mag > 0 && !moved) { moved = true; hud.dirty = true; }
-    return { steer: { x: dx, y: dy, mag }, hold: holding || !!keys[' '] || !!Q.get('hold'), point, aspect: W / H };
+    return { steer: { x: dx, y: dy, mag }, hold: holding || !!keys[' '] || !!Q.get('hold'), point, fingers: game.modeName === 'refuel' ? [...fingers.values()].concat(testFingers) : [], aspect: W / H };
   }
   const buzz = ms => { if (!settings.vibro) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   function handleEvents() {
@@ -230,6 +234,8 @@
   if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
   if (Q.get('cans')) game.inv.cans = +Q.get('cans');
   if (Q.get('refuel')) game.pushMode('refuel');
+  // #refuel=1&rf=u,v[,u2,v2] holds the can with one or two test fingers; #rfa=tilt sets the tilt directly
+  const testFingers = Q.get('rf') ? Q.get('rf').split(';').map((p, i) => { const [u, v] = p.split(',').map(Number); return { id: 900 + i, u, v }; }) : [];
   if (Q.get('turbo')) game.job.turbo = 6;
   if (Q.get('heat')) { game.job.heat = +Q.get('heat'); game.job.stall = !!Q.get('stall'); }
   if (Q.get('day')) { game.cal.day = +Q.get('day'); game.load(seed); }
@@ -312,7 +318,7 @@
     hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
-      canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
+      sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine') } : null,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
@@ -326,5 +332,6 @@
   }
   requestAnimationFrame(frame);
   window.__btns = () => ({ treat: game.treatGame, list: hud.buttons, W, H, mode: game.modeName, overlay: flow.overlay && flow.overlay.kind, near: game.near, money: game.cal.money, date: game.cal.day });
+  if (Q.get('shot')) window.__game = game;
   window.__state = () => ({ state: game.job.phase, pct: game.grass.progress, seed, lawn: game.level.lawn, parts: game.particles.list.length });
 })();

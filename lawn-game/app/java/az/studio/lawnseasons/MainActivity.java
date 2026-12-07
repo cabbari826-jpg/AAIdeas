@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
             }
             /** heat diagnostics: battery temperature (C), charge %, charging, thermal status (-1 if unknown) */
             @android.webkit.JavascriptInterface public String battery() { return batteryJson(); }
+            /** a sound file from assets/sfx as base64 (a file:// page cannot fetch assets itself) */
+            @android.webkit.JavascriptInterface public String sfx(String name) { return sfxBase64(name); }
             /** writes the heat log to a file and opens the share sheet with it attached */
             @android.webkit.JavascriptInterface public void shareLog(final String csv) {
                 runOnUiThread(new Runnable() { @Override public void run() { share(csv); } });
@@ -63,6 +65,18 @@ public class MainActivity extends Activity {
         }
         return "{\"temp\":" + temp + ",\"level\":" + level + ",\"charging\":" + charging + ",\"thermal\":" + thermal
             + ",\"model\":\"" + (Build.MANUFACTURER + " " + Build.MODEL).replace("\"", "") + "\",\"sdk\":" + Build.VERSION.SDK_INT + "}";
+    }
+
+    private String sfxBase64(String name) {
+        if (name == null || !name.matches("[A-Za-z]{1,20}")) return "";
+        try {
+            java.io.InputStream in = getAssets().open("sfx/" + name + ".ogg");
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[8192]; int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            in.close();
+            return android.util.Base64.encodeToString(o.toByteArray(), android.util.Base64.NO_WRAP);
+        } catch (Exception e) { return ""; }
     }
 
     private void share(String csv) {

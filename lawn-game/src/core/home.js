@@ -1,18 +1,22 @@
-// core/home.js — the gardener's home: a converted garage. One room seen from above
-// with the front wall cut away: bed, kitchen, fridge on the left and back, the mower
-// parked by the big roll-up door on the right. The cat lives here. Things bought with
+// core/home.js — the gardener's home, seen from above with the front wall cut away.
+// Its plan depends on where you live (core/homes.js): the starting garage is one room
+// with the mower by the roll-up door; the cottage and the house have their own rooms. The cat lives here. Things bought with
 // job money appear in their places (core/furniture.js).
 // home(seed, season, owned) returns LevelData like levelgen.generate, plus L.home.
 B.levelgen.home = (seed, season, owned, doors = { entry: false, garage: true }, style = {}, tier = 0) => {
-  const hx = 5, hz = 3.6;
-  const L = { seed, season: season || 'summer', time: 'day', lawn: { hx, hz }, start: { x: 3.7, z: -1.3, a: 0.2 },
+  const R = B.homes.room(tier), hx = R.hx, hz = R.hz;
+  B.furniture.useHome(tier);
+  const L = { seed, season: season || 'summer', time: 'day', lawn: { hx, hz }, start: Object.assign({}, R.start),
     beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 }, noGrass: true,
     growth: { style: 'even', base: 0.3, lean: [1, 0], patches: [] }, rects: [],
-    home: { tier, bowl: 'empty', wallH: 2.4, owned: owned.slice(), doors: Object.assign({}, doors), style: Object.assign({}, style),
-      spots: [{ id: 'calendar', x: -2.35, z: -2.95 }, { id: 'board', x: 3.4, z: -2.95 }, { id: 'market', x: -0.5, z: -0.9, r: 1.05 }], door: { z: -0.6, w: 2.6 }, entry: { x: 2.35, w: 0.95 } } };
+    home: { tier, bowl: 'empty', wallH: 2.4, owned: owned.slice(), doors: Object.assign({}, doors), style: Object.assign({}, style), walls: R.walls,
+      spots: [{ id: 'calendar', x: R.calendar.x, z: -hz + 0.65 }, { id: 'board', x: R.board.x, z: -hz + 0.65 }], door: Object.assign({}, R.door), entry: Object.assign({}, R.entry) } };
+  const T = B.furniture.item('table'); L.home.spots.push({ id: 'market', x: T.x, z: T.z, r: 1.05 });   // the newspaper on the table
   for (const id of owned) { const f = B.furniture.item(id); if (f && !f.low) L.rects.push(B.furniture.rect(f)); }
-  L.rects.push({ x0: 3.1, z0: -3.6, x1: 4.6, z1: -3.1 });
-  if (tier >= 1) L.rects.push({ x0: 4.35, z0: 2.95, x1: 4.75, z1: 3.35 }, { x0: -2.75, z0: -3.5, x1: -2.35, z1: -3.1 });   // the plants of a nicer home   // the workbench under the job board
+  L.rects.push({ x0: R.bench.x - 0.75, z0: -hz, x1: R.bench.x + 0.75, z1: -hz + 0.5 });   // the workbench under the job board
+  for (const w of R.walls) L.rects.push({ x0: w.x - 0.1, z0: w.z0, x1: w.x + 0.1, z1: w.z1 });   // inner walls
+  for (const q of R.solid) L.rects.push(Object.assign({}, q));                                // built-in things
+  if (tier === 0) L.rects.push({ x0: 4.35, z0: 2.95, x1: 4.75, z1: 3.35 });
   return L;
 };
 // moving about at home and in the yard: on foot, or riding the mower (no pay, no fuel)
@@ -52,14 +56,20 @@ B.modes.home = {
     g.mowerHere = g.mowerIn === 'home';
     if (g.mowerHere) g.mower.place(sp.mower ? { x: sp.mower[0], z: sp.mower[1], a: sp.mower[2] } : L.start); else g.mower.place({ x: 99, z: 99, a: 0 });
     g.walker = g.walker || new B.Walker(); g.control = sp.ride && g.mowerHere ? 'mower' : 'foot';
-    const wp = sp.walker || [1.6, 1.6, Math.PI]; g.walker.place(wp[0], wp[1], wp[2]);
+    const R = B.homes.room(L.home.tier); B.furniture.useHome(L.home.tier);
+    if (sp.from) {   // coming in from the yard: just inside the door used
+      if (sp.from === 'entry') sp.walker = [L.home.entry.x, -L.lawn.hz + 1.0, 0];
+      else { sp.walker = [L.lawn.hx - 1.1, L.home.door.z, -Math.PI / 2]; sp.mower = [L.lawn.hx - 1.4, L.home.door.z, -Math.PI / 2]; }
+    }
+    if (g.mowerHere && sp.mower) g.mower.place({ x: sp.mower[0], z: sp.mower[1], a: sp.mower[2] });
+    const wp = sp.walker || [R.spawn[0], R.spawn[1], Math.PI]; g.walker.place(wp[0], wp[1], wp[2]);
     g.day = new B.DayClock(L.season, g.opts.sunStart !== undefined ? g.opts.sunStart : 0.88);
     g.job = { phase: 'home', grow: 1, t: 0, doneT: 0, progress: 1 };
     g.contract = null;
     g.cat = g.cat || new B.Cat(0, 0, 77);
-    g.cat.x = 1.1; g.cat.z = -2.0; g.cat.a = 0.6; g.cat.v = 0; g.cat.state = 'sit'; g.cat.t = 2;
+    g.cat.x = R.cat[0]; g.cat.z = R.cat[1]; g.cat.a = 0.6; g.cat.v = 0; g.cat.state = 'sit'; g.cat.t = 2;
     if (L.season === 'winter' && g.owned.includes('catBed')) { const b = B.furniture.item('catBed'); g.cat.x = b.x; g.cat.z = b.z; g.cat.state = 'sleep'; g.cat.t = 20; g.cat.a = 1.2; }
-    g.camera.near = 0.8;
+    g.camera.near = B.homes.camNear(L);
     g.near = null;
   },
   update(g, dt, input) {

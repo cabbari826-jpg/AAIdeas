@@ -312,22 +312,52 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   scythed first. Levelgen: patches of medium/tall; contract price per height; heat ∝ height.
 
 ### 8d. Living better, the cat's bowl, taxes, refuelling, sound (user, 2026-12-06) — built in 0.29
-- **Refuelling by hand.** Holding the can level is the minigame: it sways on its own, the
-  finger counters it. Tilted too far, part of the petrol misses the tank, so the tank gets less;
-  a careless pour counts as a spill for the client's rating. (core/machine.js)
+- **Refuelling by hand** (redone 2026-12-07, user: "a physical can held in the fingers"). A
+  close-up of the mower's filler neck; the jerry can is held with a finger and carried over the
+  tank, and tipped by its bottom corner (ring) or with a second finger. Petrol leaves the spout only
+  once the can is tipped past what is left in it (a full can pours sooner), flows faster the more
+  it is tipped, and falls as drops under gravity: drops in the neck fill the tank, the rest
+  splash on the bodywork (wet stains) and are lost. The arm trembles a little, more as time goes
+  on. "Done" ends it early; an overfilled tank or more than a little lost counts as a spill for
+  the client's rating. (core/machine.js B.modes.refuel, ui/hud.js drawRefuel)
 - **Homes.** As the income grows the gardener can move: converted garage (rent 120/month),
-  cottage (200, removal fee 150), house with a garden (320, fee 400). A nicer home is a brighter,
-  greener room (walls, floor, curtains, a second window, plants, brass lamps, a big rug) and a
-  rested, earlier start of the day, so more daylight for jobs. Moving down is free. The newspaper
-  on the table has two pages: Mowers and Homes. (core/homes.js, B.HOMES; saved as g.home)
+  cottage (200, removal fee 150), house with a garden (320, fee 400), each with a rested, earlier
+  start of the day. Moving down is free. The newspaper on the table has two pages: Mowers and
+  Homes. (core/homes.js, B.HOMES; saved as g.home)
+  User 2026-12-07: homes must be really different places, not a recoloured garage. Each home
+  has its own plan (B.HOMES[i].room: size, inner walls, where the mower stands, where every piece
+  of furniture goes, may be turned) and its own fittings:
+  - Garage (5 x 3.6 m half-sizes): one room, the mower on concrete inside, iron stove, wallpaper
+    and fairy lights, pegboard and tyres.
+  - Cottage (5.8 x 4.0): log walls, wide pine boards, a bed alcove with check curtains, a stone
+    hearth with a chimney breast, rocking chair, farmhouse table with benches, sage kitchen with
+    open plate shelves and an enamel range, lanterns, dried herbs; the mower in a lean-to shed
+    behind a plank half-wall on flagstones, with barn doors.
+  - House (7.0 x 4.4): a bedroom behind an inner wall (upholstered bed, night stands, wardrobe,
+    bookcase), living room with a marble fireplace and mirror, TV on the inner wall, navy kitchen
+    with a hood and an island with stools, dining table with four chairs under a brass
+    chandelier, herringbone parquet; a separate garage with concrete floor, shelving and a
+    pegboard. Furniture variants (bed, kitchen, table, hearth) change with the home.
+  The yard's house front also matches the home (plaster / logs / pale with slate roof).
 - **The cat's food costs money and the bowl is filled by hand.** A bag of food (7 servings, 12)
   is on the receipt's shopping list. Every morning the bowl is empty; walk up to it and press
   "Fill the bowl". The cat comes to eat; if the bowl stays empty it waits there and meows now
   and then. With the bag empty the bowl says so. Nothing bad ever happens to the cat (no stress).
 - **Taxes.** On the last day of each month the receipt takes 10% of what the month earned,
   next to the rent.
-- **Sound.** All synthesised (no audio files, the APK stays small): engine hum by speed, load,
-  turbo and machine kind (the electric one whines softly), the hiss of cutting, purring, meowing,
-  kibble into the bowl, doors, coins, the scythe, knocks, a stall, pouring, chimes.
-  Settings has a Sound switch; audio stops when the app goes to the background. (platform/sound.js)
+- **Sound.** Small audio files (user 2026-12-07: "better just have audio files, they are
+  small"): 24 mono Opus files, ~50 KB in all, in app/assets/sfx. They are our own: rendered once
+  at build time from tools/sfx_synth.js by tools/render_sfx.js, so the phone does no synthesis
+  (only plays decoded buffers; loop nodes exist only while heard). Loops (engine, electric, cut,
+  purr) carry 50 ms padding at both ends so the seam does not click. Engine pitch follows speed,
+  load, turbo and machine kind. Settings has a Sound switch; audio stops in the background.
+  (platform/sound.js)
 - Later ideas: a different yard per home; cat minigames on days at home (8a).
+
+### 8e. Sale day (user, 2026-12-07) — built in 0.29
+- One day a week (every 7th game day) the shops take about 10% off supplies and things:
+  furniture, mowers (new and used), tuning parts and the shopping-list extras (cat food, treats,
+  spare can, nitro). Not rent, food, tax or hire.
+- Only for a gardener who stays home that day: taking any job from the board forfeits it. The
+  morning board says so on a sale day; at home a "Sale day -10%" tag sits under the pager and
+  prices show the discount. (core/economy.js B.sale)

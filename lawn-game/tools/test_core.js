@@ -81,11 +81,23 @@ console.log('levelgen deterministic:', L1 === L2);
   { const r = new B.Game(1); const base = r.offers()[0].base; r.rep = 5; const hi = r.offers()[0].base; r.rep = 1.5; const lo = r.offers()[0].base;
     console.log('rep offers', lo, base, hi, 'rate perfect', B.reputation.rate({ flowers: 0, spills: 0, borrowed: 0, stalls: 0 }, true), 'rate bad', B.reputation.rate({ flowers: 5, spills: 1, borrowed: 0, stalls: 2 }, false));
     if (!(lo < base && base < hi)) ok = false; }
-  // refuel: a hand that keeps the can level fills more than one that lets it sway
-  { const fill = steady => { const q = new B.Game(3); q.load(3); q.inv.cans = 1; q.mower.fuel = 0.2; q.pushMode('refuel'); let u = 0.5;
-      for (let i = 0; i < 60 * 8 && q.modeName === 'refuel'; i++) { const r = q.refuel; if (steady && r) u = (r.u0 == null ? 0.5 : r.u0) - r.sway / 3.2; q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, point: { u, v: 0.5 } }); }
+  // refuel: the can held over the neck and tipped pours into the tank; held off to the side it spills
+  { const RF = B.modes.refuel;
+    const pour = dx => { const q = new B.Game(3); q.load(3); q.inv.cans = 1; q.mower.fuel = 0.2; q.pushMode('refuel'); const asp = 2;
+      for (let i = 0; i < 60 * 10 && q.modeName === 'refuel'; i++) {
+        const r = q.refuel, fingers = [];
+        if (r.placed) {
+          const t = i / 60, hx = r.neck.x + dx, hy = 0.5;
+          fingers.push({ id: 1, u: (i < 20 ? r.x : hx) / asp, v: i < 20 ? r.y : hy });   // hold the can, carry it over
+          if (t > 1) { const a = Math.min(1.0, (t - 1) * 0.8), c = Math.cos(a), s = Math.sin(a), cx = RF.CORNER[0], cy = RF.CORNER[1];
+            fingers.push({ id: 2, u: (r.x + cx * c + cy * s) / asp, v: r.y - cx * s + cy * c }); }   // and lift the bottom corner
+        }
+        q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, fingers, aspect: asp });
+      }
       return q.mower.fuel; };
-    const a = fill(true), b = fill(false); console.log('refuel steady', a.toFixed(2), 'swaying', b.toFixed(2)); if (!(a > b + 0.05 && a > 0.75)) ok = false; }
+    let best = 0, bestDx = 0; for (let dx = 0.1; dx <= 0.4; dx += 0.03) { const f = pour(dx); if (f > best) { best = f; bestDx = dx; } }
+    const off = pour(-0.1);
+    console.log('refuel aimed', best.toFixed(2), 'at', bestDx.toFixed(2), 'off target', off.toFixed(2)); if (!(best > off + 0.2 && best > 0.45)) ok = false; }
   // mowers: a client's push mower knocked about costs a fine; the market; tuning; electric bill
   { const q = new B.Game(4); q.opts = { offer: { tool: 'clientPush', base: 60, deadlineId: 'evening', seed: 4 } }; q.load(4);
     const m = q.mower; console.log('client mower', m.model, m.kind, 'speed', m.maxSpeed.toFixed(2), 'cut', m.cutRadius);
@@ -135,4 +147,9 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('day', g.cal.day, g.modeName, 'saved', JSON.stringify(g.serialize()).length);
   if (g.cal.day !== 32 || g.modeName !== 'home' || !g.owned.includes('rug')) ok = false;
 }
+// sale day: 10% off at home, gone once a job is taken
+{ const q = new B.Game(5); q.cal.day = 6; q.cal.money = 100; q.taken = []; q.goHome(0.2);
+  const ok1 = B.modes.home.buy(q, 'rug'), after = q.cal.money;
+  q.taken = [123]; const ok2 = B.modes.home.buy(q, 'lamp'), after2 = q.cal.money;
+  console.log('sale day rug', 100 - after, 'lamp after a job', after - after2); if (!(ok1 && ok2 && 100 - after === 18 && after - after2 === 25)) ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

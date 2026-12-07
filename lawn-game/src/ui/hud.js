@@ -154,7 +154,7 @@ B.Hud = class {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
@@ -283,6 +283,7 @@ B.Hud = class {
       this.disc(t, rr - 3, py + 10, 3, LCD); this.disc(t, rr - 3, py + 10, 1, '#a9b97c');
       this.text(t, S.seasons[v.season], tx, py + 16, 1, LCD, null);
       t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, PW - 20, 2);
+      if (v.sale) { const st = S.saleTag, sw2 = this.textW(st, 1) + 12; this.panel(t, lx, py + PH + 4, sw2, 14, '#e2b84a', '#f3dc9a'); this.text(t, st, lx + 6, py + PH + 8, 1, '#2a2438', null); }
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
@@ -314,9 +315,9 @@ B.Hud = class {
       this.buttons.push({ id: 'ctx_style', x: bx, y: by, w: bw, h: 20 });
     }
     else if (near.startsWith('buy:')) {   // an empty place: what could stand here, and its price
-      const f = B.furniture.item(near.slice(4)), can = v.money >= f.price, name = S.items[f.id];
-      this.textC(t, name, W / 2, H - 52, 1, this.INK, this.SHADE);
-      const lb = can ? S.buy + ' ' + f.price : S.noMoney + ' (' + f.price + ')', bw = Math.max(96, this.textW(lb, 1) + 30), bx = Math.round(W / 2 - bw / 2), by = H - 38;
+      const f = B.furniture.item(near.slice(4)), fp = v.sale ? B.sale.cut(f.price) : f.price, can = v.money >= fp, name = S.items[f.id];
+      this.textC(t, name + (v.sale ? '  -10%' : ''), W / 2, H - 52, 1, v.sale ? '#f3dc9a' : this.INK, this.SHADE);
+      const lb = can ? S.buy + ' ' + fp : S.noMoney + ' (' + fp + ')', bw = Math.max(96, this.textW(lb, 1) + 30), bx = Math.round(W / 2 - bw / 2), by = H - 38;
       this.panel(t, bx, by, bw, 20, can ? '#e2b84a' : 'rgba(26,24,42,0.8)', can ? '#f3dc9a' : this.LINE);
       this.text(t, lb, bx + 10, by + 6, 1, can ? '#2a2438' : '#d6d2e6', null);
       this.coin(t, bx + bw - 15, by + 7);
@@ -379,7 +380,8 @@ B.Hud = class {
     const b = v.boardUI, S = this.S, offers = b.offers, n = Math.max(1, offers.length);
     t.fillStyle = 'rgba(20,18,30,0.74)'; t.fillRect(0, 0, W, H);
     this.textC(t, S.jobsToday, W / 2, 8, 2, this.INK, null);
-    const gap = 8, nw = Math.min(104, Math.floor((W - 24 - gap * (n - 1)) / n)), nh = Math.min(116, H - 66), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
+    const note = v.saleDay && b.board === 'morning';   // stay home today: 10% off
+    const gap = 8, nw = Math.min(104, Math.floor((W - 24 - gap * (n - 1)) / n)), nh = Math.min(116, H - 66) - (note ? 12 : 0), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
     offers.forEach((o, i) => {
       const x = x0 + i * (nw + gap), y = y0, tilt = [-1, 1, 0][i % 3];
       this.round(t, x + 1, y + 2, nw, nh, 2, 'rgba(20,18,30,0.4)');
@@ -402,7 +404,8 @@ B.Hud = class {
       this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
-    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, false);
+    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, note);
+    if (note) this.textC(t, S.saleNote, W / 2, Math.min(H - 24, y0 + nh + 8) + 26, 1, '#f3dc9a', this.SHADE);
   }
   // a condition bar: green to red, 30 px
   condBar(t, x, y, c) {
@@ -441,7 +444,7 @@ B.Hud = class {
     }
     y += 22;
     list.forEach((l, i) => {
-      const yy = y + i * rh, cost = Math.max(0, l.price - o.value), can = v.money >= cost;
+      const yy = y + i * rh, cost = Math.max(0, (v.sale ? B.sale.cut(l.price) : l.price) - o.value), can = v.money >= cost;
       this.mowerIcon(t, cx + 14, yy + 1, l.id, l.used ? (i % 5) : 0);
       this.text(t, S.mowerNames[l.id], cx + 32, yy + 4, 1, ink, null);
       const tx = cx + 32 + this.textW(S.mowerNames[l.id], 1) + 8;
@@ -588,11 +591,11 @@ B.Hud = class {
     t.fillStyle = '#d98a7a'; t.fillRect(sx + 9, cy, 1, sh);
     this.textC(t, S.shopList, sx + lw2 / 2, cy + 9, 1, ink, null);
     EX.forEach((e, k) => {
-      const yy = cy + 26 + k * 14, on = B0.ticked.includes(e.id), can = on || B0.balance - e.price >= 0, col = can ? ink : '#b8aea0';
+      const ep = v.sale ? B.sale.cut(e.price) : e.price, yy = cy + 26 + k * 14, on = B0.ticked.includes(e.id), can = on || B0.balance - ep >= 0, col = can ? ink : '#b8aea0';
       t.fillStyle = col; t.fillRect(sx + 13, yy, 7, 1); t.fillRect(sx + 13, yy + 6, 7, 1); t.fillRect(sx + 13, yy, 1, 7); t.fillRect(sx + 19, yy, 1, 7);
       if (on) { t.fillStyle = '#4a7a3a'; t.fillRect(sx + 14, yy + 3, 1, 2); t.fillRect(sx + 15, yy + 4, 1, 2); t.fillRect(sx + 16, yy + 3, 1, 2); t.fillRect(sx + 17, yy + 1, 1, 3); t.fillRect(sx + 18, yy - 1, 1, 3); }
       this.text(t, S.extrasNames[e.id], sx + 24, yy - 1, 1, col, null);
-      const ps = String(e.price); this.text(t, ps, sx + lw2 - 13 - this.textW(ps, 1), yy - 1, 1, col, null); this.coin(t, sx + lw2 - 11, yy);
+      const ps = String(ep); this.text(t, ps, sx + lw2 - 13 - this.textW(ps, 1), yy - 1, 1, col, null); this.coin(t, sx + lw2 - 11, yy);
       this.buttons.push({ id: 'tick_' + e.id, x: sx, y: yy - 4, w: lw2, h: 13 });
     });
     this.button(t, 'tear', S.tear, W / 2, cy + ph + 8, Math.max(110, this.textW(S.tear, 1) + 24), true);
@@ -715,35 +718,85 @@ B.Hud = class {
     });
     if (m.toast) this.textC(t, m.toast, cx, H - 16, 1, '#d6d2e6', this.SHADE);
   }
-  drawRefuel(t, v, W, H) {
-    const r = v.refuel, cw = Math.max(220, this.textW(this.S.hold, 1) + 28), chh = 112, cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
-    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
-    this.textC(t, this.S.refTitle, W / 2, cy + 12, 2, this.INK, null);
-    // a spirit level: the bubble shows the can's tilt; inside the green band nothing spills
-    const lx = cx + 20, lw = cw - 40, ly = cy + 34, mid = lx + lw / 2, band = Math.round(lw / 2 * 0.28 / 0.9);
-    this.panel(t, lx, ly, lw, 10, 'rgba(255,255,255,0.08)', this.LINE);
-    t.fillStyle = 'rgba(184,214,138,0.35)'; t.fillRect(mid - band, ly + 1, band * 2, 8);
-    t.fillStyle = '#b8d68a'; t.fillRect(mid - band, ly - 2, 1, 14); t.fillRect(mid + band, ly - 2, 1, 14);
-    const bx = Math.round(mid + B.math.clamp(r.tilt / 0.9, -1, 1) * (lw / 2 - 6));
-    this.disc(t, bx, ly + 5, 4, r.spilling ? '#e8a48c' : '#f2efe6');
-    // the can itself, drawn big and tilted, drops falling into the funnel or beside it
-    const ccx = cx + 34, ccy = cy + 66, a = r.tilt * 0.9;
-    t.save(); t.translate(ccx, ccy); t.rotate(a); t.scale(2, 2); this.can(t, -3, -4); t.restore();
-    if (r.pouring && r.can > 0) {
-      const sx = ccx + 10 + Math.round(r.tilt * 14);
-      t.fillStyle = r.spilling ? '#e8a48c' : '#e2b84a';
-      for (let i = 0; i < 3; i++) t.fillRect(sx, ccy + 6 + i * 4 + ((v.wall * 20 | 0) % 4), 1, 2);
+  // a filled convex polygon, row by row (the HUD target only knows fillRect)
+  poly(t, pts, col) {
+    if (pts.length < 3) return;
+    t.fillStyle = col;
+    let y0 = Infinity, y1 = -Infinity; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    for (let y = Math.round(y0); y <= Math.round(y1); y++) {
+      const yc = y + 0.5; let a = Infinity, b = -Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length];
+        if ((p[1] <= yc && q[1] > yc) || (q[1] <= yc && p[1] > yc)) { const x = p[0] + (yc - p[1]) / (q[1] - p[1]) * (q[0] - p[0]); a = Math.min(a, x); b = Math.max(b, x); }
+      }
+      if (b >= a) t.fillRect(Math.round(a), y, Math.max(1, Math.round(b) - Math.round(a)), 1);
     }
-    t.fillStyle = '#5a5966'; t.fillRect(ccx + 6, ccy + 20, 9, 2); t.fillRect(ccx + 9, ccy + 22, 3, 3);   // funnel
-    // the tank: fuel bar with the full zone
-    const tx = cx + 60, tw = cw - 80, ty = cy + 62, th = 10, zone = Math.round(tw * 0.9);
-    this.panel(t, tx, ty, tw, th, 'rgba(255,255,255,0.08)', this.LINE);
-    t.fillStyle = 'rgba(184,214,138,0.28)'; t.fillRect(tx + zone, ty + 1, tw - zone - 1, th - 2);
-    t.fillStyle = r.spilled ? '#e8a48c' : '#e2b84a'; t.fillRect(tx + 2, ty + 2, Math.round((tw - 4) * Math.min(1, v.fuel)), th - 4);
-    t.fillStyle = '#b8d68a'; t.fillRect(tx + zone, ty - 2, 1, th + 4);
-    const lostPct = Math.round(r.lost / 0.6 * 100);
-    const msg = r.done ? (r.spilled ? this.S.spilled : lostPct > 5 ? this.S.lostSome + ' ' + lostPct + '%' : (r.empty ? this.S.canEmpty : this.S.full)) : r.spilling ? this.S.tooTilted : this.S.hold;
-    this.textC(t, msg, W / 2, cy + 90, 1, r.done ? (r.spilled || lostPct > 5 ? '#e8a48c' : '#b8d68a') : r.spilling ? '#e8a48c' : '#d6d2e6', null);
+  }
+  // the part of a convex polygon below the line y = Y (the petrol inside a tipped can)
+  below(pts, Y) {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length], pi = p[1] >= Y, qi = q[1] >= Y;
+      if (pi) out.push(p);
+      if (pi !== qi) { const k = (Y - p[1]) / (q[1] - p[1]); out.push([p[0] + k * (q[0] - p[0]), Y]); }
+    }
+    return out;
+  }
+  ellipse(t, cx, cy, rx, ry, col) { t.fillStyle = col; for (let y = -ry; y <= ry; y++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry)))); t.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+  // refuelling close-up: the mower's bodywork with the filler neck, the jerry can in your
+  // fingers, the petrol falling as drops, wet stains where it missed, the tank gauge
+  drawRefuel(t, v, W, H) {
+    const r = v.refuel, RF = B.modes.refuel; if (!r || !r.neck) return;
+    const S = this.S, N = r.neck, nx = Math.round(N.x * H), ny = Math.round(N.y * H);
+    const pw = Math.round(Math.min(W - 12, H * 1.62)), px = Math.round(W / 2 - pw / 2), py = 6, ph = H - 12;
+    this.panel(t, px, py, pw, ph, 'rgba(26,24,42,0.93)', this.LINE);
+    this.textC(t, S.refTitle, W / 2, py + 10, 2, this.INK, null);
+    // the mower's bodywork: a red hood with a highlight, the black neck in a chrome ring, its cap on a chain
+    const hy = ny - 8;
+    t.fillStyle = '#7e2f28'; t.fillRect(px + 2, hy, pw - 4, py + ph - 2 - hy);
+    t.fillStyle = '#c4553f'; t.fillRect(px + 2, hy + 2, pw - 4, py + ph - 4 - hy - 2);
+    t.fillStyle = '#e88a6a'; t.fillRect(px + 6, hy + 4, pw - 12, 2);
+    t.fillStyle = '#a8463a'; t.fillRect(px + 2, py + ph - 8, pw - 4, 6);
+    for (const s of r.stains) this.ellipse(t, Math.round(s.x * H), Math.round(s.y * H), Math.round(s.r * H * 1.6), Math.max(1, Math.round(s.r * H * 0.6)), '#9a3e2c');
+    const nr = Math.round(RF.NECK_R * H);
+    this.ellipse(t, nx, ny, nr + 3, Math.round((nr + 3) * 0.45), '#d8d4e2'); this.ellipse(t, nx, ny + 1, nr + 1, Math.round((nr + 1) * 0.45), '#8f8ba0');
+    this.ellipse(t, nx, ny + 1, nr, Math.round(nr * 0.4), '#141218');
+    this.ellipse(t, nx + nr + 16, ny + 6, 6, 3, '#2a2830'); this.ellipse(t, nx + nr + 16, ny + 5, 5, 2, '#4a4852');
+    t.fillStyle = '#8f8ba0'; for (let i = 0; i < 4; i++) t.fillRect(nx + nr + 3 + i * 3, ny + 2 + (i % 2), 2, 1);
+    // the tank gauge on the right: how full, and the full mark
+    const gx = px + pw - 16, gy = py + 26, gh = hy - gy - 8;
+    this.panel(t, gx, gy, 8, gh, 'rgba(255,255,255,0.08)', this.LINE);
+    const fh = Math.round((gh - 4) * Math.min(1, v.fuel));
+    t.fillStyle = r.overflow ? '#e8a48c' : '#e2b84a'; t.fillRect(gx + 2, gy + gh - 2 - fh, 4, fh);
+    t.fillStyle = '#b8d68a'; t.fillRect(gx - 2, gy + 2 + Math.round((gh - 4) * 0.1), 12, 1);
+    this.can(t, gx, gy - 11);
+    // the drops of petrol
+    t.fillStyle = '#f0c24e';
+    for (const d of r.drops) t.fillRect(Math.round(d.x * H), Math.round(d.y * H), 2, 2);
+    // the can: body, embossed cross, handle, spout; the petrol inside stays level
+    const Wp = (lx, ly) => { const p = RF.world(r, lx, ly); return [p[0] * H, p[1] * H]; };
+    const bw = RF.BODY.w / 2, bh = RF.BODY.h / 2;
+    const quad = (x0, y0, x1, y1) => [Wp(x0, y0), Wp(x1, y0), Wp(x1, y1), Wp(x0, y1)];
+    const bar = (x0, y0, x1, y1, th) => { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), nx2 = -dy / l * th / 2, ny2 = dx / l * th / 2; return [Wp(x0 + nx2, y0 + ny2), Wp(x1 + nx2, y1 + ny2), Wp(x1 - nx2, y1 - ny2), Wp(x0 - nx2, y0 - ny2)]; };
+    this.poly(t, bar(-0.07, -0.11, RF.SPOUT[0], RF.SPOUT[1], 0.045), '#2a2830');
+    this.poly(t, bar(-0.07, -0.11, RF.SPOUT[0] + 0.01, RF.SPOUT[1] + 0.006, 0.03), '#e2b84a');
+    this.poly(t, quad(-bw, -bh, bw, bh), '#7e2f28');
+    const body = quad(-bw + 0.008, -bh + 0.008, bw - 0.008, bh - 0.008);
+    this.poly(t, body, '#c4553f');
+    this.poly(t, bar(-bw + 0.04, -bh + 0.05, bw - 0.04, bh - 0.05, 0.022), '#a8463a');
+    this.poly(t, bar(bw - 0.04, -bh + 0.05, -bw + 0.04, bh - 0.05, 0.022), '#a8463a');
+    const fill = Math.max(0, r.can / RF.CAN), lvl = Wp(0, bh - 0.008 - fill * (RF.BODY.h - 0.016))[1];
+    if (fill > 0.001) { t.globalAlpha = 0.5; this.poly(t, this.below(body, lvl), '#f0a03a'); t.globalAlpha = 1; }
+    this.poly(t, quad(-bw + 0.012, -bh + 0.012, -bw + 0.03, bh - 0.03), '#e88a6a');   // the light on its edge
+    this.poly(t, quad(-0.02, -bh - 0.05, 0.12, -bh + 0.004), '#7e2f28');                // the handle
+    this.poly(t, quad(0.0, -bh - 0.035, 0.1, -bh - 0.008), 'rgba(26,24,42,1)');
+    // where to tip it: a pulsing ring on the bottom corner until it is held there
+    if (!r.tip && !r.done) { const c = Wp(RF.CORNER[0], RF.CORNER[1]); this.ring(t, c[0], c[1], 6 + Math.round(Math.abs(Math.sin(v.wall * 3)) * 2), '#f3dc9a'); this.disc(t, c[0], c[1], 2, '#f3dc9a'); }
+    // what happened, or what to do
+    const lostPct = Math.round(r.lost / RF.CAN * 100);
+    const msg = r.done ? (r.spilled ? S.spilled : lostPct > 5 ? S.lostSome + ' ' + lostPct + '%' : (r.empty ? S.canEmpty : S.full)) : r.spilling ? S.tooTilted : r.pouring ? S.pouring : r.tip ? S.pourHint : S.hold;
+    if (!r.done) { const bw = Math.max(56, this.textW(S.stopPour, 1) + 20); this.button(t, 'rfDone', S.stopPour, px + 8 + bw / 2, py + 8, bw, false); }
+    this.textC(t, msg, W / 2, py + 30, 1, r.done ? (r.spilled || lostPct > 5 ? '#e8a48c' : '#b8d68a') : r.spilling ? '#e8a48c' : '#d6d2e6', null);
   }
   hit(x, y) { return (this.buttons.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) || {}).id || null; }
 };

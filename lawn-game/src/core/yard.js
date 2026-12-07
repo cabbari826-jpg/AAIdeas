@@ -2,7 +2,7 @@
 // ride the mower and practise on your own lawn (no pay, no deadline, no fuel).
 // The house front has the entry door and the garage door; both open and close,
 // and lead back inside. yard(seed, season, doors) returns LevelData.
-B.levelgen.yard = (seed, season, doors) => {
+B.levelgen.yard = (seed, season, doors, tier = 0) => {
   const r = new B.Rng(seed * 5 + 3), hx = 8, hz = 6.5;
   const H = { x: 0, z: -4.9, w: 10, d: 3.2, h: 2.5 };                // the house: its front wall at z = -3.3
   const front = H.z + H.d / 2;
@@ -11,7 +11,7 @@ B.levelgen.yard = (seed, season, doors) => {
     rocks: [], bushes: [], pond: null, gate: { x: 0, w: 2 },
     growth: { style: 'even', base: r.range(0.34, 0.42), lean: [1, 0], patches: [] },
     rects: [{ x0: H.x - H.w / 2, z0: H.z - H.d / 2, x1: H.x + H.w / 2, z1: front }],
-    yard: { house: H, front, doors: Object.assign({}, doors), entry: { x: -2.0, w: 0.95 }, garage: { x: 2.2, w: 2.6 } } };
+    yard: { tier, house: H, front, doors: Object.assign({}, doors), entry: { x: -2.0, w: 0.95 }, garage: { x: 2.2, w: 2.6 } } };
   for (let i = 0; i < 10; i++) L.trees.push({ x: -20 + i * 4.4 + r.range(-0.5, 0.5), z: -hz - 3 - r.range(0, 1.5), s: r.range(1.05, 1.4), seed: r.int(1, 1e6), inLawn: false });
   for (const sx of [-1, 1]) {
     for (let i = 0; i < 3; i++) L.trees.push({ x: sx * (hx + 3.4 + r.range(0, 1.2)), z: -hz + 2 + i * 4.4, s: r.range(1.0, 1.3), seed: r.int(1, 1e6), inLawn: false });
@@ -21,8 +21,8 @@ B.levelgen.yard = (seed, season, doors) => {
 };
 B.modes.yard = {
   stillSun: true,
-  doorways(L) { const Y = L.yard, f = Y.front; return [{ id: 'entry', x: Y.entry.x, z: f + 0.3, nx: 0, nz: -1, reach: 1.2, pass: 0.5, back: { walker: [2.35, -2.5, 0] } },
-    { id: 'garage', x: Y.garage.x, z: f + 0.4, nx: 0, nz: -1, reach: 1.7, pass: 0.85, back: { walker: [3.9, -0.6, -Math.PI / 2], mower: [3.6, -0.6, -Math.PI / 2] } }]; },
+  doorways(L) { const Y = L.yard, f = Y.front; return [{ id: 'entry', x: Y.entry.x, z: f + 0.3, nx: 0, nz: -1, reach: 1.2, pass: 0.5, back: { from: 'entry' } },
+    { id: 'garage', x: Y.garage.x, z: f + 0.4, nx: 0, nz: -1, reach: 1.7, pass: 0.85, back: { from: 'garage' } }]; },
   enter(g) {
     const L = g.level, sp = g.opts.spawn || {};
     g.grass.reset(); g.particles.clear();

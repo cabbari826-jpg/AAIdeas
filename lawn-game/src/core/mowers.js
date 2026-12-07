@@ -68,7 +68,7 @@ B.mowers = {
     return out;
   },
   // buying trades in the machine you own (if any); the rental simply goes back
-  cost(g, l) { return l.price - this.value(g.gear); },
+  cost(g, l) { return B.sale.price(g, l.price) - this.value(g.gear); },
   buy(g, l) {
     const c = this.cost(g, l); if (g.cal.money < c) return false;
     g.cal.money -= c; g.gear = this.fresh(l.id, l.cond); g.gear.dirt = l.used ? 0.35 : 0; g.emit('mowerBought', l.id); return true;
@@ -78,7 +78,7 @@ B.mowers = {
   // (bought once), engine upgrades in two steps
   tune(g, what) {
     const G = g.gear, P = this.PARTS; if (G.rented) return false;
-    const pay = n => { if (g.cal.money < n) return false; g.cal.money -= n; return true; };
+    const pay = n => { n = B.sale.price(g, n); if (g.cal.money < n) return false; g.cal.money -= n; return true; };
     if (what === 'paint') G.paint = (G.paint + 1) % B.PAINTS.length;
     else if (what === 'sticker') { if (!G.bought.sticker) { if (!pay(P.sticker)) return false; G.bought.sticker = true; } G.sticker = (G.sticker + 1) % 4; }
     else if (what === 'spoiler') { if (!G.bought.spoiler) { if (!pay(P.spoiler)) return false; G.bought.spoiler = true; } G.spoiler = G.spoiler ? 0 : 1; }
@@ -89,6 +89,6 @@ B.mowers = {
   // what the next tap on a tuning row costs (0 = free)
   price(g, what) {
     const G = g.gear, P = this.PARTS;
-    return what === 'sticker' ? (G.bought.sticker ? 0 : P.sticker) : what === 'spoiler' ? (G.bought.spoiler ? 0 : P.spoiler) : what === 'engine' ? (G.engine >= 2 ? -1 : P.engine[G.engine]) : 0;
+    return B.sale.price(g, what === 'sticker' ? (G.bought.sticker ? 0 : P.sticker) : what === 'spoiler' ? (G.bought.spoiler ? 0 : P.spoiler) : what === 'engine' ? (G.engine >= 2 ? -1 : P.engine[G.engine]) : 0);
   },
 };

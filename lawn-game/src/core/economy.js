@@ -2,6 +2,16 @@
 // the gardener and the cat), the rent is due at the end of each month.
 // Small, regular and predictable (no surprise bills). Pure data in, pure data out.
 // Rust: `fn bill(&Game) -> Bill`.
+// Sale day (user idea, 2026-12-07): one day a week the shops take 10% off supplies and
+// things (furniture, mowers, tuning parts, the shopping-list extras), but only for a gardener
+// who stays home that day: taking any job from the board forfeits it.
+B.sale = {
+  EVERY: 7, ON: 6, RATE: 0.9,
+  isDay(day) { return day % this.EVERY === this.ON; },
+  active(g) { return this.isDay(g.cal.day) && !(g.taken && g.taken.length); },
+  cut(p) { return Math.round(p * this.RATE); },
+  price(g, p) { return p > 0 && this.active(g) ? this.cut(p) : p; },
+};
 B.economy = {
   TAKEOUT: 9,       // supper delivered, every day, while there is no fridge
   FOOD: 5,          // groceries cooked at home once the fridge is bought
@@ -23,13 +33,13 @@ B.economy = {
     if (tax) lines.push({ id: 'tax', v: -tax });
     if (g.gear && g.gear.rented) lines.push({ id: 'mowerRent', v: -B.mowers.rentPrice(g) });   // the hire shop's tractor
     else if (g.gear && g.gear.id === 'electric') lines.push({ id: 'power', v: -B.mowers.ELECTRIC });   // charging overnight
-    const extra = this.EXTRAS.filter(e => ticked.includes(e.id)).reduce((s, e) => s + e.price, 0);
+    const extra = this.EXTRAS.filter(e => ticked.includes(e.id)).reduce((s, e) => s + B.sale.price(g, e.price), 0);
     if (extra) lines.push({ id: 'extras', v: -extra });
     const day = lines.reduce((s, l) => s + l.v, 0), spent = day - g.cal.today;
     return { lines, day, spent, balance: g.cal.money + spent, cans, ticked: ticked.slice(), monthEnd };
   },
   // an extra can be ticked only while the wallet stays above zero
-  canTick(g, bill, id) { const e = this.EXTRAS.find(x => x.id === id); return bill.ticked.includes(id) || bill.balance - e.price >= 0; },
+  canTick(g, bill, id) { const e = this.EXTRAS.find(x => x.id === id); return bill.ticked.includes(id) || bill.balance - B.sale.price(g, e.price) >= 0; },
   // pay it: money goes down, the can is full again, the ticked extras go home
   settle(g, bill) {
     g.cal.money += bill.spent; g.inv.cans += bill.cans;
