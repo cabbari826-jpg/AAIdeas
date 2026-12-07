@@ -541,8 +541,10 @@ Drinks stay pleasant extras, never survival.
   plan from the job board with the path drawn in).
 
 ### 8p. 0.32: the town map — built (2026-12-07)
-- `core/districts.js`: Village (open), Riverside ★4.0 & story day 14 (+10% pay), Old Town ★4.2 & 35 (+20%),
-  The Hills ★4.4 & 70 (+30%), The City ★4.6 & 120 (+45%, the uncle's office). One district opens per
+- `core/districts.js` (user: "longer" → about one in-game year, all four seasons before the uncle): Village
+  (open), Riverside ★4.0 & story day 30 (+10% pay), Old Town ★4.2 & 90 (+20%), The Hills ★4.3 & 180 (+30%),
+  The City ★4.5 & 300 (+45%, the uncle's office). Letters (17 family + 5 kitten + client notes and seasonal
+  letters) are spread over the same year so no stretch feels empty. One district opens per
   morning when both are reached (a note card says so); opened ones stay open. Board cards are spread over
   the open districts (tag with the district name), regular clients stay in the Village.
 - Map screen from the board ("Map" beside "Stay home"): five districts along one road, open ones in colour

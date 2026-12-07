@@ -5,10 +5,10 @@
 // and the game goes on ("Your Own Way"). Rust: a table + `fn board(g, offers)`, `fn unlock(g)`.
 B.DISTRICTS = [
   { id: 'village',   rep: 0,   day: 0,   pay: 1.0 },
-  { id: 'riverside', rep: 4.0, day: 14,  pay: 1.1 },
-  { id: 'oldtown',   rep: 4.2, day: 35,  pay: 1.2 },
-  { id: 'hills',     rep: 4.4, day: 70,  pay: 1.3 },
-  { id: 'city',      rep: 4.6, day: 120, pay: 1.45, final: true },
+  { id: 'riverside', rep: 4.0, day: 30,  pay: 1.1 },
+  { id: 'oldtown',   rep: 4.2, day: 90,  pay: 1.2 },
+  { id: 'hills',     rep: 4.3, day: 180, pay: 1.3 },
+  { id: 'city',      rep: 4.5, day: 300, pay: 1.45, final: true }   // a whole year: all four seasons before the uncle,
 ];
 B.districts = {
   open(g) { return (g.districts = g.districts || ['village']); },

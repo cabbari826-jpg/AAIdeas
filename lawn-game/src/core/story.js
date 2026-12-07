@@ -18,7 +18,7 @@ B.STORY = {
   KIT_LETTERS: [[3, 'uncle', 'k1'], [16, 'uncle', 'k2'], [40, 'mum', 'k3'], [125, 'uncle', 'k4'], [300, 'uncle', 'k5']],
   // letters: [day after the start, from, key]; shown the morning they arrive
   LETTERS: [[10, 'uncle', 'u1'], [14, 'mum', 'm1'], [21, 'dad', 'd1'], [30, 'uncle', 'u2'], [45, 'mum', 'm2'], [60, 'uncle', 'u3'],
-    [75, 'dad', 'd2'], [92, 'mum', 'm3'], [120, 'uncle', 'u4'], [150, 'dad', 'd3'], [268, 'uncle', 'u5'], [306, 'mum', 'm4'], [365, 'uncle', 'u6']],
+    [75, 'dad', 'd2'], [92, 'mum', 'm3'], [120, 'uncle', 'u4'], [150, 'dad', 'd3'], [185, 'uncle', 'u7'], [215, 'mum', 'm5'], [240, 'dad', 'd4'], [268, 'uncle', 'u5'], [330, 'uncle', 'u8'], [306, 'mum', 'm4'], [365, 'uncle', 'u6']],
 };
 B.story = {
   // a new game: the story starts today; an old save without it counts as long past the week
