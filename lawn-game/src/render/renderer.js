@@ -172,7 +172,7 @@ B.Renderer = class {
     if (!onFoot) this.lastT = g.time;
     const items = [[this.mowerMesh, model]];
     let wModel = null, sModel = null;
-    if (onFoot) {
+    if (onFoot && g.modeName !== 'catplay') {   // playing with the cat the view is the gardener's own
       // a stride: legs and arms swing with the distance walked; the step bob follows the stride
       const dt = Math.max(0, Math.min(0.1, g.time - this.lastT)), sp = Math.min(1, w.v / w.speed); this.lastT = g.time;
       this.walkPh += dt * w.v * 7.5;
@@ -192,8 +192,9 @@ B.Renderer = class {
         }
       }
     } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
-    if ((g.modeName === 'home' || g.modeName === 'treat') && g.cat) {   // the cat: a little hop while walking
-      const c = g.cat; items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v), c.z, c.a)]);
+    if ((g.modeName === 'home' || g.modeName === 'treat' || g.modeName === 'catplay') && g.cat) {   // the cat: a little hop while walking
+      const c = g.cat, P = g.catPlay, y = Math.abs(Math.sin(g.time * 12)) * 0.025 * Math.min(1, c.v) + (P ? P.jump - P.crouch * 0.05 : 0), wig = P ? Math.sin(g.time * 26) * 0.12 * P.crouch : 0;
+      items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, y, c.z, c.a + wig)]);
       if (g.treatGame && g.treatGame.licking && Math.sin(g.time * 14) > -0.2) items.push([this.tongueMesh, M.modelMat(c.x, 0, c.z, c.a)]);
       if (c.eat > 0.3 && !g.treatGame) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
     }

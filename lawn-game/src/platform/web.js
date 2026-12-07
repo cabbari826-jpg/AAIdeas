@@ -72,7 +72,7 @@
       game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
-  window.__back = () => { if (menu.settings) { if (menu.settings.page) menu.settings.page = null; else menu.settings = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'repair') { B.modes.repair.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  window.__back = () => { if (menu.settings) { if (menu.settings.page) menu.settings.page = null; else menu.settings = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'repair') { B.modes.repair.leave(game); hud.dirty = true; return true; } if (game.modeName === 'catplay') { B.modes.catplay.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
   window.__resume = () => sound.resume(); if (Q.get('shot')) window.__snd = sound;
   document.addEventListener('visibilitychange', () => document.hidden ? sound.pause() : sound.resume());
   window.__pause = () => { sound.pause(); if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
@@ -116,6 +116,7 @@
       else if (b === 'shareLog') diag.share();
       hud.dirty = true; return;
     }
+    if (game.modeName === 'catplay') { if (b === 'cpDone') B.modes.catplay.leave(game); else if (b === 'cpLaser' || b === 'cpBrush') B.modes.catplay.toy(game, b === 'cpLaser' ? 'laser' : 'brush'); else { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } } hud.dirty = true; return; }
     if (game.modeName === 'repair') { if (b === 'rpDone') B.modes.repair.leave(game); else { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } } hud.dirty = true; return; }
     if (game.modeName === 'tune') {   // the garage: rows of buttons, and rubbing the mower while washing
       if (b === 'tuneDone') B.modes.tune.leave(game);
@@ -162,6 +163,7 @@
     if (b === 'ctx_mount' && B.modes[game.modeName].mount) { stick.active = false; B.modes[game.modeName].mount(game); hud.dirty = true; return; }
     if (b === 'ctx_getOff' && B.modes[game.modeName].getOff) { stick.active = false; B.modes[game.modeName].getOff(game); hud.dirty = true; return; }
     if (b === 'ctx_treat') { B.modes.home.treat(game); buzz(25); hud.dirty = true; return; }
+    if (b === 'ctx_play') { B.modes.home.play(game); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
@@ -176,7 +178,7 @@
   });
   ui.addEventListener('pointermove', e => {
     if (fingers.has(e.pointerId)) { const [x, y] = toUI(e); fingers.set(e.pointerId, { id: e.pointerId, u: x / W, v: y / H }); }
-    if ((game.modeName === 'treat' || game.modeName === 'refuel' || game.modeName === 'tune' || game.modeName === 'repair') && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
+    if ((game.modeName === 'treat' || game.modeName === 'refuel' || game.modeName === 'tune' || game.modeName === 'repair' || game.modeName === 'catplay') && holding) { const [x, y] = toUI(e); point = { u: x / W, v: y / H }; return; }
     if (!stick.active || e.pointerId !== stick.id) return;
     const [x, y] = toUI(e); stick.x = x; stick.y = y;
     const dx = x - stick.ox, dy = y - stick.oy, l = Math.hypot(dx, dy);
@@ -272,6 +274,8 @@
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }
   if (Q.get('yard')) { if (Q.get('ride')) game.mowerIn = 'yard'; game.goYard({ walker: [+(Q.get('ywx') || 0), +(Q.get('ywz') || 0), 0], mower: [+(Q.get('ywx') || 2.2), +(Q.get('ywz') || -1.6), 0] }, !!Q.get('ride')); moved = true; }
+  // #catplay=laser|brush with #pu=&pv= a held finger; #joy= hearts filled
+  if (Q.get('catplay')) { game.cat.x = +(Q.get('catx') || 0.5); game.cat.z = +(Q.get('catz') || 0.6); game.pushMode('catplay'); if (Q.get('catplay') !== 'laser') B.modes.catplay.toy(game, Q.get('catplay')); if (Q.get('pu')) { point = { u: +Q.get('pu'), v: +Q.get('pv') }; holding = true; } if (Q.get('joy')) game.catPlay.joy = +Q.get('joy'); }
   if (Q.get('treatgame')) { game.inv.treats = Math.max(1, game.inv.treats || 0); game.cat.x = +(Q.get('catx') || 0.5); game.cat.z = +(Q.get('catz') || 0.6); game.pushMode('treat'); if (Q.get('pu')) { point = { u: +Q.get('pu'), v: +Q.get('pv') }; holding = true; } if (Q.get('eaten')) game.treatGame.eaten = +Q.get('eaten'); }
   if (Q.get('bill')) { flow.endDay(); for (const id of (Q.get('tick') || '').split(',')) if (id) flow.tick(id); }
   if (Q.get('cz')) { game.camera.near = +Q.get('cz'); game.camera.zoom = +Q.get('cz'); game.camera.snap(game.mower.x, game.mower.z); }
@@ -334,7 +338,7 @@
       ctx: B.modes.mow.canDismount(game) ? 'dismount' : (B.modes.mow.canMount(game) ? 'mount' : null),
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, point, hold: holding,
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });

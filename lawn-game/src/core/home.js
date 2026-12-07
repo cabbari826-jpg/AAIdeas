@@ -108,6 +108,7 @@ B.modes.home = {
   mount(g) { if (g.mowerHere) { g.control = 'mower'; g.emit('mount'); } },
   getOff(g) { const m = g.mower; g.control = 'foot'; g.walker.place(m.x + Math.cos(m.a) * 0.9, m.z - Math.sin(m.a) * 0.9, m.a); g.emit('dismount'); },
   pet(g) { g.cat.pet(); g.emit('purr'); },
+  play(g) { if (g.cat.asleep) return false; g.pushMode('catplay'); return true; },
   // the cat's bowl (the new one once bought); filled by hand from the bag of food
   bowl(g) { return B.furniture.item(g.owned.includes('fancyBowl') ? 'fancyBowl' : 'bowl'); },
   feed(g) { if (g.bowl !== 'empty' || !(g.inv.catFood > 0)) return false; g.inv.catFood--; g.bowl = 'full'; this.rebuild(g); g.emit('fill'); return true; },

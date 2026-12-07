@@ -22,6 +22,7 @@ core/home.js
 core/yard.js
 core/board.js
 core/treat.js
+core/catplay.js
 core/tune.js
 core/repair.js
 core/dayflow.js

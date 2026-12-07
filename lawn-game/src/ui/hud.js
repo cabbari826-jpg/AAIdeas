@@ -153,7 +153,7 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
+    if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
     this.last = key; this.dirty = false; this.buttons = [];
@@ -168,6 +168,7 @@ B.Hud = class {
     if (v.mode === 'repair' && v.repairUI) { this.drawRepair(t, v, W, H); return; }
     if (v.mode === 'tune' && v.tuneUI) { this.drawTune(t, v, W, H); return; }
     if (v.mode === 'treat' && v.treatGame) { this.drawTreat(t, v, W, H); return; }
+    if (v.mode === 'catplay' && v.catPlay) { this.drawCatPlay(t, v, W, H); return; }
     if (v.mode === 'home' || v.mode === 'yard') { this.drawHome(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
@@ -295,10 +296,11 @@ B.Hud = class {
       const l1 = push ? S.takeMower : S.getOn, bw = Math.max(96, this.textW(l1, 1) + 20, this.textW(S.garage, 1) + 20);
       this.button(t, 'ctx_mount', l1, W / 2 - bw / 2 - 4, H - 38, bw, false);
       this.button(t, 'ctx_garage', S.garage, W / 2 + bw / 2 + 4, H - 38, bw, true);
-    } else if (near === 'cat' && v.inv && v.inv.treats > 0) {   // two equal buttons: pet, or give a treat
-      const t2 = S.treatBtn + ' x' + v.inv.treats, bw = Math.max(96, this.textW(t2, 1) + 20, this.textW(S.pet, 1) + 20);
-      this.button(t, 'ctx_cat', S.pet, W / 2 - bw / 2 - 4, H - 38, bw, false);
-      this.button(t, 'ctx_treat', t2, W / 2 + bw / 2 + 4, H - 38, bw, true);
+    } else if (near === 'cat') {   // equal buttons in a row: pet, play, and a treat if there is one
+      const row = [['ctx_cat', S.pet, false], ['ctx_play', S.play, true]];
+      if (v.inv && v.inv.treats > 0) row.push(['ctx_treat', S.treatBtn + ' x' + v.inv.treats, true]);
+      const bw = Math.max(86, ...row.map(r => this.textW(r[1], 1) + 20)), gap = 8, x0 = W / 2 - (row.length * bw + (row.length - 1) * gap) / 2 + bw / 2;
+      row.forEach((r, i) => this.button(t, r[0], r[1], x0 + i * (bw + gap), H - 38, bw, r[2]));
     } else if (label) this.button(t, 'ctx_' + near, label, W / 2, H - 38, Math.max(96, this.textW(label, 1) + 20), true);
     else if (near.startsWith('style:')) {   // an owned thing: its colourings as swatches, the chosen one raised
       const id = near.slice(6), V = B.STYLES[id], cur = (v.style && v.style[id]) || 0, n = V.length;
@@ -364,6 +366,39 @@ B.Hud = class {
       this.pouch(t, W - 40, H - 34, false);
       this.textC(t, S.treatHint, W / 2, H - 22, 1, this.INK, this.SHADE);
     }
+  }
+  // playing with the cat: toy tabs at the top, five hearts, the toy at the finger, Done below
+  drawCatPlay(t, v, W, H) {
+    const P = v.catPlay, S = this.S, tabs = [['cpLaser', S.laser, 'laser'], ['cpBrush', S.brush, 'brush']];
+    const sw = Math.max(70, ...tabs.map(q => this.textW(q[1], 1) + 20)), tx = Math.round(W / 2 - sw), ty = 6;
+    this.panel(t, tx - 2, ty - 2, sw * 2 + 4, 22, 'rgba(26,24,42,0.85)', this.LINE);
+    tabs.forEach(([id, label, toy], i) => {
+      const on = P.toy === toy, x = tx + i * sw;
+      if (on) this.panel(t, x, ty, sw, 18, '#e2b84a', '#f3dc9a');
+      this.textC(t, label, x + sw / 2, ty + 6, 1, on ? '#2a2438' : this.INK, null);
+      this.buttons.push({ id, x, y: ty, w: sw, h: 18 });
+    });
+    const R = ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'], n = B.modes.catplay.HEARTS;
+    for (let i = 0; i < n; i++) {
+      const k = Math.max(0, Math.min(1, P.joy * n - i)), hx = Math.round(W / 2 + (i - (n - 1) / 2) * 20), hy = 30, q = 2;
+      const heart = (col, m) => { t.fillStyle = col; R.forEach((row, r) => { if (r >= 7 - m) for (let c = 0; c < 7; c++) if (row[c] === '#') t.fillRect(hx + (c - 3) * q, hy + r * q, q, q); }); };
+      heart('rgba(20,18,30,0.55)', 7); heart('rgba(242,239,230,0.45)', 7); heart('#e86a7a', Math.round(k * 7));
+    }
+    const msg = P.done ? S.happyCat : P.msgT > 0 ? S[P.msg] : P.toy === 'laser' ? S.laserHint : S.brushHint;
+    this.textC(t, msg, W / 2, 50, 1, P.done ? '#f3dc9a' : P.msgT > 0 ? (P.msg === 'caught' ? '#b8d68a' : '#e8a06a') : this.INK, this.SHADE);
+    if (P.toy === 'laser' && P.dotS) {   // the dot: a hot centre in a soft red glow, and the pointer under the finger
+      const x = Math.round(P.dotS.u * W), y = Math.round(P.dotS.v * H), f = Math.sin(v.wall * 30) > 0 ? 1 : 0;
+      this.disc(t, x, y, 4 + f, 'rgba(255,60,60,0.25)'); this.disc(t, x, y, 2, '#ff4a4a'); t.fillStyle = '#ffd0d0'; t.fillRect(x - 1, y - 1, 2, 2);
+      const px = x, py = Math.round(y + B.modes.catplay.LIFT * H);
+      t.fillStyle = '#3a3448'; t.fillRect(px - 2, py, 4, 14); t.fillStyle = '#c0392b'; t.fillRect(px - 2, py, 4, 3); t.fillStyle = '#8a8e9c'; t.fillRect(px - 1, py + 6, 2, 2);
+    }
+    if (P.toy === 'brush') {   // the brush: a wooden back with bristles, at the finger or resting in the corner
+      const bp = P.brush, x = bp ? Math.round(bp.u * W) : W - 44, y = bp ? Math.round(bp.v * H) : H - 40;
+      t.fillStyle = '#8a5a34'; t.fillRect(x - 10, y - 8, 20, 6); t.fillStyle = '#a8703e'; t.fillRect(x - 10, y - 8, 20, 2);
+      t.fillStyle = '#6e4428'; t.fillRect(x + 10, y - 7, 10, 3);
+      t.fillStyle = '#e8e0cc'; for (let i = -9; i <= 9; i += 2) t.fillRect(x + i, y - 2, 1, 4);
+    }
+    this.button(t, 'cpDone', S.done2, W / 2, H - 26, Math.max(96, this.textW(S.done2, 1) + 20), P.done);
   }
   // a little bird's-eye plan of a yard for the job notes
   yardMap(t, o, x, y, w, h) {

@@ -166,4 +166,16 @@ console.log('levelgen deterministic:', L1 === L2);
   line(P, [-0.4, 0.25]); line(T, P); const done = R.done; run(new Array(120).fill(null));
   console.log('whetstone ->', sharp.toFixed(2), 'engine', done, 'cond', q.gear.cond.toFixed(2), 'paid', 100 - q.cal.money, '(parts', cost + ')', 'mode', q.modeName);
   if (sharp < 0.99 || !done || Math.abs(q.gear.cond - 0.9) > 0.01 || 100 - q.cal.money !== cost || q.modeName !== 'tune') ok = false; }
+// playing with the cat: hold the laser dot still near it and it pounces; stroke its back
+{ const q = new B.Game(4); q.goHome(0.3); q.cat.x = 0.5; q.cat.z = 0.6; q.cat.state = 'sit';
+  q.pushMode('catplay'); for (let i = 0; i < 30; i++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  const at = (x, z) => { const s = B.toScreen(q, x, 0, z, 2); return { u: s.u, v: s.v + B.modes.catplay.LIFT }; };
+  const f = B.floorAt(q, B.toScreen(q, 1.2, 0, 0.9, 2).u, B.toScreen(q, 1.2, 0, 0.9, 2).v, 2);
+  let t = 0; for (; t < 60 * 30 && q.catPlay.catches < 3; t++) { const k = (t / 120 | 0) % 2, p = at(k ? 1.2 : -0.2, 1.0); q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, point: p, aspect: 2 }); }
+  const caught = q.catPlay.catches;
+  B.modes.catplay.toy(q, 'brush'); for (let i = 0; i < 40; i++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, aspect: 2 });
+  for (let s = 0; s < 12 && !q.catPlay.done; s++) { const S = B.modes.catplay.backOnScreen(q, 2); for (let i = 0; i <= 30; i++) { const k = i / 30; q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: true, point: { u: S.a.u + (S.b.u - S.a.u) * k, v: S.a.v + (S.b.v - S.a.v) * k }, aspect: 2 }); } q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, aspect: 2 }); }
+  console.log('cat play: floor round trip', f.x.toFixed(2), f.z.toFixed(2), 'laser catches', caught, 'in', (t / 60).toFixed(1) + 's', 'brushed to', q.catPlay.joy.toFixed(2), 'done', q.catPlay.done);
+  if (Math.abs(f.x - 1.2) > 0.01 || Math.abs(f.z - 0.9) > 0.01 || caught < 3 || !q.catPlay.done) ok = false;
+  B.modes.catplay.leave(q); if (q.modeName !== 'home') ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);
