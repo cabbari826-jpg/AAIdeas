@@ -1,5 +1,6 @@
 // Renders tools/sfx_synth.js into app/assets/sfx/*.ogg (mono Ogg Opus, 24 kbit/s; Opus headers are
-// tiny, so a one-shot is ~1 KB). Run: node tools/render_sfx.js
+// tiny, so a one-shot is ~1 KB). Run: node tools/render_sfx.js [names…] (all are rendered, in order,
+// so the noise stays the same; only the named ones are written)
 // A lossy codec smears the first and last few ms of a file, which would tick at a loop seam.
 // So a loop file is [last PAD of the loop][the loop][first PAD of the loop] and the game plays
 // it with loopStart = PAD, loopEnd = PAD + loop length (sound.js knows PAD).
@@ -18,8 +19,10 @@ function wav(samples, sr) {
   const br = await chromium.launch(), p = await br.newPage();
   await p.addScriptTag({ path: path.join(__dirname, 'sfx_synth.js') });
   const { names, SR, loops } = await p.evaluate(() => ({ names: SFX.names, SR: SFX.SR, loops: SFX.loops })), PAD = 0.05;
+  const only = process.argv.slice(2);
   for (const n of names) {
     let s = await p.evaluate(n => SFX.render(n), n);
+    if (only.length && !only.includes(n)) continue;
     if (loops.includes(n)) { const P = Math.round(PAD * SR); s = [...s.slice(s.length - P), ...s, ...s.slice(0, P)]; }
     const w = path.join(tmp, n + '.wav'); fs.writeFileSync(w, wav(s, SR));
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', w, '-c:a', 'libopus', '-b:a', '24k', path.join(out, n + '.ogg')]);

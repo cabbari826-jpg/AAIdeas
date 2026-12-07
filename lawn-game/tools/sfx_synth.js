@@ -91,8 +91,33 @@ window.SFX = (() => {
     sparkle: [0.3, K => [1568, 2093, 2637].forEach((f, i) => K.tone(f, f, 0.12, 'sine', 0.05, i * 0.06))],
     borrow: [0.15, K => K.tone(440, 440, 0.08, 'triangle', 0.06)],
   };
+  // added later: rendered after everything above, so the older files keep their noise
+  const lateLoops = {
+    // the leaf blower: rushing air with a small two-stroke whine
+    blower: [2, K => {
+      const c = K.ctx, g = c.createGain(); g.gain.value = 0.16;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 0.7;
+      K.loopNoise(f); f.connect(g); g.connect(K.master);
+      [410, 412].forEach(fr => { const o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; og.gain.value = 0.012; o.connect(og); og.connect(K.master); o.start(0); });
+    }],
+  };
+  const lateShots = {
+    scrape: [0.2, K => K.noise(0.14, 3200, 5200, 0.14, 0, 2)],                       // the whetstone along the edge
+    scoop: [0.35, K => { K.noise(0.25, 1500, 400, 0.2, 0, 1, 'lowpass'); K.tone(300, 180, 0.1, 'sine', 0.05, 0.05); }],   // the net through water
+    bag: [0.35, K => { K.noise(0.25, 1400, 500, 0.18); K.noise(0.06, 2500, 2000, 0.1, 0.22, 2); }],                      // leaves into a sack, tied
+    binned: [0.45, K => { K.noise(0.2, 350, 120, 0.35, 0, 1, 'lowpass'); K.tone(95, 60, 0.25, 'sine', 0.22); K.tone(180, 140, 0.15, 'triangle', 0.05, 0.05); }],   // the bin lid
+    kitten: [0.45, K => {                                                             // a thin, high kitten's mew
+      const c = K.ctx, o = c.createOscillator(), f = c.createBiquadFilter(), gn = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(900, 0); o.frequency.linearRampToValueAtTime(1300, 0.1); o.frequency.linearRampToValueAtTime(950, 0.32);
+      f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(1600, 0); f.frequency.linearRampToValueAtTime(2600, 0.12); f.frequency.linearRampToValueAtTime(1500, 0.32);
+      gn.gain.setValueAtTime(0.0001, 0); gn.gain.exponentialRampToValueAtTime(0.3, 0.04); gn.gain.setValueAtTime(0.3, 0.2); gn.gain.exponentialRampToValueAtTime(0.0001, 0.36);
+      o.connect(f); f.connect(gn); gn.connect(K.master); o.start(0); o.stop(0.4);
+    }],
+    pounce: [0.3, K => { K.noise(0.1, 500, 200, 0.3, 0, 1, 'lowpass'); K.tone(130, 80, 0.1, 'sine', 0.15); }],   // soft paws landing
+    brush: [0.25, K => K.noise(0.18, 1800, 1200, 0.08, 0, 0.9)],                    // bristles through fur
+  };
   async function render(name) {
-    const loop = loops[name], [sec, build] = loop || shots[name];
+    const loop = loops[name] || lateLoops[name], [sec, build] = loop || shots[name] || lateShots[name];
     const n = Math.round((sec + (loop ? 1 : 0)) * SR), ctx = new OfflineAudioContext(1, n, SR);
     build(kit(ctx));
     const d = (await ctx.startRendering()).getChannelData(0);
@@ -105,5 +130,5 @@ window.SFX = (() => {
     } else out = d;
     return Array.from(out);
   }
-  return { SR, names: [...Object.keys(loops), ...Object.keys(shots)], loops: Object.keys(loops), render };
+  return { SR, names: [...Object.keys(loops), ...Object.keys(shots), ...Object.keys(lateLoops), ...Object.keys(lateShots)], loops: [...Object.keys(loops), ...Object.keys(lateLoops)], render };
 })();

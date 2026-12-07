@@ -5,12 +5,13 @@
 // frame, steers the steady loops: engine hum, grass being cut, the cat's purr. A loop node exists
 // only while it is heard. (A native port maps the same event names to the same files.)
 B.SFX_PAD = 0.05;   // loop files carry this much padding at each end, see tools/render_sfx.js
-B.SFX_LOOPS = ['engine', 'electric', 'cut', 'purr'];
-B.SFX_SHOTS = ['click', 'coin', 'milestone', 'moved', 'door', 'rustle', 'meow', 'fill', 'catAte', 'lick', 'scythe', 'knock', 'stall', 'turbo', 'refuelled', 'spill', 'alert', 'empty', 'sparkle', 'borrow'];
+B.SFX_LOOPS = ['engine', 'electric', 'cut', 'purr', 'blower'];
+B.SFX_SHOTS = ['click', 'coin', 'milestone', 'moved', 'door', 'rustle', 'meow', 'fill', 'catAte', 'lick', 'scythe', 'knock', 'stall', 'turbo', 'refuelled', 'spill', 'alert', 'empty', 'sparkle', 'borrow', 'scrape', 'scoop', 'bag', 'binned', 'kitten', 'pounce', 'brush'];
 B.SFX_EVENT = {   // game event -> file; events not listed play the file of the same name
   done: 'coin', bought: 'coin', mowerBought: 'coin', mowerSold: 'coin',
   mount: 'rustle', dismount: 'rustle', fuelLow: 'alert', tooTall: 'alert', fuelEmpty: 'empty',
   clean: 'sparkle', tuned: 'sparkle', restyled: 'sparkle', shine: 'sparkle', ratchet: 'click', repaired: 'milestone',
+  kittenHeard: 'kitten', stage: 'milestone', poolClean: 'moved', takeBag: 'rustle',
 };
 B.Sound = class {
   constructor() { this.on = true; this.ctx = null; this.buf = {}; this.loops = {}; this.cutPrev = 0; }
@@ -68,6 +69,8 @@ B.Sound = class {
     // the hiss follows the cells cut this frame
     const cut = g.grass ? g.grass.cut : 0, dc = Math.max(0, cut - this.cutPrev); this.cutPrev = cut;
     this.loop('cut', run && g.modeName !== 'home' ? Math.min(1, dc / 12) : 0, 1);
+    const blow = !quiet && g.modeName === 'mow' && g.control === 'foot' && g.walker && g.walker.tool === 'blower' && j.phase === 'play';
+    this.loop('blower', blow ? 0.55 : 0, 1 + 0.08 * Math.min(1, Math.abs(g.walker ? g.walker.v : 0)));
     this.loop('purr', !quiet && g.cat && g.cat.purr > 0 && g.modeName !== 'mow' ? 1 : 0, 1);
   }
   // the game's events, by name
