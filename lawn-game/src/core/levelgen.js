@@ -75,6 +75,8 @@ B.levelgen = (() => {
         const ph = 1.9, pz2 = 1.1, x = rp.range(-hx + ph + 1.6, hx - ph - 1.6), z = rp.range(-hz + pz2 + 1.6, hz - pz2 - 2.6);
         if (free(x, z, ph + 0.9)) { L.pool = { x, z, hx: ph, hz: pz2, bucket: { x: x + ph + 0.55, z: z + pz2 - 0.1 } }; solid.push({ x, z, r: ph + 0.9 }); break; }
       } }
+    // watering after the mowing, ordered by some spring and summer clients (core/water.js)
+    L.water = B.water.order(L, seed, opts.water !== undefined ? opts.water : undefined);
     // a few rocks hidden in the grass
     const rocks = pitch ? 0 : r.int(0, 3);
     for (let i = 0, tries = 0; i < rocks && tries < 40; tries++) {

@@ -877,5 +877,39 @@ B.meshes = (() => {
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
   // one leaf, flat, in a given colour (the renderer keeps one mesh per colour)
   function leaf(c) { const m = new Mesh(); m.box(0, 0, 0, 0.16, 0.012, 0.1, c); m.box(0.02, 0.008, 0, 0.1, 0.006, 0.05, c.map(k => Math.min(1, k * 1.15))); m.box(-0.09, 0.004, 0, 0.04, 0.008, 0.012, c.map(k => k * 0.7)); return m.v; }
-  return { leaf, pile, bag, blower, rake, shovel, plough, world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
+  // ---- watering (core/water.js)
+  const HOSE = [0.24, 0.5, 0.26], HOSE_D = [0.16, 0.36, 0.18], BRASS = [0.86, 0.68, 0.3], STEEL = [0.62, 0.64, 0.68], DARK = [0.2, 0.2, 0.24];
+  // the client's tap: a standpipe with a brass spigot and a green hose reel beside it
+  function tap() {
+    const m = new Mesh();
+    m.box(0, 0.38, 0, 0.1, 0.76, 0.1, [0.42, 0.44, 0.4]); m.box(0, 0.72, 0.08, 0.07, 0.07, 0.16, BRASS); m.box(0, 0.8, 0.06, 0.14, 0.03, 0.03, [0.78, 0.22, 0.18]);
+    m.box(0.32, 0.26, 0, 0.06, 0.52, 0.06, DARK); m.box(0.32, 0.3, 0, 0.16, 0.42, 0.42, HOSE_D); m.box(0.32, 0.3, 0, 0.18, 0.3, 0.3, HOSE);
+    return m.v;
+  }
+  // one piece of hose lying on the grass, 1 m along z (stretched per piece)
+  function hoseSeg() { const m = new Mesh(); m.box(0, 0.035, 0, 0.07, 0.05, 1.0, HOSE); m.box(0, 0.058, 0, 0.03, 0.01, 1.0, [0.36, 0.62, 0.36]); return m.v; }
+  // the hose in the gardener's hands, the brass nozzle forward (walker space)
+  function nozzle() { const m = new Mesh(); m.box(0.0, 0.86, 0.3, 0.07, 0.07, 0.28, HOSE); m.box(0.0, 0.9, 0.48, 0.06, 0.06, 0.12, BRASS); m.box(0.0, 0.7, 0.1, 0.07, 0.3, 0.07, HOSE); m.box(0.0, 0.45, 0.0, 0.07, 0.3, 0.07, HOSE_D); return m.v; }
+  // a portable impact sprinkler: a sled on two runners, a riser; its head turns (sprinklerHead)
+  function sprinkler() {
+    const m = new Mesh();
+    for (const s of [-1, 1]) m.box(s * 0.16, 0.03, 0, 0.05, 0.05, 0.5, STEEL);
+    m.box(0, 0.06, 0, 0.36, 0.03, 0.08, STEEL); m.box(0, 0.06, 0.2, 0.36, 0.03, 0.05, STEEL);
+    m.box(0, 0.22, 0, 0.05, 0.32, 0.05, BRASS); m.box(0, 0.1, -0.22, 0.08, 0.08, 0.12, HOSE);
+    return m.v;
+  }
+  function sprinklerHead() { const m = new Mesh(); m.box(0, 0.4, 0, 0.1, 0.06, 0.1, BRASS); m.box(0, 0.44, 0.12, 0.04, 0.04, 0.22, BRASS); m.box(0, 0.47, 0.22, 0.03, 0.06, 0.03, [0.92, 0.78, 0.4]); m.box(0, 0.46, -0.08, 0.05, 0.03, 0.12, STEEL); return m.v; }
+  // a self-propelled travelling sprinkler: a little cart with two big wheels and a hose drum;
+  // its twin arm turns on top (roverArm)
+  function rover() {
+    const m = new Mesh(), Y = [0.86, 0.68, 0.22];
+    m.box(0, 0.32, 0, 0.5, 0.08, 0.6, Y); m.box(0, 0.36, -0.22, 0.46, 0.3, 0.2, [0.7, 0.54, 0.16]);
+    for (const s of [-1, 1]) { m.box(s * 0.32, 0.25, 0.1, 0.08, 0.5, 0.5, DARK); m.box(s * 0.32, 0.25, 0.1, 0.1, 0.2, 0.2, STEEL); }
+    m.box(0, 0.5, -0.05, 0.36, 0.3, 0.3, HOSE_D); m.box(0, 0.5, -0.05, 0.38, 0.2, 0.2, HOSE);
+    m.box(0, 0.08, 0.38, 0.08, 0.14, 0.08, STEEL); m.box(0, 0.78, 0.1, 0.06, 0.26, 0.06, STEEL);
+    return m.v;
+  }
+  const grow = (v, k) => { for (let i = 0; i < v.length; i += 10) { v[i] *= k; v[i + 1] *= k; v[i + 2] *= k; } return v; };   // big enough to read from the camera
+  function roverArm() { const m = new Mesh(); m.box(0, 0.92, 0.1, 0.06, 0.06, 0.06, BRASS); m.box(0, 0.94, 0.1, 0.04, 0.03, 0.9, STEEL); for (const s of [-1, 1]) m.box(0, 0.97, 0.1 + s * 0.45, 0.05, 0.06, 0.05, BRASS); return m.v; }
+  return { tap, hoseSeg, nozzle, sprinkler: () => grow(sprinkler(), 1.4), sprinklerHead: () => grow(sprinklerHead(), 1.4), rover: () => grow(rover(), 1.35), roverArm: () => grow(roverArm(), 1.35), leaf, pile, bag, blower, rake, shovel, plough, world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
 })();

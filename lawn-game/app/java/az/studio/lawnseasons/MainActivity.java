@@ -38,6 +38,8 @@ public class MainActivity extends Activity {
             }
             /** heat diagnostics: battery temperature (C), charge %, charging, thermal status (-1 if unknown) */
             @android.webkit.JavascriptInterface public String battery() { return batteryJson(); }
+            /** the unsafe strips (camera cutout, rounded corners) in physical pixels: {"l","t","r","b"} */
+            @android.webkit.JavascriptInterface public String insets() { return "{\"l\":" + cut[0] + ",\"t\":" + cut[1] + ",\"r\":" + cut[2] + ",\"b\":" + cut[3] + "}"; }
             /** a sound file from assets/sfx as base64 (a file:// page cannot fetch assets itself) */
             @android.webkit.JavascriptInterface public String sfx(String name) { return sfxBase64(name); }
             /** writes the heat log to a file and opens the share sheet with it attached */
@@ -45,9 +47,32 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() { @Override public void run() { share(csv); } });
             }
         }, "GameApp");
+        if (Build.VERSION.SDK_INT >= 28) web.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets in) {
+                readCutout(in); return in;
+            }
+        });
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
         immersive();
+    }
+
+    /** physical pixels the HUD must keep clear of on each side: the cutout, and a share of the corner radius */
+    private volatile int[] cut = { 0, 0, 0, 0 };
+    private void readCutout(android.view.WindowInsets in) {
+        int[] c = { 0, 0, 0, 0 };
+        android.view.DisplayCutout d = in.getDisplayCutout();
+        if (d != null) { c[0] = d.getSafeInsetLeft(); c[1] = d.getSafeInsetTop(); c[2] = d.getSafeInsetRight(); c[3] = d.getSafeInsetBottom(); }
+        if (Build.VERSION.SDK_INT >= 31) {
+            int r = 0;
+            for (int p : new int[] { android.view.RoundedCorner.POSITION_TOP_LEFT, android.view.RoundedCorner.POSITION_TOP_RIGHT }) {
+                android.view.RoundedCorner rc = in.getRoundedCorner(p); if (rc != null) r = Math.max(r, rc.getRadius());
+            }
+            int k = Math.round(r * 0.3f); c[0] = Math.max(c[0], k); c[2] = Math.max(c[2], k);
+        }
+        boolean changed = c[0] != cut[0] || c[1] != cut[1] || c[2] != cut[2] || c[3] != cut[3];
+        cut = c;
+        if (changed) web.post(new Runnable() { @Override public void run() { web.evaluateJavascript("window.__insets&&window.__insets()", null); } });
     }
 
     private String batteryJson() {

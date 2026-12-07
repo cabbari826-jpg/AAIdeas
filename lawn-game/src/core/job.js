@@ -28,6 +28,7 @@ B.modes.mow = {
   },
   update(g, dt, input) {
     if (g.job.drift) { g.job.grow = 1; B.drift.update(g, dt, input); return; }   // leaves and snow jobs
+    if (g.job.phase === 'water') { B.water.update(g, dt, input); return; }   // watering after the mowing (core/water.js)
     const j = g.job, m = g.mower, grass = g.grass;
     j.grow = Math.min(1, j.grow + dt * 0.8);
     if (j.phase === 'play') j.t += dt;
@@ -79,20 +80,21 @@ B.modes.mow = {
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
-      if (!left) {
+      if (!left && g.level.water && !j.water && (g.opts.offer || g.opts.water)) B.water.start(g, false);   // ordered watering comes first
+      else if (!left) {
         j.phase = 'done'; j.doneT = 0;
         this.settle(g, g.day.frac);
         g.emit('done', { time: j.t, payout: j.payout });
       }
     } else j.doneT += dt;
   },
-  overview(g) { return g.job.phase !== 'play'; },
+  overview(g) { return g.job.phase !== 'play' && g.job.phase !== 'water'; },
   // the client pays: the contract, then a fine for damage to a mower that is not yours,
   // a little extra for turning up with a clean shiny machine; the rating; your machine's state
   settle(g, endFrac, done) {
     const j = g.job, m = g.mower, u = j.use || { tool: 'own', own: true };
     if (g.level.pattern) j.pattern = g.grass.patternScore(g.level.pattern);   // how well the client's drawing came out
-    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean), pattern: j.pattern });
+    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean), pattern: j.pattern, water: j.watered || 0 });
     j.damage = Math.max(0, (j.cond0 == null ? m.cond : j.cond0) - m.cond);
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }

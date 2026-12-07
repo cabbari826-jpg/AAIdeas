@@ -247,4 +247,34 @@ console.log('levelgen deterministic:', L1 === L2);
   const locked = pitch && pitch.locked && pitch.lock === 'roller'; q.inv.roller = 1; offers = q.offers(); const open = offers.find(o => o.pitch && !o.locked);
   console.log('patterns:', res.join(', '), '| bonus at 50/70/90%:', bon.join('/'), '| pitch on day 4:', !!pitch, 'locked without roller', !!locked, 'open with it', !!open);
   if (bon[0] !== 0 || bon[2] !== 35 || !pitch || !locked || !open) ok = false; }
+// 0.30 watering: an ordered job goes play -> finishing -> water -> done with the watering paid;
+// each tool can wet the lawn by a simple script; a free watering raises the rating
+{
+  const go = (tool, free) => {
+    const g = new B.Game(5, { water: free ? false : tool, season: 'summer' }); if (!free) g.opts.water = tool;
+    if (!free) g.level.water = tool; else g.level.water = null;
+    const G = g.grass; for (let k = 0; k < G.nx * G.nz; k++) if (!G.cells[k * 4 + 2]) G.cells[k * 4] = 255; G.cut = G.cuttable; G.tallLeft = 0;
+    if (!free) { g.contract.water = B.water.price(g.contract.area); g.contract.waterTool = tool; }
+    const idle = { steer: { x: 0, y: 0, mag: 0 } };
+    for (let i = 0; i < 1200 && g.job.phase !== 'water' && g.job.phase !== 'done'; i++) g.update(1 / 60, g.mower.v ? idle : idle);
+    if (free) { if (g.job.phase !== 'done') return 'not done'; if (!B.water.canFree(g)) return 'no free offer'; g.rep = 4; B.water.start(g, true); }
+    if (g.job.phase !== 'water') return 'phase ' + g.job.phase;
+    const L = g.level.lawn, W = g.job.water, w = g.walker; let steps = 0;
+    // walk a lawn-mower pattern; sprinklers are set down every 5 m and picked up after a few seconds
+    const step = tool === 'hose' ? 1.4 : 6;
+    outer: for (let pass = 0; pass < 3; pass++) for (let z = -L.hz + 0.8 + pass * 0.6; z <= L.hz; z += step) for (let x = -L.hx + 0.8; x <= L.hx; x += tool === 'hose' ? 0.5 : 6) {
+      w.place(x, z, Math.PI / 2);
+      if (W.dev) { w.a = tool === 'rover' ? 0 : Math.PI / 2; B.water.act(g, tool === 'rover' ? 'wRun' : 'wPlace'); }
+      for (let i = 0; i < (tool === 'hose' ? 25 : tool === 'rover' ? 600 : 240); i++) { g.update(1 / 60, idle); steps++; if (g.job.phase !== 'water') break outer; }
+      if (W.dev && W.dev.state !== 'carried') { w.place(W.dev.x + 0.5, W.dev.z, 0); B.water.act(g, 'wTake'); }
+    }
+    const P = g.job.payout, wl = P && P.lines.find(l => l.id === 'waterLine');
+    return `${g.job.phase} wet ${(W.pct * 100).toFixed(0)}% in ${(steps / 60).toFixed(0)} s` + (free ? ` thanks ${!!g.job.thanks} rep ${g.rep.toFixed(2)}` : ` paid ${wl ? wl.v : 'none'} of ${g.contract.water}`);
+  };
+  const r = ['hose', 'sprinkler', 'rover'].map(t => t + ': ' + go(t)), f = go('hose', true);
+  console.log('watering:', r.join(' | '), '| free:', f);
+  if (r.some(s => !/done/.test(s) || /paid none/.test(s)) || !/thanks true/.test(f)) { ok = false; console.log('WATERING FAILED'); }
+  const offers = []; for (let d = 60; d < 160; d++) offers.push(...B.board.offers(d, 'summer', 0.1).filter(o => o.water));
+  console.log('summer offers with watering over 100 days:', offers.length, 'tools', [...new Set(offers.map(o => o.water))].join(','), 'pay e.g.', offers.slice(0, 4).map(o => o.area + 'm2=' + o.waterPay).join(' '));
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

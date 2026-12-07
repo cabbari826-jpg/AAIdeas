@@ -116,8 +116,31 @@ window.SFX = (() => {
     pounce: [0.3, K => { K.noise(0.1, 500, 200, 0.3, 0, 1, 'lowpass'); K.tone(130, 80, 0.1, 'sine', 0.15); }],   // soft paws landing
     brush: [0.25, K => K.noise(0.18, 1800, 1200, 0.08, 0, 0.9)],                    // bristles through fur
   };
+  // 0.30: watering (appended last, so every older sound renders exactly as before)
+  const waterLoops = {
+    // a hose: soft hiss of the jet with a fine patter where it lands
+    spray: [2, K => {
+      const c = K.ctx, g = c.createGain(); g.gain.value = 0.1;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3800; f.Q.value = 0.6;
+      K.loopNoise(f); f.connect(g); g.connect(K.master);
+      const lf = c.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 700; const lg = c.createGain(); lg.gain.value = 0.05;
+      K.loopNoise(lf); lf.connect(lg); lg.connect(K.master);
+      const am = c.createOscillator(), ag = c.createGain(); am.frequency.value = 6; ag.gain.value = 0.025; am.connect(ag); ag.connect(g.gain); am.start(0);
+    }],
+    // an impact sprinkler: the jet's hiss, and its arm ticking back four times a second
+    sprinkle: [2, K => {
+      const c = K.ctx, g = c.createGain(); g.gain.value = 0.07;
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3000; f.Q.value = 0.7;
+      K.loopNoise(f); f.connect(g); g.connect(K.master);
+      for (let i = 0; i < 8; i++) { K.noise(0.035, 5200, 4200, 0.16, 0.5 + i * 0.25, 3); K.tone(1400, 1100, 0.03, 'triangle', 0.03, 0.5 + i * 0.25); }
+    }],
+  };
+  const waterShots = {
+    setDown: [0.35, K => { K.noise(0.12, 600, 250, 0.25, 0, 1, 'lowpass'); K.tone(220, 150, 0.12, 'sine', 0.1, 0.02); K.noise(0.2, 3000, 2000, 0.06, 0.08, 1); }],   // a sprinkler put down on the grass
+    thanks: [0.7, K => { [784, 988, 1175, 1568].forEach((f, i) => K.tone(f, f, 0.3, 'sine', 0.07, i * 0.09)); }],   // a client's warm thank-you
+  };
   async function render(name) {
-    const loop = loops[name] || lateLoops[name], [sec, build] = loop || shots[name] || lateShots[name];
+    const loop = loops[name] || lateLoops[name] || waterLoops[name], [sec, build] = loop || shots[name] || lateShots[name] || waterShots[name];
     const n = Math.round((sec + (loop ? 1 : 0)) * SR), ctx = new OfflineAudioContext(1, n, SR);
     build(kit(ctx));
     const d = (await ctx.startRendering()).getChannelData(0);
@@ -130,5 +153,5 @@ window.SFX = (() => {
     } else out = d;
     return Array.from(out);
   }
-  return { SR, names: [...Object.keys(loops), ...Object.keys(shots), ...Object.keys(lateLoops), ...Object.keys(lateShots)], loops: [...Object.keys(loops), ...Object.keys(lateLoops)], render };
+  return { SR, names: [...Object.keys(loops), ...Object.keys(shots), ...Object.keys(lateLoops), ...Object.keys(lateShots), ...Object.keys(waterLoops), ...Object.keys(waterShots)], loops: [...Object.keys(loops), ...Object.keys(lateLoops), ...Object.keys(waterLoops)], render };
 })();

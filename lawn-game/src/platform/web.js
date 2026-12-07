@@ -21,7 +21,7 @@
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, water: Q.get('water') ? (Q.get('water') === '0' ? false : Q.get('water')) : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 
@@ -35,7 +35,8 @@
     if (!Q.get('q') && want !== qi) { qi = want; resize(); }
   };
   const UI_ROWS = 184;
-  let W = 0, H = 0;
+  let W = 0, H = 0, ins = null;
+  window.__insets = () => { resize(); };   // the shell calls this when it learns the cutout
   function resize() {
     const dpr = window.devicePixelRatio || 1, pw = Math.round(innerWidth * dpr), ph = Math.round(innerHeight * dpr);
     const gs = (ph > 1100 ? 2 : 1) * QUALITY[qi][0];
@@ -44,6 +45,12 @@
     renderer.resize(cv.width, cv.height);
     const sc = Math.max(2, Math.round(ph / UI_ROWS));
     W = Math.ceil(pw / sc); H = Math.ceil(ph / sc);
+    // the camera cutout and rounded corners (physical pixels, from the Android shell; #cut=N in
+    // UI pixels for screenshots): the same margin on both sides keeps the HUD symmetric
+    let cut = { l: 0, t: 0, r: 0, b: 0 };
+    try { if (Q.get('cut')) { const n = +Q.get('cut') * sc; cut = { l: n, t: 0, r: 0, b: 0 }; } else if (window.GameApp && window.GameApp.insets) cut = JSON.parse(window.GameApp.insets()); } catch (e) { }
+    const side = Math.ceil(Math.max(cut.l, cut.r) / sc), top = Math.ceil(Math.max(cut.t, cut.b) / sc);
+    ins = { l: side, r: side, t: top, b: top };
     ui.width = W; ui.height = H; ui.style.width = (W * sc / dpr) + 'px'; ui.style.height = (H * sc / dpr) + 'px';
     hud.dirty = true;
   }
@@ -72,7 +79,9 @@
       game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
-  window.__back = () => { if (menu.settings) { if (menu.settings.page) menu.settings.page = null; else menu.settings = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'repair') { B.modes.repair.leave(game); hud.dirty = true; return true; } if (game.modeName === 'catplay') { B.modes.catplay.leave(game); hud.dirty = true; return true; } if (game.modeName === 'pool') { B.modes.pool.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
+  // what the save holds, for the "start a new game?" question: its day and money
+  const saveInfo = () => { try { const d = JSON.parse(store.get()); return { day: (d.cal && d.cal.day) || 0, money: (d.cal && d.cal.money) || 0 }; } catch (e) { return { day: 0, money: 0 }; } };
+  window.__back = () => { if (menu.settings) { if (menu.settings.page) menu.settings.page = null; else menu.settings = null; hud.dirty = true; return true; } if (menu.newAsk) { menu.newAsk = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'repair') { B.modes.repair.leave(game); hud.dirty = true; return true; } if (game.modeName === 'catplay') { B.modes.catplay.leave(game); hud.dirty = true; return true; } if (game.modeName === 'pool') { B.modes.pool.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
   window.__resume = () => sound.resume(); if (Q.get('shot')) window.__snd = sound;
   document.addEventListener('visibilitychange', () => document.hidden ? sound.pause() : sound.resume());
   window.__pause = () => { sound.pause(); if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
@@ -131,7 +140,12 @@
     if (menu.title) {
       menu.toast = null;
       if (b === 'cont' && loadGame()) leaveTitle();
-      else if (b === 'new') { leaveTitle(); flow.newGame(); seed = game.seed; }
+      else if (menu.newAsk) {   // a new game over an existing save always asks first
+        if (b === 'newYes') { const raw = store.get(); if (raw) try { localStorage.setItem(SAVE_KEY + '.bak', raw); } catch (e) { }   // the old save is kept aside, never just dropped
+          menu.newAsk = null; leaveTitle(); flow.newGame(); seed = game.seed; }
+        else if (b === 'newNo' || !b) menu.newAsk = null;
+      }
+      else if (b === 'new') { if (menu.hasSave) menu.newAsk = saveInfo(); else { leaveTitle(); flow.newGame(); seed = game.seed; } }
       else if (b === 'settings') menu.settings = { from: 'title' };
       else if (b === 'quit') { try { window.GameApp && window.GameApp.quit(); } catch (e) { } }
       hud.dirty = true; return;
@@ -167,6 +181,10 @@
     if (b === 'ctx_play') { B.modes.home.play(game); hud.dirty = true; return; }
     if (b === 'ctx_kit') { B.modes.home.petKit(game); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
+    // watering: set the sprinkler down / send the travelling one, pick it up; a free watering can stop any time
+    if (b === 'wPlace' || b === 'wRun' || b === 'wTake') { if (B.water.act(game, b)) buzz(20); hud.dirty = true; return; }
+    if (b === 'wStop' && game.job.phase === 'water') { B.water.finish(game); hud.dirty = true; return; }
+    if (b === 'freeWater' && B.water.canFree(game)) { B.water.start(game, true); moved = true; hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'drift') { if (B.drift.act(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'pool') { stick.active = false; game.pushMode('pool'); hud.dirty = true; return; }
@@ -245,6 +263,19 @@
     if (Q.get('mx')) game.mower.place({ x: +Q.get('mx'), z: +Q.get('mz'), a: +(Q.get('ma') || 1.57) });
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
+  // #water=hose|sprinkler|rover forces an order; #watering=0.4 jumps to the watering with that share wet; #wdev=placed|run puts the device down
+  if (Q.get('watering')) {
+    const G = game.grass; for (let k = 0; k < G.nx * G.nz; k++) if (!G.cells[k * 4 + 2]) { G.cells[k * 4] = 255; } G.cut = G.cuttable; G.dirty = true;
+    if (Q.get('free')) { game.job.phase = 'done'; B.water.start(game, true); } else B.water.start(game, false);
+    const f = +Q.get('watering'), L = game.level.lawn, W = game.job.water;
+    for (let x = -L.hx; x < -L.hx + 2 * L.hx * f; x += 0.5) for (let z = -L.hz; z <= L.hz; z += 0.5) B.water.wet(game, x, z, 0.5, 255);
+    B.water.progress(game);
+    const wx = -L.hx + 2 * L.hx * f + 0.8; game.walker.place(wx, Q.get('wz') ? +Q.get('wz') : 0.5, +(Q.get('wa') || 1.57)); game.camera.snap(game.walker.x, game.walker.z); moved = true;
+    if (Q.get('wdev') && W.dev) { B.water.act(game, Q.get('wdev') === 'run' ? 'wRun' : 'wPlace'); W.dev.spin = 0.8; }
+    W.hose = [W.tap, { x: W.tap.x, z: L.hz - 1 }, { x: (W.tap.x + wx) / 2, z: 2.2 }, { x: wx - 1.5, z: 1.2 }];
+    for (let i = 0; i < 90; i++) game.update(1 / 30, { steer: { x: 0, y: 0, mag: 0 } });
+  }
+  if (Q.get('thanks')) { game.job.thanks = true; }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
   if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), pattern: game.level.pattern ? +(Q.get('pscore') || 0.82) : undefined, endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.job.stars = +(Q.get('stars') || 4); game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
@@ -258,7 +289,7 @@
   }
   if (Q.get('settings')) menu.settings = { from: 'title', page: Q.get('settings') === 'gfx' ? 'gfx' : null };
   if (Q.get('menu')) { menu.open = true; menu.a = 1; menu.page = +Q.get('menu') - 1; if (Q.get('confirm')) menu.confirm = true; }
-  if (Q.get('title') || !Q.get('shot')) { enterTitle(); if (Q.get('title')) menu.hasSave = Q.get('title') === '2'; if (Q.get('t')) for (let i = 0; i < +Q.get('t') * 30; i++) { game.mower.fuel = 1; game.update(1 / 30, { steer: pilot.steer(game.mower, 1 / 30) }); } }
+  if (Q.get('title') || !Q.get('shot')) { enterTitle(); if (Q.get('title')) menu.hasSave = Q.get('title') === '2'; if (Q.get('newask')) menu.newAsk = { day: 41, money: 318 }; if (Q.get('t')) for (let i = 0; i < +Q.get('t') * 30; i++) { game.mower.fuel = 1; game.update(1 / 30, { steer: pilot.steer(game.mower, 1 / 30) }); } }
   if (Q.get('model')) game.mower.model = Q.get('model');
   if (Q.get('fuel')) game.mower.fuel = +Q.get('fuel');
   if (Q.get('cans')) game.inv.cans = +Q.get('cans');
@@ -349,15 +380,18 @@
     } else if (!paused()) game.update(dt, readInput()); else readInput();
     handleEvents(); sound.frame(game, dt, menu.title || paused());
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, pattern: game.level.pattern && game.modeName === 'mow' ? game.level.pattern.kind : null, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
+    hud.draw(ctx, { w: W, h: H, ins, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, pattern: game.level.pattern && game.modeName === 'mow' ? game.level.pattern.kind : null, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       drift: game.job && game.job.drift ? { stage: game.job.drift.stage, stageT: game.job.drift.stageT, ctx: game.job.drift.ctx, kind: game.job.drift.kind, kitten: game.job.drift.kitten } : null,
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
+      gauge: game.modeName === 'mow' && game.mower.baseCut && !(game.job.drift && game.job.drift.kind === 'leaves') ? { sharp: game.mower.sharp, cond: game.mower.cond, eff: B.mowers.eff(game.mower) } : null,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
-      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });
+      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || (game.job.phase === 'play' || game.job.phase === 'water') && game.modeName === 'mow') ? stick : null,
+      water: game.job.phase === 'water' && game.job.water ? { pct: game.job.water.pct, tool: game.job.water.tool, ctx: game.job.water.ctx || '', free: game.job.water.free, t: game.job.water.t } : null,
+      freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });
     frames++; fpsT += dt; diag.frame(dt, performance.now() - w0);
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;

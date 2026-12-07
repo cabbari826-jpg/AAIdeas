@@ -395,3 +395,28 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   goals, corner flags) striped or checked; x1.3 pay, needs the roller.
 - Sound files for all new events (tools/sfx_synth.js lateShots/lateLoops, rendered after the
   older ones so their noise is unchanged).
+
+### 8h. 0.30: feedback after 0.29 (user, 2026-12-07)
+- **New game asks first.** "New game" over an existing save opens a question card (title, "your save will be
+  erased", its day and money; Cancel / Start). The old save is copied to `lawnseasons.save.v1.bak` before a
+  new game starts, so an accidental tap can still be undone by hand. Back closes the card.
+- **Camera cutout.** The Android shell reads the display cutout (and 30% of the rounded-corner radius on
+  Android 12+) and tells the page; the HUD draws everything inside the safe rectangle with the same margin on
+  both sides (symmetry), while full-screen shades still cover the strips. Close-ups that line up with the 3D
+  picture (refuel, repair, treat, cat play, pool, garage) stay full-screen. `#cut=N` simulates it.
+- **Mower indicators.** Under the fuel dial a small plate: the blade with its sharpness bar, the engine with
+  its condition bar, and the efficiency (КПД) = cut width × top speed against the same machine new and
+  sharp (`B.mowers.eff`). Green from 85%, yellow from 70%, then red.
+- **Watering** (`core/water.js`). Some spring/summer day clients (30%, a pitch 60%) order watering on top of
+  the mowing, shown on the job card as "Watering +N" (0.05 per m², at least 8) and counted in the deadline.
+  After the mowing is finished the gardener steps off and waters; the pager counts the water. The tool
+  fits the lawn: under 330 m² a **hose** (the jet lands 1.7 m ahead wherever you walk), a large lawn a
+  portable **impact sprinkler** (set it down, it sweeps a 4.2 m circle; pick it up and move it), a pitch or
+  a big estate a **self-propelled travelling sprinkler** (send it along a line, it crawls on until the lawn
+  ends; pick it up for the next strip). The hose runs from the client's tap at the gate and trails behind,
+  pulling back in when walked back along. Wet grass is darker and cooler with glints. 92% wet = done; at
+  sunset the client pays for the share that got wet.
+- **Free watering.** On the job-done card of a mown day lawn in spring or summer that had no watering
+  ordered: "Water for free". Finishing it (at least 60% wet) earns the client's thanks: the rating moves
+  as for a five-star job. It costs daylight, nothing else. "Finish" stops it any time.
+- Sounds: hose hiss loop, impact-sprinkler ticking loop, setting a sprinkler down, a thank-you chime.

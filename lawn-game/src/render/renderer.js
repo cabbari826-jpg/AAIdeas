@@ -14,6 +14,7 @@ B.Renderer = class {
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
     this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.leafMeshes = B.LEAF_COLORS.map(c => this.upload(B.meshes.leaf(c)));
     this.pileMeshes = [0, 1, 2].map(n => this.upload(B.meshes.pile(n))); this.bagMesh = this.upload(B.meshes.bag());
+    this.waterMeshes = {}; for (const k of ['tap', 'hoseSeg', 'nozzle', 'sprinkler', 'sprinklerHead', 'rover', 'roverArm']) this.waterMeshes[k] = this.upload(B.meshes[k]());
     this.toolMeshes = { blower: this.upload(B.meshes.blower()), rake: this.upload(B.meshes.rake()), shovel: this.upload(B.meshes.shovel()) }; this.ploughMesh = this.upload(B.meshes.plough());
     this.kittenMeshes = [0.8, 1.05, 1.3].map(s => this.upload(B.meshes.cat({ ginger: true, size: s }))); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.legMesh = this.upload(B.meshes.walkerLeg()); this.armMesh = this.upload(B.meshes.walkerArm()); this.armsFwdMesh = this.upload(B.meshes.walkerArmsFwd()); this.scytheBackMesh = this.upload(B.meshes.scytheBack()); this.walkPh = 0; this.lastT = 0;
@@ -187,19 +188,24 @@ B.Renderer = class {
       wModel = M.modelMat(w.x, bob, w.z, w.a);
       const limb = (px, py, pz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, px, py, pz, 1])); };
       if (g.modeName !== 'treat' && g.modeName !== 'tune') {   // in the treat close-up the gardener is the player's hand
-        const D = g.job && g.job.drift, tool = D && g.modeName === 'mow' ? w.tool : null;
+        const D = g.job && g.job.drift, tool = D && g.modeName === 'mow' ? w.tool : null, WA = g.modeName === 'mow' && g.job && g.job.phase === 'water' && g.job.water;
         const cutting = g.modeName === 'mow' && w.swing > 0 && !pushing && !D, scythe = g.modeName === 'mow' && !pushing && !D;
-        if (tool && this.toolMeshes[tool]) items.push([this.armsFwdMesh, wModel], [this.toolMeshes[tool], wModel]);
+        if (WA) {   // watering: the hose in both hands, or the sprinkler carried in front
+          const WM = this.waterMeshes, Dv = WA.dev;
+          if (!Dv) items.push([this.armsFwdMesh, wModel], [WM.nozzle, wModel]);
+          else if (Dv.state === 'carried') { const hold = M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, Dv && WA.tool === 'rover' ? 0.18 : 0.42, 0.5, 1])); items.push([this.armsFwdMesh, wModel], [WA.tool === 'rover' ? WM.rover : WM.sprinkler, hold]); if (WA.tool !== 'rover') items.push([WM.sprinklerHead, hold]); else items.push([WM.roverArm, hold]); }
+        }
+        else if (tool && this.toolMeshes[tool]) items.push([this.armsFwdMesh, wModel], [this.toolMeshes[tool], wModel]);
         else if (D && D.carry) items.push([this.armsFwdMesh, wModel], [this.bagMesh, M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.45, 0.42, 1]))]);
         items.push([this.walkerMesh, wModel], [this.legMesh, limb(-0.1, 0.67, 0, sw)], [this.legMesh, limb(0.1, 0.67, 0, -sw)]);
         if (pushing) items.push([this.armsFwdMesh, wModel]);   // both hands on the handle
-        else if (tool || (D && D.carry)) { }
-        else if (cutting) {   // the scythe in both hands only while it is cutting tall grass
+        else if (tool || (D && D.carry) || (WA && (!WA.dev || WA.dev.state === 'carried'))) { }
+        else if (cutting && !WA) {   // the scythe in both hands only while it is cutting tall grass
           sModel = M.modelMat(w.x, bob, w.z, w.a + Math.sin(w.swing * Math.PI) * 1.6 - 0.8);
           items.push([this.armsFwdMesh, wModel], [this.scytheMesh, sModel]);
         } else {
           items.push([this.armMesh, limb(-0.25, 1.04, 0, -sw * 0.8)], [this.armMesh, limb(0.25, 1.04, 0, sw * 0.8)]);
-          if (scythe) items.push([this.scytheBackMesh, wModel]);   // on the job it rides on the back
+          if (scythe && !WA) items.push([this.scytheBackMesh, wModel]);   // on the job it rides on the back
         }
       }
     } else items.push([this.riders[g.mower.model] || this.riders.starter, model]);
@@ -217,6 +223,22 @@ B.Renderer = class {
       D.bags.forEach((b, i) => items.push([this.bagMesh, M.modelMat(b.x, 0, b.z, i * 0.7)]));
       if (D.kind === 'snow') items.push([this.ploughMesh, model]);
       if (D.kitten) { const k = D.kitten, sh = D.kitten.found ? Math.sin(g.time * 40) * 0.015 : 0; if (D.kitten.found || B.drift.amountAt(g, k.x, k.z) < 0.7) items.push([this.kittenMeshes[0], M.modelMat(k.x + sh, 0, k.z, 0.3)]); }
+    }
+    // watering: the tap at the gate, the hose along its trail to its head, the sprinkler where it stands
+    const WT = g.modeName === 'mow' && g.job && g.job.phase === 'water' && g.job.water;
+    if (WT) {
+      const WM = this.waterMeshes, H = WT.hose, hd = B.water.head(g), pts = H.concat([{ x: hd.x, z: hd.z }]);
+      items.push([WM.tap, M.modelMat(WT.tap.x, 0, WT.tap.z, Math.PI)]);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz); if (len < 0.02) continue;
+        const c = dz / len, sn = dx / len;
+        items.push([WM.hoseSeg, new Float32Array([c, 0, -sn, 0, 0, 1, 0, 0, sn * len, 0, c * len, 0, (a.x + b.x) / 2, 0, (a.z + b.z) / 2, 1])]);
+      }
+      const Dv = WT.dev;
+      if (Dv && Dv.state !== 'carried') {
+        if (WT.tool === 'rover') items.push([WM.rover, M.modelMat(Dv.x, 0, Dv.z, Dv.a)], [WM.roverArm, M.modelMat(Dv.x, 0, Dv.z, Dv.spin)]);
+        else items.push([WM.sprinkler, M.modelMat(Dv.x, 0, Dv.z, Dv.a)], [WM.sprinklerHead, M.modelMat(Dv.x, 0, Dv.z, Dv.spin)]);
+      }
     }
     if (g.level.pool && g.job && g.job.poolLeaves) for (const l of g.job.poolLeaves) items.push([this.leafMeshes[l.c], M.modelMat(l.x, B.POOL_Y + 0.008, l.z, l.a)]);
     if (this.gfx.shadows) this.drawShadow(this.sh2, this.sunVP2, items);   // shadows off in Settings: no shadow passes at all

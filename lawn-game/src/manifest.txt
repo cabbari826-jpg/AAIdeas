@@ -24,6 +24,7 @@ core/board.js
 core/treat.js
 core/catplay.js
 core/pool.js
+core/water.js
 core/drift.js
 core/tune.js
 core/repair.js

@@ -42,6 +42,8 @@ B.mowers = {
   // a dull blade tears instead of cutting: a narrower clean cut (uncut strips between passes)
   // and harder work for the engine
   blade(m, s) { m.sharp = s; m.cutRadius = m.baseCut * (0.72 + 0.28 * s); m.heatK = m.baseHeat * (1 + 0.3 * (1 - s)); },
+  // how much lawn it takes per second against the same machine new and sharp: cut width x top speed
+  eff(m) { return m.baseCut ? B.math.clamp((m.cutRadius / m.baseCut) * (m.maxSpeed / m.baseSpeed), 0, 1) : 1; },
   // a worn machine is slower: 75% of its speed at zero condition
   condition(m, c) { m.cond = c; m.maxSpeed = m.baseSpeed * (0.75 + 0.25 * c); },
   lookOf(gear) { return { paint: gear.paint, sticker: gear.sticker, spoiler: gear.spoiler, dirt: gear.dirt }; },

@@ -19,4 +19,20 @@ B.STRINGS = {
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
     seasons: { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' }, quit: 'Quit', noCans: 'No cans left', borrow: 'Borrow fuel from the client', borrowLine: "Client's fuel", canEmpty: 'The can is empty', job: 'Job', cont: 'Continue', restart: 'Restart', settings: 'Settings', soon: 'Coming soon', exit: 'Exit to menu', save: 'Save the game?', yes: 'Yes', no: 'No', newGame: 'New game', paused: 'Paused', getOff: 'Get off', getOn: 'Get on', tooTall: 'Tall grass heats the engine. The scythe is easier', back: 'Walk back to the mower', tapGauge: 'Tap the fuel gauge', empty: 'Out of fuel', refTitle: 'Refuelling', hold: 'Move the can, tip it by the ring', pourHint: 'Tip it further to pour', full: 'Tank full!', premiumTag: 'Estate', trustedOnly: 'Trusted only', graphics: 'Graphics', quality: {auto: 'Auto', low: 'Low', med: 'Medium', high: 'High'}, shadows: 'Shadows', wind: 'Wind and motion', effects: 'Effects', back: 'Back', saleTag: 'Sale day -10%', saleNote: 'Sale day: 10% off everything if you stay home', stopPour: 'Done', pouring: 'Into the tank!', spilled: 'A little spilled' },
 };
+// 0.30: new-game confirmation, mower indicators, watering
+Object.assign(B.STRINGS.az, { newAsk: 'Yeni oyuna başlansın?', newLose: 'Yaddaş silinəcək', newSaved: 'Gün {d}, {m} sikkə', newYes: 'Başla', cancel: 'Ləğv et',
+  blade: 'Bıçaq', engine2: 'Mühərrik', eff: 'Səmərə', effLine: 'Səmərə', heatL: 'İstilik', mowerState: 'Biçən',
+  waterTag: 'Suvarma +{n}', waterLine: 'Suvarma', waterPct: 'Suvarma', wPlace: 'Çiləyicini qoy', wTake: 'Götür', wRun: 'Burax', wStop: 'Bitir',
+  waterHint: { hose: 'Şlanqla bütün qazonu sulayın', sprinkler: 'Çiləyicini qoyun, hər yer islanana qədər', rover: 'Özüyeriyən çiləyicini zolaq-zolaq buraxın' },
+  waterTool: { hose: 'Şlanq', sprinkler: 'Çiləyici', rover: 'Özüyeriyən' }, freeWater: 'Pulsuz sula', thanks: 'Müştəri razıdır: reytinq artdı' });
+Object.assign(B.STRINGS.ru, { newAsk: 'Начать новую игру?', newLose: 'Сохранение будет стёрто', newSaved: 'День {d}, {m} монет', newYes: 'Начать', cancel: 'Отмена',
+  blade: 'Нож', engine2: 'Мотор', eff: 'КПД', effLine: 'Эффективность', heatL: 'Нагрев', mowerState: 'Косилка',
+  waterTag: 'Полив +{n}', waterLine: 'Полив', waterPct: 'Полив', wPlace: 'Поставить', wTake: 'Забрать', wRun: 'Пустить', wStop: 'Закончить',
+  waterHint: { hose: 'Полейте весь газон из шланга', sprinkler: 'Ставьте дождеватель, пока всё не намокнет', rover: 'Пускайте самоходный дождеватель полосами' },
+  waterTool: { hose: 'Шланг', sprinkler: 'Дождеватель', rover: 'Самоходный' }, freeWater: 'Полить бесплатно', thanks: 'Клиент доволен: рейтинг выше' });
+Object.assign(B.STRINGS.en, { newAsk: 'Start a new game?', newLose: 'Your save will be erased', newSaved: 'Day {d}, {m} coins', newYes: 'Start', cancel: 'Cancel',
+  blade: 'Blade', engine2: 'Engine', eff: 'Eff.', effLine: 'Efficiency', heatL: 'Heat', mowerState: 'Mower',
+  waterTag: 'Watering +{n}', waterLine: 'Watering', waterPct: 'Water', wPlace: 'Set it down', wTake: 'Pick up', wRun: 'Start it', wStop: 'Finish',
+  waterHint: { hose: 'Water the whole lawn with the hose', sprinkler: 'Set the sprinkler down until it is all wet', rover: 'Send the travelling sprinkler in strips' },
+  waterTool: { hose: 'Hose', sprinkler: 'Sprinkler', rover: 'Travelling' }, freeWater: 'Water for free', thanks: 'The client is pleased: rating up' });
 B.pickStrings = lang => B.STRINGS[lang] || B.STRINGS.en;

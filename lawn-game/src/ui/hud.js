@@ -150,15 +150,30 @@ B.Hud = class {
   }
   static fmtTime(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   // view = { w, h, progress, phase, doneT, jobTime, showHint, stick: {ox,oy,x,y}|null }
+  // the HUD keeps clear of a camera cutout (and the rounded corners): v.ins = the unsafe strips
+  // on each side in UI pixels. Everything is drawn into the safe rectangle; full-screen shades
+  // still cover the strips. Close-ups that line up with the 3D picture are drawn full-screen.
   draw(t, v) {
+    const raw = ['refuel', 'repair', 'treat', 'catplay', 'pool', 'tune'].includes(v.mode) && !(v.menu && v.menu.title);
+    const I = this.ins = raw || !v.ins ? { l: 0, t: 0, r: 0, b: 0 } : v.ins;
+    this.fullW = v.w; this.fullH = v.h; this._drew = false;
+    if (I.l || I.t || I.r || I.b) {
+      const sh = p => p && (Array.isArray(p) ? [p[0] - I.l, p[1] - I.t] : Object.assign({}, p, { ox: p.ox - I.l, oy: p.oy - I.t, x: p.x - I.l, y: p.y - I.t }));
+      v = Object.assign({}, v, { w: v.w - I.l - I.r, h: v.h - I.t - I.b, stick: sh(v.stick), mowerUI: sh(v.mowerUI) });
+    }
+    this.drawInner(t, v);
+    t.setTransform(1, 0, 0, 1, 0, 0);
+    if (this._drew && (I.l || I.t)) for (const b of this.buttons) { b.x += I.l; b.y += I.t; }
+  }
+  drawInner(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay' || v.mode === 'pool') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9, v.gauge ? Math.round(v.gauge.sharp * 30) + ':' + Math.round(v.gauge.cond * 30) + ':' + Math.round(v.gauge.eff * 100) : 0, v.water ? Math.round(v.water.pct * 100) + v.water.ctx + (v.water.t < 7) : 0, v.thanks].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
-    this.last = key; this.dirty = false; this.buttons = [];
+    this.last = key; this.dirty = false; this.buttons = []; this._drew = true;
     const W = v.w, H = v.h;
-    t.clearRect(0, 0, W, H);
+    t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, this.fullW, this.fullH); t.translate(this.ins.l, this.ins.t);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); if (v.settings) this.drawSettings(t, v, W, H); return; }
     if (v.settings) { this.drawSettings(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
@@ -174,20 +189,24 @@ B.Hud = class {
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
     const M = 6, py = M + 2, PH = 42;
-    const PW = Math.max(86, v.contract ? Math.max(this.textW(this.S.by[v.contract.deadlineId], 1) + 22, this.textW('100%', 1) + this.textW(String(v.contract.base), 1) + 40) : 0), lx = M;
+    const PW = Math.max(86, v.contract ? Math.max(this.textW(this.S.by[v.contract.deadlineId], 1) + 22, this.textW(v.water ? this.S.waterPct + ' 100%' : '100%', 1) + this.textW(String(v.contract.base), 1) + 40) : 0), lx = M;
     const M2 = v.menu || {}, menuA = M2.a || 0;
-    this.buttons.push({ id: 'pager', x: lx, y: py, w: PW, h: PH });
+    // when the job's card comes up the corner pieces step back (the card is all that matters then)
+    const corners = v.phase === 'done' && v.doneT > 1.0 ? Math.max(0, 1 - (v.doneT - 1.0) * 3) : 1;
+    t.globalAlpha = corners;
+    if (corners > 0) this.buttons.push({ id: 'pager', x: lx, y: py, w: PW, h: PH });
     if (menuA <= 0) {
       this.pager(t, lx, py, PW, PH, v.wall);
       const LCD = '#2c3a24', tx = lx + 10, rr = lx + PW - 10;
-      this.text(t, pct + '%', tx, py + 6, 1, LCD, null);
+      const wp = v.water ? Math.floor(v.water.pct * 100) : 0;   // while watering the pager counts the water
+      this.text(t, v.water ? this.S.waterPct + ' ' + wp + '%' : pct + '%', tx, py + 6, 1, LCD, null);
       if (v.contract) {
         const c = v.contract, s2 = String(c.base), cw = this.textW(s2, 1);
         this.text(t, s2, rr - 8 - cw, py + 6, 1, LCD, null);
         this.disc(t, rr - 3, py + 10, 3, LCD); this.disc(t, rr - 3, py + 10, 1, '#a9b97c');
         this.text(t, this.S.by[c.deadlineId], tx, py + 16, 1, LCD, null);
       }
-      const bw = PW - 20, fill = Math.round(bw * pct / 100);   // thin segmented progress line
+      const bw = PW - 20, fill = Math.round(bw * (v.water ? wp : pct) / 100);   // thin segmented progress line
       t.fillStyle = 'rgba(44,58,36,0.25)'; t.fillRect(tx, py + 25, bw, 2);
       t.fillStyle = LCD; for (let i = 0; i < fill; i += 2) t.fillRect(tx + i, py + 25, 1, 2);
     }
@@ -201,6 +220,9 @@ B.Hud = class {
     const ix = Math.round(gx - (g1 + gap + g2) / 2), nx = ix + g1 + gap;
     this.can(t, ix, iy); this.text(t, cs, ix + 10, iy, 1, inv.cans ? this.INK : '#e8a48c', this.SHADE);
     this.nos(t, nx, iy - 1, v.turbo > 0, v.wall); this.text(t, ns, nx + 8, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
+    // the machine's state under the trunk: blade sharpness, engine condition, and what they
+    // make of the work (efficiency = cut width x speed against a new machine)
+    if (v.gauge && v.mode === 'mow' && v.phase === 'play') this.mowerChip(t, gx, iy + 12, v.gauge);
     if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: nx - 4, y: iy - 5, w: g2 + 8, h: 20 });
     if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
     // engine thermometer beside the mower, only while the engine is warm; red at the top
@@ -231,6 +253,17 @@ B.Hud = class {
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
+    t.globalAlpha = 1;
+    // watering: one context button (set the sprinkler down, send the travelling one, pick it up),
+    // the tool's hint for the first seconds, and "Finish" at the top when it is a free favour
+    if (v.mode === 'mow' && v.water) {
+      const id = v.water.ctx, lb = id ? this.S[id] : null;
+      const st = v.water.free ? this.S.wStop : null, bw = Math.max(96, lb ? this.textW(lb, 1) + 20 : 0, st ? this.textW(st, 1) + 20 : 0);
+      if (lb && st) { this.button(t, 'wStop', st, W / 2 - bw / 2 - 4, H - 38, bw, false); this.button(t, id, lb, W / 2 + bw / 2 + 4, H - 38, bw, true); }   // a pair, as in the dialogs
+      else if (lb) this.button(t, id, lb, W / 2, H - 38, bw, true);
+      else if (st) this.button(t, 'wStop', st, W / 2, H - 38, bw, false);
+      if (v.water.t < 7) this.textC(t, this.S.waterHint[v.water.tool], W / 2, lb || st ? H - 52 : H - 22, 1, '#bcdcf2', this.SHADE);
+    }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
@@ -246,8 +279,8 @@ B.Hud = class {
       const sub = this.S.sub + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
       const title = v.sunset ? this.S.sunset : this.S.done;
       const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8;   // buttons decide the width too
-      const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32), rows = P.lines.length, rh = 11;
-      const chh = 52 + rows * rh + 16 + 30 + (v.stars ? 14 : 0), cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+      const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32, v.thanks ? this.textW(this.S.thanks, 1) + 32 : 0), rows = P.lines.length, rh = 11;
+      const chh = 52 + rows * rh + 16 + 30 + (v.stars ? 14 : 0) + (v.thanks ? 12 : 0) + (v.freeWater ? 26 : 0), cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
       this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
       this.textC(t, sub, W / 2, cy + 34, 1, '#d6d2e6', null);
@@ -260,6 +293,9 @@ B.Hud = class {
         y += 14; this.text(t, this.S.rating, lx, y, 1, '#d6d2e6', null);
         for (let i = 0; i < 5; i++) this.star(t, lx + lw - 6 - (4 - i) * 11, y + 3, i < v.stars ? '#f3c94a' : 'rgba(201,197,230,0.35)');
       }
+      if (v.thanks) { y += 12; this.textC(t, this.S.thanks, W / 2, y, 1, '#b8d68a', null); }   // a free watering: the client remembers
+      // a fresh lawn in spring or summer: water it for free, the client will remember (rating up)
+      if (v.freeWater) { const fw = 2 * bw2 + gap, fy = cy + chh - bh - 10 - 26; this.panel(t, Math.round(W / 2 - fw / 2), fy, fw, bh, 'rgba(95,143,216,0.22)', '#9cc4ea'); this.textC(t, this.S.freeWater, W / 2, fy + 7, 1, '#d8ecfa', null); this.buttons.push({ id: 'freeWater', x: Math.round(W / 2 - fw / 2), y: fy, w: fw, h: bh }); }
       // another job while the sun is still high, or home to the garage and the next day
       const by = cy + chh - bh - 10;
       if (v.canMore) {
@@ -457,7 +493,7 @@ B.Hud = class {
   // the job board: paper notes pinned to cork; tap one to take it
   drawBoard(t, v, W, H) {
     const b = v.boardUI, S = this.S, offers = b.offers, n = Math.max(1, offers.length);
-    t.fillStyle = 'rgba(20,18,30,0.74)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.74);
     this.textC(t, S.jobsToday, W / 2, 8, 2, this.INK, null);
     const note = v.saleDay && b.board === 'morning';   // stay home today: 10% off
     const gap = n > 3 ? 6 : 8, nw = Math.min(104, Math.floor((W - (n > 3 ? 12 : 24) - gap * (n - 1)) / n)), nh = Math.min(116, H - 66) - (note ? 12 : 0), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
@@ -471,8 +507,9 @@ B.Hud = class {
       this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
-      if (o.pitch) tags.push([S.pitchTag, '#3a7a4a']); else if (o.pattern) tags.push([S.patternTags[o.pattern], '#4a8a3a']);   // a pattern order (the sketch is on the plan)
-      if (o.lock === 'roller') tags.push([S.needRoller, '#b8524a']);   // the striping roller is on the shopping list
+      if (o.pitch) { if (!o.water) tags.push([S.pitchTag, '#3a7a4a']); } else if (o.pattern) tags.push([S.patternTags[o.pattern], '#4a8a3a']);   // a pattern order (the sketch is on the plan)
+      if (o.lock === 'roller') tags.push([S.needRoller, '#b8524a']);
+      if (o.water) tags.push([S.waterTag.replace('{n}', o.waterPay), '#2f78b0']);   // watering after the mowing, paid on top   // the striping roller is on the shopping list
       if (o.premium) tags.push([S.premiumTag, '#a8782a']);
       if (o.starry) tags.push([S.starryTag, '#3a4a9a']); else if (o.time === 'night') tags.push([S.nightTag, '#4a4a8a']);
       if (o.pool) tags.push([S.poolTag, '#3a7a9a']);
@@ -490,8 +527,11 @@ B.Hud = class {
         t.fillStyle = '#c69a2e'; t.fillRect(lx, ly + 7, lw, 10); t.fillStyle = '#7a5a20'; t.fillRect(lx + 6, ly + 10, 2, 4);
         const need = B.reputation.TRUSTED.toFixed(1), nwid = this.textW(need, 1);
         this.textC(t, S.premiumTag, cx, ly + 24, 1, '#a8782a', null);
-        this.textC(t, S.trustedOnly, cx, ly + 35, 1, '#6a5a70', null);
-        this.star(t, Math.round(cx - (nwid + 10) / 2) + 3, ly + 50, '#e2b84a'); this.text(t, need, Math.round(cx - (nwid + 10) / 2) + 10, ly + 46, 1, '#a8782a', null);
+        const two = this.textW(S.trustedOnly, 1) > nw - 6, ws = S.trustedOnly.split(' '), hh = Math.ceil(ws.length / 2);   // a narrow card: two lines
+        if (two) { this.textC(t, ws.slice(0, hh).join(' '), cx, ly + 35, 1, '#6a5a70', null); this.textC(t, ws.slice(hh).join(' '), cx, ly + 44, 1, '#6a5a70', null); }
+        else this.textC(t, S.trustedOnly, cx, ly + 35, 1, '#6a5a70', null);
+        const sy2 = two ? ly + 55 : ly + 46;
+        this.star(t, Math.round(cx - (nwid + 10) / 2) + 3, sy2 + 4, '#e2b84a'); this.text(t, need, Math.round(cx - (nwid + 10) / 2) + 10, sy2, 1, '#a8782a', null);
         return;
       }
       const s2 = String(o.base), sw = this.textW(s2, 2);
@@ -509,6 +549,21 @@ B.Hud = class {
     this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, note);
     if (note) this.textC(t, S.saleNote, W / 2, Math.min(H - 24, y0 + nh + 8) + 26, 1, '#f3dc9a', this.SHADE);
   }
+  // a small dark plate: a blade and its sharpness, an engine and its condition, the efficiency
+  mowerChip(t, cx, y, G) {
+    const e = Math.round(G.eff * 100), s2 = this.S.eff + ' ' + e + '%';
+    const w = Math.max(56, this.textW(s2, 1) + 14), h = 36, x = Math.round(cx - w / 2), gx = Math.round(cx - 21);   // icon 9 + gap 3 + bar 30, centred
+    this.round(t, x, y, w, h, 3, 'rgba(26,24,42,0.74)');
+    // the blade: a flat steel bar with a bright edge and the bolt hole in the middle
+    t.fillStyle = '#8f8ba0'; t.fillRect(gx, y + 6, 9, 4); t.fillStyle = '#eceaf4'; t.fillRect(gx, y + 6, 9, 1); t.fillRect(gx - 1, y + 7, 1, 2); t.fillRect(gx + 9, y + 7, 1, 2);
+    t.fillStyle = '#2a2830'; t.fillRect(gx + 4, y + 8, 1, 1);
+    this.condBar(t, gx + 12, y + 6, G.sharp);
+    // the engine: a block with cooling fins on top
+    t.fillStyle = '#8f8ba0'; t.fillRect(gx + 1, y + 15, 7, 5); t.fillStyle = '#c9c5e6'; for (let i = 0; i < 4; i++) t.fillRect(gx + 1 + i * 2, y + 13, 1, 2);
+    t.fillStyle = '#2a2830'; t.fillRect(gx + 3, y + 17, 3, 1);
+    this.condBar(t, gx + 12, y + 15, G.cond);
+    this.textC(t, s2, cx, y + 25, 1, e >= 85 ? '#b8d68a' : e >= 70 ? '#f3dc9a' : '#e8a48c', null);
+  }
   // a condition bar: green to red, 30 px
   condBar(t, x, y, c) {
     const w = 30; t.fillStyle = 'rgba(42,36,56,0.25)'; t.fillRect(x, y, w, 4);
@@ -525,7 +580,7 @@ B.Hud = class {
   drawMarket(t, v, W, H) {
     if (v.marketUI.tab === 'homes') { this.drawHomes(t, v, W, H); return; }
     const S = this.S, o = v.marketUI, G = v.gear, ink = '#3b3050', dim = '#8a7f88', list = o.list;
-    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.6);
     const rh = 14, cw = 340, chh = 24 + 22 + list.length * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
     t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
@@ -581,7 +636,7 @@ B.Hud = class {
   // the property page: the three homes, where you live now, and a removal fee to move up
   drawHomes(t, v, W, H) {
     const S = this.S, o = v.marketUI, ink = '#3b3050', dim = '#8a7f88', rh = 32, n = B.HOMES.length;
-    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.6);
     const cw = 380, chh = 24 + n * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
     t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
@@ -645,7 +700,7 @@ B.Hud = class {
   drawRepair(t, v, W, H) {
     const S = this.S, R = v.repairUI, K = B.repair, k = K.CARD * H, X = x => W / 2 + x * k, Y = y => H / 2 + y * k;
     const blade = R.kind === 'blade', cw = Math.min(W - 16, Math.max(Math.round(1.5 * k), ...(blade ? [S.bladeHint, S.tooFast, S.offEdge] : [S.engineHint, S.plugHint, S.boltsFirst]).map(s2 => this.textW(s2, 1) + 28))), chh = H - 8, cx = Math.round(W / 2 - cw / 2), cy = 4;
-    t.fillStyle = 'rgba(20,18,30,0.55)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.55);
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
     this.textC(t, blade ? S.bladeTitle : S.engineTitle, W / 2, cy + 9, 1, this.INK, null);
     const msg = R.done ? (blade ? S.sharpDone : S.fixDone) : R.msgT > 0 ? S[R.msg] : blade ? S.bladeHint : (R.cond0 < 0.6 && R.bolts.every(b => b.turn >= 1) ? S.plugHint : S.engineHint);
@@ -734,7 +789,7 @@ B.Hud = class {
   drawSettings(t, v, W, H) {
     const S = this.S, st = v.settings, ink = this.INK;
     this.buttons = [];
-    t.fillStyle = 'rgba(20,18,30,0.7)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.7);
     const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
     this.textC(t, S.settings, W / 2, cy + 12, 2, ink, null);
@@ -787,7 +842,7 @@ B.Hud = class {
   // the evening receipt: what the day brought and what living costs, then the calendar
   drawDayEnd(t, v, W, H) {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
-    t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.6);
     const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 70)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
     const EX = B.economy.extras(v.inv), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
     const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
@@ -837,7 +892,7 @@ B.Hud = class {
   // the evening: today's page is torn off and falls away, tomorrow is underneath
   drawCalendar(t, v, W, H) {
     const c = v.calUI, S = this.S, w = 96, h = 112;
-    t.fillStyle = 'rgba(20,18,30,0.72)'; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.72);
     if (!this.cA) { this.cA = document.createElement('canvas'); this.cB = document.createElement('canvas'); }
     for (const cv of [this.cA, this.cB]) { cv.width = w; cv.height = h; }
     this.calSheet(this.cA.getContext('2d'), w, h, c.from.date, c.from.season, c.from.day, S);
@@ -866,7 +921,7 @@ B.Hud = class {
   // the gardener lifted it to their face. Pages: job, continue, restart, settings, exit.
   drawMenu(t, v, W, H, from) {
     const m = v.menu, a = m.a, e = a * a * (3 - 2 * a);
-    t.fillStyle = `rgba(20,18,30,${0.5 * e})`; t.fillRect(0, 0, W, H);
+    this.dim(t, W, H, 0.5 * e);
     const bw = 150, bh = 84;
     if (!this.pc) { this.pc = document.createElement('canvas'); }
     const pc = this.pc; pc.width = bw; pc.height = bh; const p = pc.getContext('2d');
@@ -922,7 +977,8 @@ B.Hud = class {
     const m = v.menu, S = this.S;
     // a soft dark band on the left holds the menu; the mower keeps mowing on the right
     const colW = Math.min(170, Math.round(W * 0.42));
-    for (let x = 0; x < colW + 40; x++) { t.fillStyle = `rgba(20,18,30,${0.62 * Math.min(1, (colW + 40 - x) / 40)})`; t.fillRect(x, 0, 1, H); }
+    { const I = this.ins; t.fillStyle = 'rgba(20,18,30,0.62)'; t.fillRect(-I.l, -I.t, I.l, H + I.t + I.b);
+      for (let x = 0; x < colW + 40; x++) { t.fillStyle = `rgba(20,18,30,${0.62 * Math.min(1, (colW + 40 - x) / 40)})`; t.fillRect(x, -I.t, 1, H + I.t + I.b); } }
     const cx = Math.round(colW / 2 + 8);
     this.textC(t, 'Lawn', cx, 12, 3, '#f3dc9a', 'rgba(20,18,30,0.8)');
     this.textC(t, 'Seasons', cx, 38, 3, '#e8c870', 'rgba(20,18,30,0.8)');
@@ -938,7 +994,24 @@ B.Hud = class {
       }
     });
     if (m.toast) this.textC(t, m.toast, cx, H - 16, 1, '#d6d2e6', this.SHADE);
+    if (m.newAsk) this.ask(t, W, H, S.newAsk, [S.newLose, S.newSaved.replace('{d}', m.newAsk.day + 1).replace('{m}', m.newAsk.money)], ['newNo', S.cancel], ['newYes', S.newYes]);
   }
+  // a question card in the middle: title, a line or two, two equal buttons (left keeps things
+  // as they are, right goes ahead); the same shape as the settings card
+  ask(t, W, H, title, lines, no, yes) {
+    this.dim(t, W, H, 0.6);
+    const bw = Math.max(84, this.textW(no[1], 1) + 20, this.textW(yes[1], 1) + 20);
+    const cw = Math.max(this.textW(title, 2) + 40, ...lines.map(l => this.textW(l, 1) + 40), 2 * bw + 8 + 40), chh = 52 + lines.length * 12 + 30;
+    const cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
+    this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
+    lines.forEach((l, i) => this.textC(t, l, W / 2, cy + 40 + i * 12, 1, i ? '#d6d2e6' : '#e8a48c', null));
+    const by = cy + chh - 28;
+    this.button(t, no[0], no[1], W / 2 - bw / 2 - 4, by, bw, false);
+    this.button(t, yes[0], yes[1], W / 2 + bw / 2 + 4, by, bw, true);
+  }
+  // darken the whole screen, the strips beside a camera cutout included
+  dim(t, W, H, a) { const I = this.ins || { l: 0, t: 0, r: 0, b: 0 }; t.fillStyle = `rgba(20,18,30,${a})`; t.fillRect(-I.l, -I.t, W + I.l + I.r, H + I.t + I.b); }
   // a filled convex polygon, row by row (the HUD target only knows fillRect)
   poly(t, pts, col) {
     if (pts.length < 3) return;

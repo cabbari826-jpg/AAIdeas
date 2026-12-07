@@ -23,7 +23,7 @@ B.contract = {
     const trim = level.beds.length + level.trees.filter(t => t.inLawn).length + level.rocks.length;
     // when the client wants it: one of the times that can still be made, by the client's own whim
     const rate = { leaves: 0.9, snow: 1.6 }[level.kind] || this.RATE;   // m² a second: leaves are slow work
-    const need = day.frac + area / rate * this.SLACK / day.dayLen + tall * 25 / day.dayLen;
+    const need = day.frac + area / rate * this.SLACK / day.dayLen + tall * 25 / day.dayLen + (level.water ? area / B.water.RATE[level.water] * this.SLACK / day.dayLen : 0);
     const ok = B.DEADLINES.filter(d => d.frac >= need);
     const r = new B.Rng(level.seed * 31 + 7), night = level.time === 'night';
     const dl = night ? { id: 'dawn', frac: 1 } : ok.length ? ok[Math.min(ok.length - 1, Math.floor(r.next() * r.next() * ok.length))] : B.DEADLINES[B.DEADLINES.length - 1];
@@ -32,7 +32,7 @@ B.contract = {
     const parts = { mow: Math.round(area * per), tall: tall * this.TALL, trim: kind === 'snow' ? 0 : trim * this.TRIM };
     const sum = parts.mow + parts.tall + parts.trim;
     const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) * (night ? this.NIGHT : 1) * (level.starry ? 1.5 : 1) * (level.pitch ? 1.3 : 1) / 5) * 5;   // night work pays more; the Starry Night most
-    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !night && !ok.length, area: Math.round(area), parts, pattern: level.pattern ? level.pattern.kind : null, pitch: !!level.pitch };
+    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !night && !ok.length, area: Math.round(area), water: level.water ? B.water.price(area) : 0, waterTool: level.water || null, parts, pattern: level.pattern ? level.pattern.kind : null, pitch: !!level.pitch };
   },
   patternBonus(c, score) { return Math.round(c.base * this.PATTERN * B.math.clamp((score - this.NONE_AT) / (this.FULL_AT - this.NONE_AT), 0, 1)); },
   // job = { flowers: touches of flower beds, endFrac: sun position at the finish }
@@ -40,6 +40,7 @@ B.contract = {
     if (job.done !== undefined && job.done < 1) {          // unfinished at sunset: pay for the share done
       const lines = [{ id: 'partPay', v: Math.round(c.base * job.done), pct: Math.round(job.done * 100) }];
       if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
+      if (c.water && job.water > 0) lines.push({ id: 'waterLine', v: Math.round(c.water * job.water) });
       if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
       const total = Math.max(0, lines.reduce((s, l) => s + l.v, 0));
       return { lines, total };
@@ -49,6 +50,7 @@ B.contract = {
     else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });
     if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
     if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
+    if (c.water && job.water > 0) lines.push({ id: 'waterLine', v: Math.round(c.water * job.water) });   // watering, by the share that got wet
     if (job.pattern != null) lines.push({ id: 'patternLine', v: this.patternBonus(c, job.pattern), pct: Math.round(job.pattern * 100) });
     if (job.borrowed > 0) lines.push({ id: 'borrowLine', v: -10 * job.borrowed });
     if (job.spills > 0) lines.push({ id: 'spill', v: -2 * job.spills });
