@@ -21,7 +21,7 @@
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, pool: Q.get('pool') ? true : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, pool: Q.get('pool') ? true : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 
@@ -167,6 +167,7 @@
     if (b === 'ctx_play') { B.modes.home.play(game); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
+    if (b === 'drift') { if (B.drift.act(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'pool') { stick.active = false; game.pushMode('pool'); hud.dirty = true; return; }
     if (b === 'mount') { stick.active = false; B.modes.mow.mount(game); hud.dirty = true; return; }
     if (b === 'nitro') { B.modes.mow.nitro(game); hud.dirty = true; return; }
@@ -338,8 +339,9 @@
     } else if (!paused()) game.update(dt, readInput()); else readInput();
     handleEvents(); sound.frame(game, dt, menu.title || paused());
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
-      ctx: B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
+    hud.draw(ctx, { w: W, h: H, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
+      drift: game.job && game.job.drift ? { stage: game.job.drift.stage, stageT: game.job.drift.stageT, ctx: game.job.drift.ctx, kind: game.job.drift.kind, kitten: game.job.drift.kitten } : null,
+      ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, point, hold: holding,

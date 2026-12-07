@@ -15,13 +15,18 @@ B.modes.mow = {
     const o = g.opts.offer;   // the job was picked on the board: keep the terms it showed
     if (o) { g.contract.base = o.base; g.contract.deadlineId = o.deadlineId; g.contract.deadline = B.DEADLINES.find(d => d.id === o.deadlineId).frac; }
     // today's machine: your own (or the rented one), or the client's (core/mowers.js)
-    const use = B.mowers.forJob(g, g.seed, o ? o.tool : 'own'); g.job.use = use; g.job.cond0 = use.cond;
+    let tool = o ? o.tool : 'own';
+    if (g.level.kind === 'snow' && tool === 'own' && B.mowers.spec(g.gear.id).kind === 'push') tool = 'clientRide';   // a walk-behind mower has no plough: the client lends the tractor
+    const use = B.mowers.forJob(g, g.seed, tool); g.job.use = use; g.job.cond0 = use.cond;
     B.mowers.apply(g.mower, use);
     // the can is refilled (and paid for) in the evening; an electric one was charged overnight;
     // a client's mower comes with a tank nearly full
+    if (g.level.kind === 'leaves' || g.level.kind === 'snow') B.drift.init(g);   // core/drift.js
+    if (g.level.kitten && g.job.drift) g.job.drift.kitten = { x: g.level.kitten.x, z: g.level.kitten.z, found: false };
     g.mower.fuel = !g.mower.petrol ? 1 : use.own || use.rented ? 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next() : 0.85;
   },
   update(g, dt, input) {
+    if (g.job.drift) { g.job.grow = 1; B.drift.update(g, dt, input); return; }   // leaves and snow jobs
     const j = g.job, m = g.mower, grass = g.grass;
     j.grow = Math.min(1, j.grow + dt * 0.8);
     if (j.phase === 'play') j.t += dt;
@@ -111,9 +116,9 @@ B.modes.mow = {
   canDismount(g) {
     const m = g.mower;
     // any time the mower (nearly) stands still: walk off to look around, use the scythe, stretch
-    return g.control === 'mower' && g.job.phase === 'play' && Math.abs(m.v) <= 0.6;
+    return g.control === 'mower' && g.job.phase === 'play' && Math.abs(m.v) <= 0.6 && !(g.job.drift && g.job.drift.kind === 'leaves');
   },
-  canMount(g) { return g.control === 'foot' && Math.hypot(g.walker.x - g.mower.x, g.walker.z - g.mower.z) < 1.8; },
+  canMount(g) { return g.control === 'foot' && !(g.job.drift && g.job.drift.kind === 'leaves') && Math.hypot(g.walker.x - g.mower.x, g.walker.z - g.mower.z) < 1.8; },
   dismount(g) {
     const m = g.mower, s = -1;   // step off to the mower's left
     g.walker.place(m.x + m.fz * 0.9 * s * -1, m.z - m.fx * 0.9 * s * -1, m.a); g.control = 'foot'; g.emit('dismount');

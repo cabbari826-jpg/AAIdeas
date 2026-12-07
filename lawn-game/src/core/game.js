@@ -26,7 +26,7 @@ B.Game = class {
   }
   load(seed, mode = 'mow') {
     this.seed = seed;
-    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors, this.style, this.home) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors, this.home) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season }, this.opts));
+    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors, this.style, this.home) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors, this.home) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season, kitten: !this.kitten }, this.opts));
     if (this.level.home) this.level.home.bowl = this.bowl;
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);

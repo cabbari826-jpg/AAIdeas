@@ -625,6 +625,8 @@ B.meshes = (() => {
     for (const k of L.rocks) rock(m, k);
     for (const b of L.bushes) bush(m, b);
     if (L.pool) pool(m, L.pool);
+    for (const t of L.tarps || []) { m.box(t.x, 0.012, t.z, 1.5, 0.02, 1.2, [0.32, 0.5, 0.56]); for (const s of [-1, 1]) for (const q of [-1, 1]) m.box(t.x + s * 0.72, 0.03, t.z + q * 0.57, 0.06, 0.03, 0.06, [0.78, 0.8, 0.84]); }
+    if (L.bin) { const b = L.bin; m.box(b.x, 0.45, b.z, 0.62, 0.9, 0.62, [0.26, 0.48, 0.3]); m.box(b.x, 0.93, b.z + 0.02, 0.66, 0.06, 0.68, [0.22, 0.4, 0.26]); for (const s of [-1, 1]) m.wheel(b.x + s * 0.3, 0.09, b.z + 0.26, 0.09, 0.05, [0.12, 0.12, 0.14], [0.4, 0.4, 0.44]); }
     if (L.pond) {
       const R = new B.Rng(L.seed + 5);
       for (const sx of [-1, 1]) m.box(L.pond.x + sx * (L.pond.rx - 0.6), 0.1, L.pond.z + 1.6, 0.5, 0.22, 0.4, [0, 0, 0], R.next(), 4);
@@ -808,9 +810,11 @@ B.meshes = (() => {
     return m.v;
   }
   // the garage cat: black tuxedo with white chest, paws and muzzle; faces +z, sitting
-  function cat() {
-    const m = new Mesh(), K = [0.1, 0.09, 0.11], W = [0.95, 0.93, 0.88], P = [0.9, 0.55, 0.58], G = [0.75, 0.85, 0.35];
+  // o: { ginger: the winter kitten's orange tabby coat, size: scale (the tuxedo is 1.5) }
+  function cat(o = {}) {
+    const m = new Mesh(), K = o.ginger ? [0.84, 0.48, 0.2] : [0.1, 0.09, 0.11], W = o.ginger ? [0.97, 0.88, 0.72] : [0.95, 0.93, 0.88], P = [0.9, 0.55, 0.58], G = o.ginger ? [0.45, 0.7, 0.35] : [0.75, 0.85, 0.35];
     m.box(0, 0.17, -0.05, 0.2, 0.2, 0.34, K);                  // body
+    if (o.ginger) for (let i = 0; i < 3; i++) m.box(0, 0.272, -0.15 + i * 0.09, 0.21, 0.01, 0.035, [0.66, 0.34, 0.14]);   // tabby stripes
     m.box(0, 0.22, 0.1, 0.16, 0.2, 0.1, W);                    // white chest
     for (const sx of [-1, 1]) { m.box(sx * 0.06, 0.035, 0.12, 0.06, 0.07, 0.07, W); m.box(sx * 0.07, 0.035, -0.18, 0.07, 0.07, 0.08, W); }
     m.box(0, 0.36, 0.12, 0.19, 0.16, 0.16, K);                 // head
@@ -818,9 +822,25 @@ B.meshes = (() => {
     m.box(0, 0.34, 0.215, 0.03, 0.02, 0.02, P);                // nose
     for (const sx of [-1, 1]) { m.box(sx * 0.055, 0.46, 0.12, 0.05, 0.07, 0.04, K); m.box(sx * 0.05, 0.38, 0.2, 0.035, 0.03, 0.01, G); }
     for (let i = 0; i < 4; i++) m.box(0, 0.1 + i * 0.07, -0.25 - (i < 2 ? i * 0.05 : 0.1 - (i - 2) * 0.02), 0.05, 0.08, 0.05, i === 3 ? W : K);   // tail, white tip
-    for (let i = 0; i < m.v.length; i += 10) { m.v[i] *= 1.5; m.v[i + 1] *= 1.5; m.v[i + 2] *= 1.5; }   // a big, well-fed cat
+    const sc = o.size || 1.5;
+    for (let i = 0; i < m.v.length; i += 10) { m.v[i] *= sc; m.v[i + 1] *= sc; m.v[i + 2] *= sc; }   // a big, well-fed cat
     return m.v;
   }
+  // ---- autumn and winter job things (core/drift.js)
+  // a heap of leaves on its tarp: a mound of leaf-coloured lumps, bigger with n
+  function pile(n) {
+    const m = new Mesh(), r = new B.Rng(7 + n), R = [0.35, 0.55, 0.75][n], H = [0.22, 0.38, 0.55][n];
+    for (let i = 0; i < 14 + n * 10; i++) { const a = r.range(0, 6.28), d = Math.sqrt(r.next()) * R, h = H * (1 - (d / R) ** 2) * r.range(0.7, 1); const c = B.LEAF_COLORS[(r.next() * B.LEAF_COLORS.length) | 0]; m.box(Math.cos(a) * d, h / 2 + 0.02, Math.sin(a) * d, r.range(0.12, 0.22), Math.max(0.04, h), r.range(0.1, 0.2), c, a); }
+    return m.v;
+  }
+  // a full garden bag, tied at the top
+  function bag() { const m = new Mesh(), c = [0.2, 0.24, 0.2]; m.box(0, 0.24, 0, 0.42, 0.44, 0.36, c); m.box(0, 0.5, 0, 0.26, 0.1, 0.22, [0.24, 0.28, 0.24]); m.box(0, 0.58, 0, 0.08, 0.08, 0.08, [0.78, 0.62, 0.3]); return m.v; }
+  // tools in the gardener's hands (walker space, facing +z)
+  function blower() { const m = new Mesh(); m.box(0.32, 0.86, 0.05, 0.2, 0.2, 0.3, [0.86, 0.46, 0.18]); m.box(0.32, 0.98, 0.05, 0.14, 0.05, 0.16, [0.2, 0.2, 0.22]); for (let i = 0; i < 5; i++) m.box(0.3, 0.8 - i * 0.07, 0.25 + i * 0.12, 0.08, 0.08, 0.13, [0.3, 0.3, 0.32]); return m.v; }
+  function rake() { const m = new Mesh(); for (let i = 0; i < 9; i++) m.box(0.12, 1.0 - i * 0.11, 0.22 + i * 0.1, 0.04, 0.04, 0.13, [0.62, 0.44, 0.26]); m.box(0.12, 0.04, 1.08, 0.6, 0.04, 0.06, [0.4, 0.42, 0.46]); for (let i = -3; i <= 3; i++) m.box(0.12 + i * 0.09, 0.02, 1.14, 0.015, 0.03, 0.1, [0.5, 0.52, 0.56]); return m.v; }
+  function shovel() { const m = new Mesh(); for (let i = 0; i < 8; i++) m.box(0.1, 1.0 - i * 0.12, 0.22 + i * 0.09, 0.04, 0.04, 0.12, [0.62, 0.44, 0.26]); m.box(0.1, 0.06, 0.98, 0.5, 0.08, 0.32, [0.3, 0.46, 0.66]); return m.v; }
+  // the snow plough on the tractor's nose (mower space)
+  function plough() { const m = new Mesh(); m.box(0, 0.22, 1.02, 1.5, 0.36, 0.08, [0.86, 0.66, 0.2]); m.box(0, 0.06, 1.06, 1.52, 0.06, 0.1, [0.32, 0.32, 0.36]); for (const s of [-0.4, 0.4]) m.box(s, 0.22, 0.86, 0.06, 0.06, 0.3, [0.3, 0.3, 0.34]); return m.v; }
   // the cat curled up asleep: a low round body, head tucked in, tail around
   function catSleep() {
     const m = new Mesh(), K = [0.1, 0.09, 0.11], W = [0.95, 0.93, 0.88];
@@ -838,5 +858,5 @@ B.meshes = (() => {
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
   // one leaf, flat, in a given colour (the renderer keeps one mesh per colour)
   function leaf(c) { const m = new Mesh(); m.box(0, 0, 0, 0.16, 0.012, 0.1, c); m.box(0.02, 0.008, 0, 0.1, 0.006, 0.05, c.map(k => Math.min(1, k * 1.15))); m.box(-0.09, 0.004, 0, 0.04, 0.008, 0.012, c.map(k => k * 0.7)); return m.v; }
-  return { leaf, world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
+  return { leaf, pile, bag, blower, rake, shovel, plough, world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
 })();

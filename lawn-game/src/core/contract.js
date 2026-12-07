@@ -19,11 +19,13 @@ B.contract = {
     const tall = level.growth.patches.filter(p => p.h > 1.3).length;
     const trim = level.beds.length + level.trees.filter(t => t.inLawn).length + level.rocks.length;
     // when the client wants it: one of the times that can still be made, by the client's own whim
-    const need = day.frac + area / this.RATE * this.SLACK / day.dayLen + tall * 25 / day.dayLen;
+    const rate = { leaves: 0.9, snow: 1.6 }[level.kind] || this.RATE;   // m² a second: leaves are slow work
+    const need = day.frac + area / rate * this.SLACK / day.dayLen + tall * 25 / day.dayLen;
     const ok = B.DEADLINES.filter(d => d.frac >= need);
     const r = new B.Rng(level.seed * 31 + 7), dl = ok.length ? ok[Math.min(ok.length - 1, Math.floor(r.next() * r.next() * ok.length))] : B.DEADLINES[B.DEADLINES.length - 1];
     const rush = dl.frac <= 0.5;
-    const parts = { mow: Math.round(area * this.PER_M2), tall: tall * this.TALL, trim: trim * this.TRIM };
+    const kind = level.kind || 'mow', per = { mow: this.PER_M2, leaves: 0.15, snow: 0.13 }[kind];
+    const parts = { mow: Math.round(area * per), tall: tall * this.TALL, trim: kind === 'snow' ? 0 : trim * this.TRIM };
     const sum = parts.mow + parts.tall + parts.trim;
     const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) / 5) * 5;
     return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !ok.length, area: Math.round(area), parts };

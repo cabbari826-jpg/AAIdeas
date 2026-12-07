@@ -220,16 +220,18 @@ B.Hud = class {
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
       const push = v.kind === 'push', off = push ? this.S.letGo : this.S.getOff, on = push ? this.S.takeMower : this.S.getOn;
       if (v.ctx === 'dismount') this.button(t, 'dismount', off, W / 2, H - 38, Math.max(96, this.textW(off, 1) + 20), true);
+      else if (v.ctx === 'drift' && v.drift) { const lb = this.S[v.drift.ctx]; this.button(t, 'drift', lb, W / 2, H - 38, Math.max(96, this.textW(lb, 1) + 20), true); }
       else if (v.ctx === 'pool') this.button(t, 'pool', this.S.poolBtn, W / 2, H - 38, Math.max(96, this.textW(this.S.poolBtn, 1) + 20), true);
       else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
-      if (v.showHint) { }
+      if (v.drift && (v.drift.stageT < 6 || v.drift.kitten && v.drift.kitten.found && v.drift.kitten.t < 5)) { const k = v.drift.kitten && v.drift.kitten.found && v.drift.stageT >= 6; this.textC(t, k ? this.S.kittenFound : this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, 1, k ? '#f3dc9a' : this.INK, this.SHADE); }
+      else if (v.showHint) { }
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel') this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
+    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel' && !(v.drift && v.drift.stageT < 6)) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
@@ -466,6 +468,7 @@ B.Hud = class {
       const tags = [];
       if (o.premium) tags.push([S.premiumTag, '#a8782a']);
       if (o.pool) tags.push([S.poolTag, '#3a7a9a']);
+      if (o.kind === 'leaves') tags.push([S.leavesTag, '#b8642a']); else if (o.kind === 'snow') tags.push([S.snowTag, '#5a78a8']);
       if (o.tight) tags.push([S.tightTag, '#b8524a']);
       if (o.rush) tags.push([S.rushTag, '#c08a2a']);
       if (o.tool && o.tool !== 'own') tags.push([o.tool === 'clientPush' ? S.clientPush : S.clientRide, '#3f6a8a']);   // the client's own mower

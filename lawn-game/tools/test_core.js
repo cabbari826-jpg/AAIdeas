@@ -191,4 +191,31 @@ console.log('levelgen deterministic:', L1 === L2);
   q.job.phase = 'done'; B.modes.mow.settle(q, 0.4); const line = q.job.payout.lines.find(l => l.id === 'poolLine');
   console.log('pool: leaves', n0, 'clean', !!P.clean, 'mode', q.modeName, 'slip', line && line.v);
   if (!P.clean || q.modeName !== 'mow' || !line || line.v !== B.contract.POOL) ok = false; }
+// autumn leaves and winter snow: a scripted gardener blows, rakes, bags and bins; a tractor ploughs
+{ const q = new B.Game(12, { kind: 'leaves', season: 'autumn' }), D = q.job.drift, G = q.grass, w = q.walker, idle = { x: 0, y: 0, mag: 0 };
+  let t = 0; const stages = [], at = {}, go = (fx, fz) => { q.update(1 / 60, { steer: { x: fx * 30, y: fz * 30, mag: 0.8 } }); t++; if (!stages.includes(D.stage)) { stages.push(D.stage); at[D.stage] = t / 60 | 0; } };
+  // blow: strips from far to near, each straight at its nearest tarp
+  const pts = []; for (let x = -G.hx + 0.6; x < G.hx; x += 1.3) for (let z = -G.hz + 0.6; z < G.hz; z += 1.3) { const p = D.piles.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b); pts.push([x, z, p, Math.hypot(p.x - x, p.z - z)]); }
+  pts.sort((a, b) => b[3] - a[3]);
+  for (const [x, z, p, d] of pts) { if (D.stage !== 'blow') break; if (B.drift.amountAt(q, x, z) < 0.05 && d > 2) continue; const fx = (p.x - x) / d, fz = (p.z - z) / d; w.place(x, z, Math.atan2(fx, fz)); for (let i = 0; i < 480 && Math.hypot(w.x - p.x, w.z - p.z) > 1.6 && D.stage === 'blow'; i++) go(fx, fz); }
+  // rake: walk the lawn in lanes
+  for (let z = -G.hz + 0.6, dir = 1; z < G.hz && D.stage === 'rake'; z += 1.2, dir = -dir) { w.place(-dir * (G.hx - 0.4), z, dir > 0 ? Math.PI / 2 : -Math.PI / 2); for (let i = 0; i < 60 * 30 && Math.abs(w.x) < G.hx - 0.35 + (i < 10 ? 1 : 0) && D.stage === 'rake'; i++) go(dir, 0); }
+  // bag the heaps, carry the bags
+  for (let n = 0; n < 3000 && q.job.phase === 'play'; n++) {
+    const pile = D.piles.find(p => p.amt > 0.01), L = q.level;
+    if (D.ctx) B.drift.act(q); else if (D.carry) w.place(L.bin.x, L.bin.z - 0.9, 0); else if (pile && D.stage === 'bag') w.place(pile.x + 1.0, pile.z, 0); else if (D.bags[0]) w.place(D.bags[0].x + 0.4, D.bags[0].z, 0);
+    q.update(1 / 60, { steer: idle }); t++;
+  }
+  for (let i = 0; i < 300 && q.job.phase !== 'done'; i++) { q.update(1 / 60, { steer: idle }); t++; }
+  console.log('leaves: stages', stages.map(s => s + '@' + at[s] + 's').join(' > '), 'phase', q.job.phase, 'after', (t / 60 | 0) + 's of a', q.day.dayLen + 's day', 'thrown', D.thrown, 'pay', q.job.payout && q.job.payout.lines.map(l => l.id + ' ' + l.v).join(', '));
+  if (q.job.phase !== 'done' || stages.slice(0, 3).join() !== 'blow,rake,bag' || !(q.job.payout && q.job.payout.total > 0)) ok = false; }
+{ const q = new B.Game(12, { kind: 'snow', season: 'winter' }), D = q.job.drift, m = q.mower, L = q.level.lawn; let t = 0;
+  q.mower.fuel = 1; q.inv.cans = 9;
+  for (let lane = -L.hx + 0.6; lane < L.hx && q.job.phase === 'play'; lane += 1.1) for (const dir of [-1, 1]) {   // push each lane off the far and near edges
+    m.x = lane; m.z = dir < 0 ? L.hz - 0.8 : -L.hz + 0.8; m.a = dir < 0 ? Math.PI : 0; m.v = 0;
+    for (let i = 0; i < 60 * 12 && q.job.phase === 'play'; i++, t++) { m.fuel = 1; q.update(1 / 60, { steer: { x: 0, y: dir * 30, mag: 1 } }); if (Math.abs(m.z) > L.hz - 0.75 && i > 60) break; }
+  }
+  for (let i = 0; i < 600 && q.job.phase !== 'done'; i++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  console.log('snow: progress', (q.job.progress || 0).toFixed(2), 'phase', q.job.phase, 'banked', (D.banked || 0).toFixed(0), 'of', D.total0.toFixed(0));
+  if (q.job.phase !== 'done' || q.job.sunset || (q.job.progress || 0) < 0.99) ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

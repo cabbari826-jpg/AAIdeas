@@ -12,7 +12,10 @@ B.Renderer = class {
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
     this.bodies = new Map();   // mower bodies by model + paint + stickers + spoiler + dirt step
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
-    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.leafMeshes = B.LEAF_COLORS.map(c => this.upload(B.meshes.leaf(c))); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
+    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.leafMeshes = B.LEAF_COLORS.map(c => this.upload(B.meshes.leaf(c)));
+    this.pileMeshes = [0, 1, 2].map(n => this.upload(B.meshes.pile(n))); this.bagMesh = this.upload(B.meshes.bag());
+    this.toolMeshes = { blower: this.upload(B.meshes.blower()), rake: this.upload(B.meshes.rake()), shovel: this.upload(B.meshes.shovel()) }; this.ploughMesh = this.upload(B.meshes.plough());
+    this.kittenMeshes = [0.8, 1.05, 1.3].map(s => this.upload(B.meshes.cat({ ginger: true, size: s }))); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.legMesh = this.upload(B.meshes.walkerLeg()); this.armMesh = this.upload(B.meshes.walkerArm()); this.armsFwdMesh = this.upload(B.meshes.walkerArmsFwd()); this.scytheBackMesh = this.upload(B.meshes.scytheBack()); this.walkPh = 0; this.lastT = 0;
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
@@ -109,6 +112,7 @@ B.Renderer = class {
     if (u.uTint) gl.uniform3fv(u.uTint, this.tint);
     if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
     if (u.uTime) gl.uniform1f(u.uTime, g.time);
+    if (u.uDrift) { const L = g.level; gl.uniform2f(u.uDrift, L.kind === 'leaves' ? 1 : L.kind === 'snow' ? 2 : 0, L.kind === 'snow' ? 1 : 0); }
     if (u.uGfx) { const o = this.gfx; gl.uniform3f(u.uGfx, o.shadows ? 1 : 0, o.wind ? 1 : 0, o.fx ? 1 : 0); }
     if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }
     if (u.uRegion) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.regions); gl.uniform1i(u.uRegion, 4); }
@@ -180,9 +184,13 @@ B.Renderer = class {
       wModel = M.modelMat(w.x, bob, w.z, w.a);
       const limb = (px, py, pz, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, px, py, pz, 1])); };
       if (g.modeName !== 'treat' && g.modeName !== 'tune') {   // in the treat close-up the gardener is the player's hand
-        const cutting = g.modeName === 'mow' && w.swing > 0 && !pushing, scythe = g.modeName === 'mow' && !pushing;
+        const D = g.job && g.job.drift, tool = D && g.modeName === 'mow' ? w.tool : null;
+        const cutting = g.modeName === 'mow' && w.swing > 0 && !pushing && !D, scythe = g.modeName === 'mow' && !pushing && !D;
+        if (tool && this.toolMeshes[tool]) items.push([this.armsFwdMesh, wModel], [this.toolMeshes[tool], wModel]);
+        else if (D && D.carry) items.push([this.armsFwdMesh, wModel], [this.bagMesh, M.mul(wModel, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0.45, 0.42, 1]))]);
         items.push([this.walkerMesh, wModel], [this.legMesh, limb(-0.1, 0.67, 0, sw)], [this.legMesh, limb(0.1, 0.67, 0, -sw)]);
         if (pushing) items.push([this.armsFwdMesh, wModel]);   // both hands on the handle
+        else if (tool || (D && D.carry)) { }
         else if (cutting) {   // the scythe in both hands only while it is cutting tall grass
           sModel = M.modelMat(w.x, bob, w.z, w.a + Math.sin(w.swing * Math.PI) * 1.6 - 0.8);
           items.push([this.armsFwdMesh, wModel], [this.scytheMesh, sModel]);
@@ -197,6 +205,14 @@ B.Renderer = class {
       items.push([c.asleep ? this.catSleepMesh : this.catMesh, M.modelMat(c.x, y, c.z, c.a + wig)]);
       if (g.treatGame && g.treatGame.licking && Math.sin(g.time * 14) > -0.2) items.push([this.tongueMesh, M.modelMat(c.x, 0, c.z, c.a)]);
       if (c.eat > 0.3 && !g.treatGame) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
+    }
+    // leaves and snow: the piles on their tarps, the bags, the plough, the kitten under the snow
+    const D = g.modeName !== 'home' && g.modeName !== 'yard' && g.job && g.job.drift;
+    if (D) {
+      for (const p of D.piles) if (p.amt > 0.2) items.push([this.pileMeshes[p.amt < D.bag ? 0 : p.amt < D.bag * 2.5 ? 1 : 2], M.modelMat(p.x, 0, p.z, 0)]);
+      D.bags.forEach((b, i) => items.push([this.bagMesh, M.modelMat(b.x, 0, b.z, i * 0.7)]));
+      if (D.kind === 'snow') items.push([this.ploughMesh, model]);
+      if (D.kitten) { const k = D.kitten, sh = D.kitten.found ? Math.sin(g.time * 40) * 0.015 : 0; if (D.kitten.found || B.drift.amountAt(g, k.x, k.z) < 0.7) items.push([this.kittenMeshes[0], M.modelMat(k.x + sh, 0, k.z, 0.3)]); }
     }
     if (g.level.pool && g.job && g.job.poolLeaves) for (const l of g.job.poolLeaves) items.push([this.leafMeshes[l.c], M.modelMat(l.x, B.POOL_Y + 0.008, l.z, l.a)]);
     if (this.gfx.shadows) this.drawShadow(this.sh2, this.sunVP2, items);   // shadows off in Settings: no shadow passes at all

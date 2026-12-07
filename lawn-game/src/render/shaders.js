@@ -11,6 +11,7 @@ B.buildShaders = function (cfg) {
   precision highp sampler2D;
   uniform vec3 uSun; uniform vec3 uTint; uniform vec3 uCam; uniform float uTime;
   uniform vec3 uGfx;   // graphics settings: x shadows, y wind and motion, z painterly effects (1 on, 0 off)
+  uniform vec2 uDrift; // x: what lies on the lawn (0 nothing, 1 leaves, 2 snow), y: snow over the whole world (winter jobs)
   uniform sampler2D uShadow; uniform mat4 uSunVP;
   uniform sampler2D uShadow2; uniform mat4 uSunVP2;
   uniform sampler2D uMarks;   // painted cluster maps: r,g,b = marks, a = tuft height
@@ -57,6 +58,8 @@ B.buildShaders = function (cfg) {
     vec4 p=vp*vec4(wp,1.); vec3 c=p.xyz/p.w*.5+.5;
     if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.) return 1.;
     return c.z-bias>texture(t,c.xy).r ? 0. : 1.; }
+  // fresh snow: blue-lilac in the shade, warm white in the sun, broken by the marks
+  vec3 snowCol(float v, vec4 m){ float t=clamp(v*1.05+.12*(m.r-.5)+.06*(m.g-.5),0.,1.); return t<.35 ? vec3(.56,.6,.78) : t<.55 ? vec3(.74,.78,.9) : t<.8 ? vec3(.9,.92,.98) : vec3(1.,.98,.93); }
   float shadowAt(vec3 wp){ if(uGfx.x<.5) return 1.; return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
   vec3 snap(vec3 p){ return (floor(p/MARK)+.5)*MARK; }
   // light value 0..1: lit tops warm and bright, faces away and shadows cool and dark
@@ -104,6 +107,7 @@ B.buildShaders = function (cfg) {
       float sh=shadowAt(s+N*.12);
       float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim) + .14*g;
       vec3 c=brk(PICK(FOL,7,v*.95+.06),m,sh*max(dot(N,uSun),0.)*2.,1.);
+      if(uDrift.y>0. && N.y>.25-.3*m.r) c=mix(c,snowCol(v,m),uDrift.y);
       o=vec4(canvas(c),1.); return;
     }
     if(uDepthOnly>.5){ o=vec4(0.); return; }
@@ -132,6 +136,7 @@ B.buildShaders = function (cfg) {
       vec3 b=vC.rgb;
       c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
     }
+    if(uDrift.y>0. && uLocal<.5 && N.y>.7 && mat!=7) c=mix(c,snowCol(v,m),uDrift.y*.9);   // a cap of snow on everything flat
     o=vec4(canvas(c),1.);
   }`;
 
@@ -163,9 +168,16 @@ B.buildShaders = function (cfg) {
       vec4 mm=texture(uMask,(s.xz+uLawn)/(2.*uLawn));
       if(mm.b>.5) c=PICK(EARTH,6,v*.95+.13*mk(m,0)+.02);
       else if(mm.r>.5){
-        float t=v*1.02+.11*(mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
+        float t=v*1.02+.11*(uDrift.x>.5 ? 0. : mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
         c=brk(PICK(LAWN,7,t),m,sh,.75);
-        if(m.g>.9 && rg.b>.55) c=mix(c,vec3(.85,.72,.45),.55*sh+.2);  // dry clippings
+        if(m.g>.9 && rg.b>.55 && uDrift.x<.5) c=mix(c,vec3(.85,.72,.45),.55*sh+.2);  // dry clippings
+        float a=mm.g*4.;
+        if(uDrift.x>.5 && uDrift.x<1.5 && m.r<smoothstep(.02,.8,a)){   // fallen leaves, each mark a leaf
+          int li=int(m.b*4.99);
+          vec3 lc = li==0 ? vec3(.62,.48,.2) : li==1 ? vec3(.72,.4,.17) : li==2 ? vec3(.5,.52,.22) : li==3 ? vec3(.8,.6,.24) : vec3(.6,.28,.16);
+          c=lc*(.5+.6*v)+.06*mk(m,1)+(a>1.2 ? .05 : 0.);
+        }
+        if(uDrift.x>1.5) c=mix(c,snowCol(v+.08*min(a-1.,1.),m),smoothstep(.04,.4+.2*m.a,a));   // snow, ridges brighter
       } else c=PICK(GRS,7,v*.3+.03*mk(m,0));
     } else if(pd<1.){
       // water: broad and quiet, a few lighter marks catch the sky
@@ -187,6 +199,7 @@ B.buildShaders = function (cfg) {
         if(m.a>.99) c = m.r>.5 ? vec3(.86,.36,.3) : vec3(.95,.9,.78);
         if(m.a>.96 && dens>.45) c=mix(c,vec3(.93,.82,.52),.7*sh+.15);      // pale dry grass accents
       }
+      if(uDrift.y>0. && m.a<.93) c=mix(c,snowCol(v,m),uDrift.y);
     }
     o=vec4(canvas(c),1.);
   }`;

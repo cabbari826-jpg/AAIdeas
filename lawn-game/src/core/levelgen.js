@@ -12,6 +12,7 @@
 //   bushes:[{x, y, z, r, seed}],          decoration outside the lawn
 //   pond:  {x, z, rx, rz} | null,
 //   pool:  {x, z, hx, hz, bucket:{x, z}} | null   a swimming pool to skim (summer)
+//   kind:  'mow' | 'leaves' (autumn: tarps [{x, z}], bin {x, z}) | 'snow' (winter: kitten {x, z} once)
 //   gate:  {x, w}                          gap in the near fence
 //   growth:{style, base, lean, patches:[{x, z, r, h}]}
 //          how overgrown the lawn is: style 'swirl'|'tussock'|'patchy'|'laid'|'meadow',
@@ -23,6 +24,7 @@ B.levelgen = (() => {
     // yards differ in size and shape: small town gardens to long country lawns
     let hx = Math.round(r.range(7.5, 13) * 2) / 2, hz = Math.round(r.range(5.5, 9) * 2) / 2;
     if (opts.size === 'large' || (opts.offer && opts.offer.premium)) { hx = Math.max(hx, 12.5); hz = Math.max(hz, 8.5); }   // the trusted gardener's estate
+    if (opts.kind === 'leaves' || (!opts.kind && opts.season === 'autumn' && new B.Rng(seed * 5 + 2).chance(0.55))) { hx = Math.min(hx, 8.5); hz = Math.min(hz, 6); }   // leaf jobs: town gardens
     const gx = Math.round(r.range(-hx + 3, hx - 3) * 2) / 2;   // the gate (and where the mower starts)
     const L = { seed, season: opts.season || 'summer', time: opts.time || 'day', lawn: { hx, hz },
       start: { x: gx, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: gx, w: 2 } };
@@ -51,6 +53,14 @@ B.levelgen = (() => {
       for (let i = 0; i < nTrees; i++) { const p = spot(1.3, 1.8); if (p) add(L.trees, { x: p[0], z: p[1], s: r.range(0.8, 1.15), seed: r.int(1, 1e6), inLawn: true }, 1.3); }
     }
     L.layout = layout;
+    // what the job is: autumn brings leaf jobs, winter only snow (own dice, as the pool)
+    L.kind = opts.kind || (L.season === 'winter' ? 'snow' : L.season === 'autumn' && new B.Rng(seed * 5 + 2).chance(0.55) ? 'leaves' : 'mow');
+    if (L.kind === 'leaves') {
+      const rt = new B.Rng(seed * 5 + 3); L.tarps = [];
+      for (let k = 0; k < 60 && L.tarps.length < 2; k++) { const x = rt.range(-hx + 2, hx - 2), z = rt.range(-hz + 2, hz - 2.5); if (free(x, z, 1.4) && L.tarps.every(t => Math.hypot(t.x - x, t.z - z) > hx * 0.7)) { L.tarps.push({ x, z }); solid.push({ x, z, r: 1.2 }); } }
+      const bx = gx + (gx > 0 ? -2.2 : 2.2); L.bin = { x: bx, z: hz - 0.55 }; solid.push({ x: bx, z: hz - 0.55, r: 0.9 });
+    }
+    if (L.kind === 'snow' && opts.kitten) { const rk = new B.Rng(seed * 5 + 4); L.kitten = { x: 0, z: 0 }; for (let k = 0; k < 40; k++) { const x = rk.range(-hx + 2, hx - 2), z = rk.range(-hz + 2, hz - 3); if (free(x, z, 0.8)) { L.kitten = { x, z }; break; } } }
     // summer: some clients have a pool full of leaves (own dice, so the rest of the yard is unchanged)
     { const rp = new B.Rng(seed * 7 + 1), want = opts.pool !== undefined ? opts.pool : L.season === 'summer' && hx >= 8.5 && rp.chance(L.lawn.hx >= 12.5 ? 0.6 : 0.35);
       if (want) for (let k = 0; k < 40; k++) {
@@ -84,7 +94,7 @@ B.levelgen = (() => {
     L.growth = { style, base: r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
     const tallLevel = opts.tall !== undefined ? opts.tall : r.chance(0.5);   // one patch grown as tall as a person
     const np = r.int(2, 4);   // medium patches on every lawn, sometimes one tall
-    for (let i = 0, tries = 0; i < np && tries < 30; tries++) {
+    for (let i = 0, tries = 0; i < (L.kind === 'mow' ? np : 0) && tries < 30; tries++) {
       const x = r.range(-hx + 2.5, hx - 2.5), z = r.range(-hz + 2.5, hz - 3), rad = r.range(1.2, 2.2);
       if (Math.hypot(x - L.start.x, z - L.start.z) > rad + 2) { L.growth.patches.push({ x, z, r: rad, h: tallLevel && i === 0 ? r.range(1.45, 1.7) : r.range(0.7, 0.9) }); i++; }
     }
@@ -96,6 +106,7 @@ B.levelgen = (() => {
     for (const t of L.trees) if (t.inLawn) o.push({ x: t.x, z: t.z, r: 0.42, kind: 'tree' });
     for (const b of L.beds) o.push({ x: b.x, z: b.z, r: b.r + 0.1, kind: 'bed' });
     for (const k of L.rocks) o.push({ x: k.x, z: k.z, r: k.r + 0.05, kind: 'rock' });
+    if (L.bin) o.push({ x: L.bin.x, z: L.bin.z, r: 0.38, kind: 'bin' });
     if (L.pool) { const P = L.pool, e = 0.28; o.push({ x: P.x, z: P.z, r: 0, kind: 'pool', rect: { x0: P.x - P.hx - e, z0: P.z - P.hz - e, x1: P.x + P.hx + e, z1: P.z + P.hz + e } }); }
     return o;
   }
