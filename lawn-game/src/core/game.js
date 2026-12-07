@@ -31,14 +31,14 @@ B.Game = class {
     this.obstacles = B.levelgen.obstacles(this.level);
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
-    if (mode !== 'mow') B.mowers.apply(this.mower, { id: this.gear.id, cond: this.gear.cond, engine: this.gear.engine, look: B.mowers.lookOf(this.gear) });   // home and yard: your own machine
+    if (mode !== 'mow') B.mowers.apply(this.mower, { id: this.gear.id, cond: this.gear.cond, sharp: this.gear.sharp, engine: this.gear.engine, look: B.mowers.lookOf(this.gear) });   // home and yard: your own machine
     this.setMode(mode);
     const body = this.control === 'foot' ? this.walker : this.mower;
     this.camera.snap(body.x, body.z, this.level.lawn);
   }
   setMode(name) { if (this.mode) this.mode.exit(this); this.stack = []; this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
   // minigames (refuel, repairs) run on top of the job and return to it unchanged
-  pushMode(name) { this.stack.push([this.mode, this.modeName]); this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this); }
+  pushMode(name, arg) { this.stack.push([this.mode, this.modeName]); this.mode = B.modes[name]; this.modeName = name; this.mode.enter(this, arg); }
   popMode() { this.mode.exit(this); [this.mode, this.modeName] = this.stack.pop(); }
   // a save is plain data (cells as raw bytes); the platform decides how to store it
   // the own yard's mown cells as a bitset (1 bit per cell), so stripes survive a restart

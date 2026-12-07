@@ -88,7 +88,7 @@ B.modes.mow = {
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
     j.payout = P;
     j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars);
-    if (u.own) g.gear.cond = m.cond;   // the rental is repaired by the hire shop (you paid the fine)
+    if (u.own) { g.gear.cond = m.cond; g.gear.sharp = m.sharp; }   // the rental is repaired by the hire shop (you paid the fine)
     g.cal.money += P.total; g.cal.today += P.total; g.monthEarned = (g.monthEarned || 0) + Math.max(0, P.total);
   },
   // on foot: walk; walking into tall grass swings the scythe and lays it down

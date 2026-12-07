@@ -155,7 +155,7 @@ B.Hud = class {
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
-    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune') return;
+    if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
     this.last = key; this.dirty = false; this.buttons = [];
     const W = v.w, H = v.h;
     t.clearRect(0, 0, W, H);
@@ -165,6 +165,7 @@ B.Hud = class {
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
     if (v.marketUI) { this.drawMarket(t, v, W, H); return; }
+    if (v.mode === 'repair' && v.repairUI) { this.drawRepair(t, v, W, H); return; }
     if (v.mode === 'tune' && v.tuneUI) { this.drawTune(t, v, W, H); return; }
     if (v.mode === 'treat' && v.treatGame) { this.drawTreat(t, v, W, H); return; }
     if (v.mode === 'home' || v.mode === 'yard') { this.drawHome(t, v, W, H); return; }
@@ -520,33 +521,129 @@ B.Hud = class {
     });
     { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
   }
-  // the garage close-up: a column of tuning rows on the left, the mower on the right
+  // the garage close-up: two equal cards either side of the mower — looks on the left,
+  // the workbench on the right (wash, whetstone, engine) — and Done centred under the mower
   drawTune(t, v, W, H) {
-    const S = this.S, T = v.tuneUI, G = v.gear, rows = [['paint', S.paint], ['sticker', S.stickers], ['spoiler', S.spoiler], ['engine', S.engine], ['wash', T.washing ? S.washing : S.wash]];
-    const cw = 150, rh = 24, chh = 30 + rows.length * rh + 30, cx = 12, cy = Math.round(H / 2 - chh / 2);
-    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.88)', this.LINE);
-    this.textC(t, S.garage, cx + cw / 2, cy + 9, 1, this.INK, null);
-    rows.forEach(([id, label], i) => {
-      const y = cy + 26 + i * rh, price = id === 'wash' ? 0 : v.tunePrice[id];
-      const on = id === 'wash' ? T.washing : false, can = price <= 0 ? price === 0 : v.money >= price;
-      this.panel(t, cx + 8, y, cw - 16, 20, on ? '#e2b84a' : 'rgba(255,255,255,0.08)', on ? '#f3dc9a' : this.LINE);
-      this.text(t, label, cx + 15, y + 7, 1, on ? '#2a2438' : (can || price < 0 ? this.INK : '#8a869a'), null);
-      const rx = cx + cw - 15;
-      if (id === 'paint') B.PAINTS[G.paint].forEach((c, k) => { t.fillStyle = 'rgb(' + c.map(q => Math.round(q * 255)).join(',') + ')'; t.fillRect(rx - 24 + k * 8, y + 6, 7, 8); });
-      else if (price > 0) { const s2 = String(price), w2 = this.textW(s2, 1); this.text(t, s2, rx - 10 - w2, y + 7, 1, can ? '#f3dc9a' : '#8a869a', null); this.coin(t, rx - 7, y + 8); }
-      else if (id === 'engine') this.text(t, '+' + G.engine, rx - this.textW('+' + G.engine, 1), y + 7, 1, '#b8d68a', null);
-      else if (id === 'wash') { const s2 = Math.round(G.dirt * 100) + '%', w2 = this.textW(s2, 1); this.text(t, s2, rx - w2, y + 7, 1, on ? '#2a2438' : '#d6d2e6', null); }
-      else { const s2 = id === 'sticker' ? String(G.sticker) : (G.spoiler ? S.yes : S.no), w2 = this.textW(s2, 1); this.text(t, s2, rx - w2, y + 7, 1, '#d6d2e6', null); }
-      if (can || id === 'wash') this.buttons.push({ id: 'tune_' + id, x: cx + 8, y, w: cw - 16, h: 20 });
-    });
-    this.button(t, 'tuneDone', S.done2, cx + cw / 2, cy + chh - 26, cw - 16, true);
-    // condition and wallet under the mower
-    const info = S.condition + ' ' + Math.round(G.cond * 100) + '%';
-    this.textC(t, info, W * 0.62, H - 22, 1, this.INK, this.SHADE);
+    const S = this.S, T = v.tuneUI, G = v.gear, P = v.tunePrice;
+    const left = [['paint', S.paint], ['sticker', S.stickers], ['spoiler', S.spoiler], ['engine', S.engine]];
+    const right = [['wash', T.washing ? S.washing : S.wash], ['sharpen', S.sharpen], ['fix', S.repairBtn], ['cond', S.condition]];
+    const cw = Math.min(140, Math.floor((W - 24) * 0.36)), rh = 24, chh = 30 + 4 * rh + 4, cy = Math.round((H - 26) / 2 - chh / 2);
+    const card = (cx, title, rows) => {
+      this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.88)', this.LINE);
+      this.textC(t, title, cx + cw / 2, cy + 9, 1, this.INK, null);
+      rows.forEach(([id, label], i) => {
+        const y = cy + 26 + i * rh, price = P[id] == null ? 0 : P[id], rx = cx + cw - 15;
+        if (id === 'cond') { const s2 = S.condition + ' ' + Math.round(G.cond * 100) + '%'; this.textC(t, s2, cx + cw / 2, y + 7, 1, G.cond < 0.6 ? '#e8a06a' : '#d6d2e6', null); return; }
+        const on = id === 'wash' && T.washing, can = price <= 0 ? price === 0 : v.money >= price;
+        const idle = id === 'fix' && price === 0 && G.cond >= 0.89 || id === 'sharpen' && G.sharp >= 0.995;
+        this.panel(t, cx + 8, y, cw - 16, 20, on ? '#e2b84a' : 'rgba(255,255,255,0.08)', on ? '#f3dc9a' : this.LINE);
+        this.text(t, label, cx + 15, y + 7, 1, on ? '#2a2438' : (can && !idle || price < 0 ? this.INK : '#8a869a'), null);
+        const val = (s2, c) => this.text(t, s2, rx - this.textW(s2, 1), y + 7, 1, c, null);
+        if (id === 'paint') B.PAINTS[G.paint].forEach((c, k) => { t.fillStyle = 'rgb(' + c.map(q => Math.round(q * 255)).join(',') + ')'; t.fillRect(rx - 24 + k * 8, y + 6, 7, 8); });
+        else if (price > 0) { const s2 = String(price), w2 = this.textW(s2, 1); this.text(t, s2, rx - 10 - w2, y + 7, 1, can ? '#f3dc9a' : '#8a869a', null); this.coin(t, rx - 7, y + 8); }
+        else if (id === 'engine') val('+' + G.engine, '#b8d68a');
+        else if (id === 'wash') val(Math.round(G.dirt * 100) + '%', on ? '#2a2438' : '#d6d2e6');
+        else if (id === 'sharpen') val(Math.round(G.sharp * 100) + '%', G.sharp < 0.6 ? '#e8a06a' : '#d6d2e6');
+        else if (id === 'fix') val(Math.round(G.cond * 100) + '%', '#8a869a');
+        else val(id === 'sticker' ? String(G.sticker) : (G.spoiler ? S.yes : S.no), '#d6d2e6');
+        if (can && !idle || id === 'wash') this.buttons.push({ id: 'tune_' + id, x: cx + 8, y, w: cw - 16, h: 20 });
+      });
+    };
+    card(12, S.tuning, left); card(W - 12 - cw, S.workbench, right);
+    this.button(t, 'tuneDone', S.done2, W / 2, H - 26, cw, true);
     if (T.washing) {
-      this.textC(t, S.washHint, W * 0.62, 18, 1, this.INK, this.SHADE);
+      this.textC(t, S.washHint, W / 2, 12, 1, this.INK, this.SHADE);
       if (v.point && v.hold) { const x = Math.round(v.point.u * W), y = Math.round(v.point.v * H); t.fillStyle = '#e8c24a'; t.fillRect(x - 6, y - 4, 12, 8); t.fillStyle = '#c9a23a'; t.fillRect(x - 6, y + 2, 12, 2); t.fillStyle = '#f4f1e6'; t.fillRect(x - 3, y - 6, 2, 2); t.fillRect(x + 2, y - 7, 2, 2); }
     }
+  }
+  // the workbench minigames (core/repair.js): one card, drawn in the same card units as core
+  drawRepair(t, v, W, H) {
+    const S = this.S, R = v.repairUI, K = B.repair, k = K.CARD * H, X = x => W / 2 + x * k, Y = y => H / 2 + y * k;
+    const blade = R.kind === 'blade', cw = Math.min(W - 16, Math.max(Math.round(1.5 * k), ...(blade ? [S.bladeHint, S.tooFast, S.offEdge] : [S.engineHint, S.plugHint, S.boltsFirst]).map(s2 => this.textW(s2, 1) + 28))), chh = H - 8, cx = Math.round(W / 2 - cw / 2), cy = 4;
+    t.fillStyle = 'rgba(20,18,30,0.55)'; t.fillRect(0, 0, W, H);
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
+    this.textC(t, blade ? S.bladeTitle : S.engineTitle, W / 2, cy + 9, 1, this.INK, null);
+    const msg = R.done ? (blade ? S.sharpDone : S.fixDone) : R.msgT > 0 ? S[R.msg] : blade ? S.bladeHint : (R.cond0 < 0.6 && R.bolts.every(b => b.turn >= 1) ? S.plugHint : S.engineHint);
+    this.textC(t, msg, W / 2, cy + 22, 1, R.done ? '#b8d68a' : R.msgT > 0 ? '#e8a06a' : '#d6d2e6', null);
+    // the bench top: warm wood with planks
+    const bx0 = cx + 6, bx1 = cx + cw - 6, by0 = Math.round(Y(-0.3)), by1 = cy + chh - 32;
+    t.fillStyle = '#6e5038'; t.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+    t.fillStyle = '#5e4330'; for (let y = by0 + 11; y < by1; y += 12) t.fillRect(bx0, y, bx1 - bx0, 1);
+    t.fillStyle = '#7c5b40'; for (let y = by0 + 3; y < by1; y += 12) t.fillRect(bx0 + ((y * 7) % 23), y, 14, 1);
+    if (blade) this.drawWhetstone(t, R, X, Y, k); else this.drawBench(t, R, X, Y, k, v);
+    // progress strip and Done
+    const p = B.modes.repair.progress(R), pw = Math.floor((cw - 36) / 2), px0 = cx + 12;
+    this.panel(t, px0, cy + chh - 26, pw, 20, 'rgba(255,255,255,0.08)', this.LINE);
+    t.fillStyle = '#b8d68a'; t.fillRect(px0 + 3, cy + chh - 23, Math.round((pw - 6) * p), 14);
+    this.button(t, 'rpDone', S.done2, cx + cw - 12 - pw / 2, cy + chh - 26, pw, R.done);
+  }
+  drawWhetstone(t, R, X, Y, k) {
+    const K = B.repair, x0 = Math.round(X(K.X0)), x1 = Math.round(X(K.X1)), top = Math.round(Y(-0.07)), edge = Math.round(Y(K.EDGE_Y));
+    // the blade: a long steel bar with a bolt hole, the bevel along its lower edge
+    t.fillStyle = '#4a4c58'; t.fillRect(x0 - 2, top + 2, x1 - x0 + 4, edge - top + 2);          // shadow
+    t.fillStyle = '#7c8090'; t.fillRect(x0, top, x1 - x0, edge - top - 4);
+    t.fillStyle = '#9498a8'; t.fillRect(x0, top, x1 - x0, 2);
+    t.fillStyle = '#5c606e'; t.fillRect(x0, edge - 6, x1 - x0, 2);
+    this.disc(t, X(0), (top + edge) / 2 - 2, 4, '#2e2a3a'); this.ring(t, X(0), (top + edge) / 2 - 2, 5, '#5c606e');
+    const sw = (x1 - x0) / K.N;
+    R.edge.forEach((e, i) => {
+      const a = Math.round(x0 + i * sw), b = Math.round(x0 + (i + 1) * sw);
+      const q = B.math.clamp((e - 0.45) / 0.55, 0, 1), mix = (c0, c1) => 'rgb(' + c0.map((c, j) => Math.round(c + (c1[j] - c) * q)).join(',') + ')';
+      t.fillStyle = mix([128, 96, 72], [214, 222, 232]); t.fillRect(a, edge - 4, b - a, 4);
+      t.fillStyle = mix([104, 78, 60], [178, 186, 200]); t.fillRect(a, edge, b - a, 2);
+      if (e > 0.95 && ((R.t * 3 + i * 0.37) % 1) < 0.25) { t.fillStyle = '#ffffff'; t.fillRect(a + (sw >> 1), edge - 4, 2, 2); }
+      else if (e < 0.6) { t.fillStyle = '#6e5242'; t.fillRect(a + ((i * 5) % Math.max(1, sw - 3)), edge - 2, 3, 1); }
+    });
+    for (const s of R.sparks) { const q = s.t / 0.4; t.fillStyle = q < 0.5 ? '#ffe08a' : '#e88a3a'; t.fillRect(Math.round(X(s.x + s.vx * s.t)), Math.round(Y(s.y + s.vy * s.t + 1.6 * s.t * s.t)), 2, 2); }
+    // the stone: under the finger, or resting on the bench
+    const sx = R.stone ? X(R.stone.x) : X(0), sy = R.stone ? Y(R.stone.y) : Y(0.3), w = Math.round(0.2 * k), h = Math.round(0.07 * k);
+    t.fillStyle = '#3a3448'; t.fillRect(Math.round(sx - w / 2) + 2, Math.round(sy - h / 2) + 2, w, h);
+    t.fillStyle = '#6a7894'; t.fillRect(Math.round(sx - w / 2), Math.round(sy - h / 2), w, h);
+    t.fillStyle = '#8494b0'; t.fillRect(Math.round(sx - w / 2), Math.round(sy - h / 2), w, 2);
+    t.fillStyle = '#56627c'; for (let i = 3; i < w - 2; i += 5) t.fillRect(Math.round(sx - w / 2) + i, Math.round(sy - h / 2) + 3 + (i % 3), 1, 1);
+  }
+  drawBench(t, R, X, Y, k, v) {
+    const K = B.repair, S = this.S;
+    // the engine under its cover: dark block, cooling fins, the cover plate
+    const ex0 = X(-0.44), ex1 = X(0.44), ey0 = Y(-0.3), ey1 = Y(0.28);
+    t.fillStyle = '#2a2632'; t.fillRect(Math.round(ex0) + 3, Math.round(ey0) + 3, Math.round(ex1 - ex0), Math.round(ey1 - ey0));
+    t.fillStyle = '#4c4a58'; t.fillRect(Math.round(ex0), Math.round(ey0), Math.round(ex1 - ex0), Math.round(ey1 - ey0));
+    t.fillStyle = '#3e3c4a'; for (let y = Math.round(Y(-0.13)); y < Y(0.13); y += 4) { t.fillRect(Math.round(X(-0.24)), y, Math.round(X(-0.08) - X(-0.24)), 2); t.fillRect(Math.round(X(0.08)), y, Math.round(X(0.24) - X(0.08)), 2); }
+    t.fillStyle = '#5e5c6c'; t.fillRect(Math.round(ex0), Math.round(ey0), Math.round(ex1 - ex0), 2);
+    // the plug socket
+    this.disc(t, X(K.PLUG[0]), Y(K.PLUG[1]), 6, '#24202c');
+    const plug = (x, y, old, lift) => {
+      x = Math.round(x); y = Math.round(y - lift);
+      t.fillStyle = '#efe8da'; t.fillRect(x - 3, y - 12, 6, 9);                 // ceramic
+      t.fillStyle = '#c8c0b0'; t.fillRect(x + 1, y - 12, 2, 9);
+      t.fillStyle = '#9aa0ac'; t.fillRect(x - 2, y - 14, 4, 2);                 // terminal
+      t.fillStyle = '#7c8090'; t.fillRect(x - 5, y - 3, 10, 4);                 // hex
+      t.fillStyle = old ? '#1c1a20' : '#b0b4c0'; t.fillRect(x - 2, y + 1, 4, 4); // tip: soot or clean
+      if (old) { t.fillStyle = '#3a3640'; t.fillRect(x - 5, y - 1, 3, 2); }
+    };
+    const need = R.cond0 < 0.6;
+    if (need) {
+      // the tray with the new plug, and where the old one is put
+      const tx = X(K.TRAY[0]), ty = Y(K.TRAY[1]), ox = X(-K.TRAY[0]);
+      this.round(t, Math.round(tx - 16), Math.round(ty - 6), 32, 14, 3, '#3a3448'); this.round(t, Math.round(ox - 16), Math.round(ty - 6), 32, 14, 3, '#3a3448');
+      if (R.plug === 'old') { plug(X(R.px), Y(R.py), true, R.held === 'old' ? 4 : 0); plug(tx, ty + 4, false, 0); }
+      else { plug(ox, ty + 4, true, 0); plug(X(R.px), Y(R.py) + (R.plug === 'ok' || R.held ? 0 : 4), false, R.held === 'new' ? 4 : 0); }
+      if (R.plug === 'out' || R.plug === 'old') { const s2 = String(R.cost), w2 = this.textW(s2, 1) + 10; this.text(t, s2, Math.round(tx - w2 / 2), Math.round(ty + 14), 1, '#f3dc9a', this.SHADE); this.coin(t, Math.round(tx + w2 / 2 - 7), Math.round(ty + 15)); }
+    } else plug(X(K.PLUG[0]), Y(K.PLUG[1]), false, 0);
+    // bolts: loose ones stand proud and glint; the turning slot shows the angle
+    const first = R.bolts.find(b => b.turn < 1);
+    R.bolts.forEach(b => {
+      const x = Math.round(X(b.x)), y = Math.round(Y(b.z)), up = Math.round((1 - b.turn) * 3);
+      t.fillStyle = '#24202c'; this.disc(t, x + 1, y + 1, 6, '#24202c');
+      this.disc(t, x, y - up, 6, b.turn >= 1 ? '#8a8e9c' : '#b4b8c4'); this.ring(t, x, y - up, 6, '#5c606e');
+      t.fillStyle = '#3a3640'; for (let r = -4; r <= 4; r++) t.fillRect(Math.round(x + Math.cos(b.a) * r), Math.round(y - up + Math.sin(b.a) * r), 1, 1);
+      if (b.turn < 1 && b.turn > 0) { t.fillStyle = '#b8d68a'; for (let a = 0; a < b.turn * Math.PI * 2; a += 0.15) t.fillRect(Math.round(x + Math.cos(a - Math.PI / 2) * 10), Math.round(y - up + Math.sin(a - Math.PI / 2) * 10), 1, 1); }
+      if (b === first && !R.bolt && (R.t * 2 | 0) % 2 === 0) {   // the circling hint: a clockwise arc with an arrowhead
+        t.fillStyle = '#f3dc9a'; for (let a = -1.2; a < 1.6; a += 0.12) t.fillRect(Math.round(x + Math.cos(a) * 12), Math.round(y - up + Math.sin(a) * 12), 1, 1);
+        const ax = x + Math.cos(1.6) * 12, ay = y - up + Math.sin(1.6) * 12; t.fillRect(Math.round(ax) - 1, Math.round(ay) - 2, 3, 1); t.fillRect(Math.round(ax) + 1, Math.round(ay) - 3, 1, 3);
+      }
+    });
+    if (v.point && v.hold && !R.held) { const x = Math.round(v.point.u * v.w), y = Math.round(v.point.v * v.h); this.ring(t, x, y, 4, 'rgba(243,220,154,0.8)'); }
   }
   // settings: language as three equal segments, vibration as a switch, then Done
   drawSettings(t, v, W, H) {

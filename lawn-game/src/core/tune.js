@@ -7,7 +7,7 @@ B.modes.tune = {
   enter(g) {
     const m = g.mower;
     m.v = 0; g.tuneUI = { washing: false, last: null, t: 0, rubbed: 0 };
-    g.focus = { x: m.x - 0.1, z: m.z + 0.2 }; g.camera.near = 0.24; g.camera.lift = 0.3; g.camera.flat = 0.55;
+    g.focus = { x: m.x, z: m.z + 0.2 }; g.camera.near = 0.24; g.camera.lift = 0.3; g.camera.flat = 0.55;
     g.emit('garage');
   },
   update(g, dt, input) {
@@ -26,9 +26,12 @@ B.modes.tune = {
     if (G.dirt <= 0.02) { G.dirt = 0; T.washing = false; this.refresh(g); g.emit('clean'); }
   },
   // the renderer reads the mower's look; dirt is shown in steps so meshes are rebuilt rarely
-  refresh(g) { g.mower.look = B.mowers.lookOf(g.gear); B.mowers.apply(g.mower, { id: g.gear.id, cond: g.gear.cond, engine: g.gear.engine, look: g.mower.look }); },
+  refresh(g) { g.mower.look = B.mowers.lookOf(g.gear); B.mowers.apply(g.mower, { id: g.gear.id, cond: g.gear.cond, sharp: g.gear.sharp, engine: g.gear.engine, look: g.mower.look }); },
   act(g, what) {
     if (what === 'wash') { g.tuneUI.washing = !g.tuneUI.washing; return true; }
+    // the workbench minigames (core/repair.js)
+    if (what === 'sharpen') { if (g.gear.sharp >= 0.995) return false; g.tuneUI.washing = false; g.pushMode('repair', 'blade'); return true; }
+    if (what === 'fix') { const c = B.mowers.partsCost(g); if (!c || g.cal.money < c) return false; g.tuneUI.washing = false; g.pushMode('repair', 'engine'); return true; }
     if (!B.mowers.tune(g, what)) return false;
     this.refresh(g); return true;
   },

@@ -152,4 +152,18 @@ console.log('levelgen deterministic:', L1 === L2);
   const ok1 = B.modes.home.buy(q, 'rug'), after = q.cal.money;
   q.taken = [123]; const ok2 = B.modes.home.buy(q, 'lamp'), after2 = q.cal.money;
   console.log('sale day rug', 100 - after, 'lamp after a job', after - after2); if (!(ok1 && ok2 && 100 - after === 18 && after - after2 === 25)) ok = false; }
+// workbench: steady whetstone strokes sharpen the whole edge; circling the bolts and swapping
+// the plug fixes the engine (to 90%) and the parts are paid
+{ const q = new B.Game(4); q.goHome(0.3); q.gear = B.mowers.fresh('starter', 0.4); q.gear.sharp = 0.3; q.cal.money = 100; q.mowerHere = true;
+  const toU = (x, y) => ({ u: 0.5 + x * B.repair.CARD / 2, v: 0.5 + y * B.repair.CARD });
+  const run = pts => { for (const p of pts) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold: !!p, point: p ? toU(p[0], p[1]) : null, aspect: 2 }); };
+  B.modes.home.garage(q); B.modes.tune.act(q, 'sharpen');
+  for (let s = 0; s < 14 && q.modeName === 'repair' && !q.repairUI.done; s++) { const pts = []; for (let i = 0; i <= 60; i++) pts.push([(s % 2 ? 0.5 - i / 60 : -0.5 + i / 60), 0.1]); pts.push(null); run(pts); }
+  const sharp = q.gear.sharp; run(new Array(120).fill(null));
+  B.modes.tune.act(q, 'fix'); const R = q.repairUI, cost = R.cost;
+  for (const b of R.bolts) { const pts = []; for (let a = 0; a <= 12; a += 0.25) pts.push([b.x + Math.cos(a) * 0.06, b.z + Math.sin(a) * 0.06]); pts.push(null); run(pts); }
+  const P = B.repair.PLUG, T = B.repair.TRAY, line = (a, b) => { const pts = []; for (let i = 0; i <= 20; i++) pts.push([a[0] + (b[0] - a[0]) * i / 20, a[1] + (b[1] - a[1]) * i / 20]); pts.push(null); run(pts); };
+  line(P, [-0.4, 0.25]); line(T, P); const done = R.done; run(new Array(120).fill(null));
+  console.log('whetstone ->', sharp.toFixed(2), 'engine', done, 'cond', q.gear.cond.toFixed(2), 'paid', 100 - q.cal.money, '(parts', cost + ')', 'mode', q.modeName);
+  if (sharp < 0.99 || !done || Math.abs(q.gear.cond - 0.9) > 0.01 || 100 - q.cal.money !== cost || q.modeName !== 'tune') ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

@@ -23,8 +23,8 @@ B.mowers = {
   ELECTRIC: 3,       // charging the electric mower overnight
   PARTS: { sticker: 15, spoiler: 40, engine: [90, 180] },
   spec(id) { return B.MOWERS.find(s => s.id === id) || B.MOWERS[2]; },
-  rental() { return { id: 'starter', rented: true, cond: 1, dirt: 0, paint: 0, sticker: 0, spoiler: 0, engine: 0, bought: {} }; },
-  fresh(id, cond = 1) { return { id, rented: false, cond, dirt: 0, paint: 0, sticker: 0, spoiler: 0, engine: 0, bought: {} }; },
+  rental() { return { id: 'starter', rented: true, cond: 1, sharp: 1, dirt: 0, paint: 0, sticker: 0, spoiler: 0, engine: 0, bought: {} }; },
+  fresh(id, cond = 1) { return { id, rented: false, cond, sharp: 1, dirt: 0, paint: 0, sticker: 0, spoiler: 0, engine: 0, bought: {} }; },
   rentPrice(g) { return (g.rep || 0) >= 4.5 ? Math.round(this.RENT * 0.9) : this.RENT; },   // good name: 10% off
   // what the own machine fetches second-hand
   value(gear) { return gear.rented ? 0 : Math.max(5, Math.round(this.spec(gear.id).price * (0.25 + 0.5 * gear.cond) - gear.dirt * 10)); },
@@ -34,10 +34,14 @@ B.mowers = {
   apply(m, use) {
     const s = this.spec(use.id), e = use.engine || 0;
     m.model = s.id; m.kind = s.kind; m.petrol = s.petrol; m.burn = s.burn; m.heatK = s.heat * (1 - 0.15 * e);
-    m.baseSpeed = s.maxSpeed * (1 + 0.08 * e); m.cutRadius = s.cutRadius; m.turnRate = s.turnRate; m.radius = s.radius;
+    m.baseSpeed = s.maxSpeed * (1 + 0.08 * e); m.baseCut = s.cutRadius; m.baseHeat = m.heatK; m.turnRate = s.turnRate; m.radius = s.radius;
     m.look = use.look || { paint: 0, sticker: 0, spoiler: 0, dirt: 0 };
     this.condition(m, use.cond == null ? 1 : use.cond);
+    this.blade(m, use.sharp == null ? 1 : use.sharp);
   },
+  // a dull blade tears instead of cutting: a narrower clean cut (uncut strips between passes)
+  // and harder work for the engine
+  blade(m, s) { m.sharp = s; m.cutRadius = m.baseCut * (0.72 + 0.28 * s); m.heatK = m.baseHeat * (1 + 0.3 * (1 - s)); },
   // a worn machine is slower: 75% of its speed at zero condition
   condition(m, c) { m.cond = c; m.maxSpeed = m.baseSpeed * (0.75 + 0.25 * c); },
   lookOf(gear) { return { paint: gear.paint, sticker: gear.sticker, spoiler: gear.spoiler, dirt: gear.dirt }; },
@@ -46,10 +50,11 @@ B.mowers = {
     const r = new B.Rng(seed * 29 + 11);
     if (tool === 'clientPush' || tool === 'clientRide') {
       const id = tool === 'clientPush' ? 'push' : (r.next() < 0.7 ? 'starter' : 'deluxe');
-      return { tool, own: false, id, cond: 0.6 + 0.35 * r.next(), engine: 0, look: { paint: (r.next() * B.PAINTS.length) | 0, sticker: 0, spoiler: 0, dirt: 0.2 + 0.3 * r.next() } };
+      const u = { tool, own: false, id, cond: 0.6 + 0.35 * r.next(), engine: 0, look: { paint: (r.next() * B.PAINTS.length) | 0, sticker: 0, spoiler: 0, dirt: 0.2 + 0.3 * r.next() } };
+      u.sharp = 0.6 + 0.4 * r.next(); return u;
     }
     const G = g.gear;
-    return { tool: 'own', own: !G.rented, rented: G.rented, id: G.id, cond: G.cond, engine: G.engine, look: this.lookOf(G) };
+    return { tool: 'own', own: !G.rented, rented: G.rented, id: G.id, cond: G.cond, sharp: G.rented ? 1 : G.sharp, engine: G.engine, look: this.lookOf(G) };
   },
   // a walk-behind mower: the gardener walks at the handle
   behind(g) { const m = g.mower, w = g.walker; if (m.kind !== 'push' || g.control !== 'mower' || !w) return; w.x = m.x - m.fx * 0.95; w.z = m.z - m.fz * 0.95; w.a = m.a; w.v = Math.abs(m.v) / m.maxSpeed * w.speed; },
@@ -57,7 +62,12 @@ B.mowers = {
   wear(m, dt, band, knock) {
     let c = m.cond - dt * [0, 0.0012, 0.005][band] - (knock ? 0.02 : 0);
     this.condition(m, Math.max(0, c));
+    if (m.baseCut && (dt > 0 || knock)) this.blade(m, Math.max(0, m.sharp - dt * [0.0008, 0.002, 0.005][band] - (knock ? 0.03 : 0)));
   },
+  // repairs at home (core/repair.js): an engine overhaul brings the machine back to 90% at
+  // most (never like new) and the parts cost a share of its price; the whetstone is free
+  REPAIR_MAX: 0.9,
+  partsCost(g) { const G = g.gear; return G.rented || G.cond >= this.REPAIR_MAX - 0.01 ? 0 : Math.max(4, Math.round(this.spec(G.id).price * 0.2 * (this.REPAIR_MAX - G.cond))); },
   // the market: used machines listed today (fixed per day), and the shop's new ones
   listings(g) {
     const r = new B.Rng(g.cal.day * 31 + 7), out = B.MOWERS.map(s => ({ id: s.id, cond: 1, price: s.price, used: false }));

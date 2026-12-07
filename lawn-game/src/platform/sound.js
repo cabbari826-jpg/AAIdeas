@@ -10,7 +10,7 @@ B.SFX_SHOTS = ['click', 'coin', 'milestone', 'moved', 'door', 'rustle', 'meow', 
 B.SFX_EVENT = {   // game event -> file; events not listed play the file of the same name
   done: 'coin', bought: 'coin', mowerBought: 'coin', mowerSold: 'coin',
   mount: 'rustle', dismount: 'rustle', fuelLow: 'alert', tooTall: 'alert', fuelEmpty: 'empty',
-  clean: 'sparkle', tuned: 'sparkle', restyled: 'sparkle',
+  clean: 'sparkle', tuned: 'sparkle', restyled: 'sparkle', shine: 'sparkle', ratchet: 'click', repaired: 'milestone',
 };
 B.Sound = class {
   constructor() { this.on = true; this.ctx = null; this.buf = {}; this.loops = {}; this.cutPrev = 0; }
