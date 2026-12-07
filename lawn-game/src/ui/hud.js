@@ -996,7 +996,7 @@ B.Hud = class {
     const S = this.S, st = v.settings, ink = this.INK;
     this.buttons = [];
     this.dim(t, W, H, 0.7);
-    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
+    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = v.settings.page === 'gfx' ? Math.min(H - 6, 176) : 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
     this.textC(t, S.settings, W / 2, cy + 12, 2, ink, null);
     // language
@@ -1041,7 +1041,7 @@ B.Hud = class {
       this.textC(t, S.quality[id], x + w / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
       this.buttons.push({ id: 'q_' + id, x, y: sy, w, h: 18 });
     });
-    [['shadows', S.shadows, st.shadows], ['wind', S.wind, st.wind], ['fx', S.effects, st.fx], ['saver', S.saver, st.saver], ['replays', S.replays, st.replays]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 62 + i * 18));
+    [['shadows', S.shadows, st.shadows], ['wind', S.wind, st.wind], ['fx', S.effects, st.fx], ['saver', S.saver, st.saver], ['replays', S.replays, st.replays !== false]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 60 + i * 17));
     const bw = Math.max(96, this.textW(S.back, 1) + 20);
     this.button(t, 'gfxBack', S.back, cx + cw / 2, cy + chh - 28, bw, true);
   }
