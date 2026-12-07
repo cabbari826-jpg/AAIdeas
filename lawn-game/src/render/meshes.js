@@ -628,6 +628,22 @@ B.meshes = (() => {
     if (L.cypress) {   // the dark flame of a cypress, stacked and twisting upward
       const c = L.cypress; for (let i = 0; i < 12; i++) { const k = i / 11, w = 0.9 * (1 - k * 0.85) + 0.15; m.box(c.x + Math.sin(i * 0.9) * 0.12, 0.3 + i * 0.42, c.z + Math.cos(i * 0.7) * 0.1, w, 0.5, w * 0.9, i % 2 ? [0.12, 0.2, 0.16] : [0.16, 0.26, 0.2], i * 0.4); }
     }
+    for (const G of L.goals || []) {   // small white goals with a grey net sloping back to the fence
+      const W = [0.95, 0.95, 0.92], N = [0.72, 0.74, 0.74], x = G.x, bx = G.x + G.sx * 0.38;
+      for (const z of [-1.6, 1.6]) { m.box(x, 0.6, z, 0.08, 1.2, 0.08, W); m.box(bx, 0.3, z, 0.05, 0.6, 0.05, N); m.box((x + bx) / 2, 0.02, z, 0.42, 0.04, 0.04, N); }
+      m.box(x, 1.2, 0, 0.08, 0.08, 3.28, W); m.box(bx, 0.6, 0, 0.03, 0.05, 3.2, N);
+      for (let k = -1.4; k <= 1.41; k += 0.35) m.box(bx, 0.3, k, 0.02, 0.6, 0.02, N);
+      for (const y of [0.15, 0.35]) m.box(bx, y, 0, 0.02, 0.02, 3.2, N);
+      for (const z of [-1.6, 1.6]) m.box((x + bx) / 2, 0.9, z, 0.38, 0.02, 0.02, N);
+    }
+    if (L.pitch) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {   // corner flags
+      const x = sx * (L.lawn.hx - 0.35), z = sz * (L.lawn.hz - 0.35); m.box(x, 0.4, z, 0.04, 0.8, 0.04, [0.95, 0.95, 0.92]); m.box(x + 0.1, 0.72, z, 0.18, 0.14, 0.015, [0.92, 0.55, 0.2]);
+    }
+    if (L.pattern) {   // the gardener's pegs: one at each lane boundary, along the edges, to keep lanes straight
+      const P = L.pattern, hx = L.lawn.hx, hz = L.lawn.hz, peg = (x, z) => { m.box(x, 0.13, z, 0.05, 0.26, 0.05, [0.92, 0.9, 0.84]); m.box(x, 0.28, z, 0.07, 0.05, 0.07, [0.9, 0.42, 0.24]); };
+      for (let a = 1; a < P.n; a++) for (const sz of [-1, 1]) peg(-hx + a * P.w, sz * (hz + 0.07));
+      if (P.kind === 'checks') for (let b = 1; b < P.nz; b++) for (const sx of [-1, 1]) peg(sx * (hx + 0.07), -hz + b * P.wz);
+    }
     for (const t of L.tarps || []) { m.box(t.x, 0.012, t.z, 1.5, 0.02, 1.2, [0.32, 0.5, 0.56]); for (const s of [-1, 1]) for (const q of [-1, 1]) m.box(t.x + s * 0.72, 0.03, t.z + q * 0.57, 0.06, 0.03, 0.06, [0.78, 0.8, 0.84]); }
     if (L.bin) { const b = L.bin; m.box(b.x, 0.45, b.z, 0.62, 0.9, 0.62, [0.26, 0.48, 0.3]); m.box(b.x, 0.93, b.z + 0.02, 0.66, 0.06, 0.68, [0.22, 0.4, 0.26]); for (const s of [-1, 1]) m.wheel(b.x + s * 0.3, 0.09, b.z + 0.26, 0.09, 0.05, [0.12, 0.12, 0.14], [0.4, 0.4, 0.44]); }
     if (L.pond) {

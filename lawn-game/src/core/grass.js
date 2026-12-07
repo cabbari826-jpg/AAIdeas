@@ -8,11 +8,12 @@ B.GrassField = class {
     this.cell = cell; this.hx = level.lawn.hx; this.hz = level.lawn.hz;
     this.nx = Math.round(this.hx * 2 / cell); this.nz = Math.round(this.hz * 2 / cell);
     this.cells = new Uint8Array(this.nx * this.nz * 4);
+    this.pass = new Uint8Array(this.nx * this.nz);   // which way the last passes rolled the grass (see shade)
     this.level = level; this.reset();
   }
   center(i, j) { return [-this.hx + (i + 0.5) * this.cell, -this.hz + (j + 0.5) * this.cell]; }
   reset() {
-    const L = this.level; this.cuttable = 0; this.cut = 0; this.baseMax = 0; this.tallMax = 0; this.tallLeft = 0;
+    const L = this.level; this.pass.fill(0); this.cuttable = 0; this.cut = 0; this.baseMax = 0; this.tallMax = 0; this.tallLeft = 0;
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
       const k = (j * this.nx + i) * 4, [x, z] = this.center(i, j);
       let blocked = !!L.noGrass;
@@ -84,24 +85,60 @@ B.GrassField = class {
     this.dirty = true;
   }
   get progress() { return this.cut / this.cuttable; }
-  // cut every grass cell within radius; calls onCut(x, z) for clipping effects
-  cutCircle(x, z, rad, fx, fz, onCut, maxH = 99) {
+  // cut every grass cell within radius; calls onCut(x, z) for clipping effects.
+  // Every pass also lays the grass the way the mower drives, cut or not: that is what
+  // makes stripes. A pass along z and one along x cross into checks (see shade).
+  cutCircle(x, z, rad, fx, fz, onCut, maxH = 99, lay = true) {
     const maxA = maxH / B.GRASS_HMAX * 255;
     const c = this.cell, i0 = Math.max(0, Math.floor((x - rad + this.hx) / c)), i1 = Math.min(this.nx - 1, Math.floor((x + rad + this.hx) / c));
     const j0 = Math.max(0, Math.floor((z - rad + this.hz) / c)), j1 = Math.min(this.nz - 1, Math.floor((z + rad + this.hz) / c));
-    const stripe = Math.abs(fz) >= Math.abs(fx) ? (fz < 0 ? 255 : 0) : (fx > 0 ? 255 : 0);
-    let n = 0;
+    const alongZ = Math.abs(fz) >= Math.abs(fx), light = alongZ ? fz < 0 : fx > 0;
+    const bits = alongZ ? (1 | (light ? 2 : 0)) : (4 | (light ? 8 : 0)), keep = alongZ ? 12 : 3;
+    let n = 0, laid = 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const k = (j * this.nx + i) * 4;
-      if (this.cells[k] || this.cells[k + 2] || this.cells[k + 3] > maxA) continue;
+      const q = j * this.nx + i, k = q * 4;
+      if (this.cells[k + 2]) continue;
       const [cx, cz] = this.center(i, j);
       if ((cx - x) ** 2 + (cz - z) ** 2 > rad * rad) continue;
+      if (this.cells[k]) {   // already short: only the direction it lies in changes
+        if (!lay) continue;
+        const p = (this.pass[q] & keep) | bits; if (p !== this.pass[q]) { this.pass[q] = p; this.cells[k + 1] = B.GrassField.shade(p); laid++; }
+        continue;
+      }
+      if (this.cells[k + 3] > maxA) continue;
       if (this.cells[k + 3] > B.MOWER_MAX_H / B.GRASS_HMAX * 255) this.tallLeft--;   // the mower took tall grass itself
-      this.cells[k] = 255; this.cells[k + 1] = stripe; n++;
+      this.pass[q] = (this.pass[q] & keep) | bits;
+      this.cells[k] = 255; this.cells[k + 1] = B.GrassField.shade(this.pass[q]); n++;
       if (onCut && n % 2 === 0) onCut(cx, cz);
     }
-    if (n) { this.cut += n; this.dirty = true; }
+    if (n) this.cut += n;
+    if (n || laid) this.dirty = true;
     return n;
+  }
+  // how a patch of short grass looks from the pass bits: 1 = rolled along z, 2 = away from
+  // the camera (light); 4 = rolled along x, 8 = to the right (light). Both ways: the
+  // crossing reads light where exactly one pass was light, dark where they agree.
+  static shade(p) {
+    const z = p & 1, x = p & 4, zl = (p & 2) ? 1 : 0, xl = (p & 8) ? 1 : 0;
+    return (z && x ? zl ^ xl : z ? zl : xl) ? 255 : 0;
+  }
+  // how well the cut lawn shows the client's pattern: share of cells in the right shade,
+  // in whichever phase the gardener started (light or dark first)
+  patternScore(P) {
+    if (!P) return 1;
+    let a = 0, b = 0, n = 0;
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
+      const k = (j * this.nx + i) * 4; if (this.cells[k + 2]) continue;
+      n++; if (!this.cells[k]) continue;
+      const [x, z] = this.center(i, j), want = B.GrassField.target(P, x + this.hx, z + this.hz), got = this.cells[k + 1] > 127 ? 1 : 0;
+      if (want === got) a++; else b++;
+    }
+    return n ? Math.max(a, b) / n : 1;
+  }
+  // the client's drawing: 1 = light at (u, v) metres from the lawn's corner
+  static target(P, u, v) {
+    const a = Math.floor(u / P.w) & 1;
+    return P.kind === 'checks' ? a ^ (Math.floor(v / P.wz) & 1) : a;
   }
   // cut up to `count` remaining cells (gentle auto-finish); returns cells left before this step
   finishStep(count, onCut) {
@@ -110,7 +147,7 @@ B.GrassField = class {
       if (this.cells[k] || this.cells[k + 2]) continue;
       left++;
       const c = k / 4, j = (c / this.nx) | 0, [x, z] = this.center(c % this.nx, j);
-      this.cells[k] = 255; this.cells[k + 1] = (j >> 4) & 1 ? 255 : 0; this.cut++; n++; this.dirty = true;
+      this.cells[k] = 255; this.cells[k + 1] = this.level.pattern ? B.GrassField.target(this.level.pattern, x + this.hx, z + this.hz) * 255 : (j >> 4) & 1 ? 255 : 0; this.cut++; n++; this.dirty = true;
       if (onCut && n % 3 === 0) onCut(x, z);
     }
     return left;

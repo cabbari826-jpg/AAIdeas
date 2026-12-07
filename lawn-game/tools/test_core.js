@@ -229,4 +229,22 @@ console.log('levelgen deterministic:', L1 === L2);
   q.goHome(0.5); for (let i = 0; i < 120; i++) q.update(1 / 60, { steer: idle });
   console.log('  at home: kit', !!q.kit, 'note', q.homeNote);
   if (!K.heard || kept < 0.5 || gap < 0.7 || !K.found || !q.kitten || !q.kit || q.homeNote !== 'home') ok = false; }
+// pattern orders: lanes driven the right way give the client's drawing; a pitch comes once a week and needs the roller
+{ const res = [];
+  for (const kind of ['stripes', 'checks']) for (const pitch of [false, true]) {
+    const L = B.levelgen.generate(31, { pattern: kind, pitch }), G = new B.GrassField(L), P = L.pattern;
+    const lanes = (n, w, along) => { for (let a = 0; a < n; a++) { const c = -(along ? L.lawn.hx : L.lawn.hz) + (a + 0.5) * w, d = a & 1 ? 1 : -1, far = along ? L.lawn.hz : L.lawn.hx;
+      for (let s2 = -far + 0.2; s2 <= far - 0.2; s2 += 0.09) along ? G.cutCircle(c, s2, w / 2 + 0.06, 0, d, null) : G.cutCircle(s2, c, w / 2 + 0.06, -d, 0, null); } };
+    lanes(P.n, P.w, true); if (kind === 'checks') lanes(P.nz, P.wz, false);
+    const good = G.patternScore(P);
+    const H = new B.GrassField(L); for (let z = -L.lawn.hz + 0.5; z < L.lawn.hz; z += 1.1) for (let x = -L.lawn.hx; x < L.lawn.hx; x += 0.09) H.cutCircle(x, z, 0.62, 1, 0, null);   // all one way
+    const plain = H.patternScore(P);
+    res.push(kind + (pitch ? '/pitch' : '') + ' ' + good.toFixed(2) + ' vs plain ' + plain.toFixed(2));
+    if (good < 0.85 || plain > 0.6) ok = false;
+  }
+  const c = { base: 100 }; const bon = [0.5, 0.7, 0.9].map(x => B.contract.patternBonus(c, x));
+  const q = new B.Game(5); q.cal.day = 4; let offers = q.offers(); const pitch = offers.find(o => o.pitch);
+  const locked = pitch && pitch.locked && pitch.lock === 'roller'; q.inv.roller = 1; offers = q.offers(); const open = offers.find(o => o.pitch && !o.locked);
+  console.log('patterns:', res.join(', '), '| bonus at 50/70/90%:', bon.join('/'), '| pitch on day 4:', !!pitch, 'locked without roller', !!locked, 'open with it', !!open);
+  if (bon[0] !== 0 || bon[2] !== 35 || !pitch || !locked || !open) ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

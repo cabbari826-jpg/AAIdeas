@@ -19,7 +19,9 @@ B.economy = {
   CAN: 4,           // refilling the petrol can for tomorrow
   RENT: 120,        // the home, paid on the last day of each month
   // extras the player can tick on the shopping list next to the receipt
-  EXTRAS: [{ id: 'catFood', price: 12, inv: 'catFood', n: 7 }, { id: 'treat', price: 5, inv: 'treats' }, { id: 'extraCan', price: 8, inv: 'cans' }, { id: 'nitro', price: 20, inv: 'nitro' }],
+  EXTRAS: [{ id: 'catFood', price: 12, inv: 'catFood', n: 7 }, { id: 'treat', price: 5, inv: 'treats' }, { id: 'extraCan', price: 8, inv: 'cans' }, { id: 'nitro', price: 20, inv: 'nitro' }, { id: 'roller', price: 45, inv: 'roller', once: true }],
+  // what the list offers tonight: a tool bought once (the striping roller) drops off it
+  extras(inv) { return this.EXTRAS.filter(e => !e.once || !(inv || {})[e.inv]); },
   // the receipt for the day that is ending; earned = what today's jobs paid
   bill(g, ticked = []) {
     const lines = [{ id: 'earned', v: g.cal.today }];
@@ -43,7 +45,7 @@ B.economy = {
   // pay it: money goes down, the can is full again, the ticked extras go home
   settle(g, bill) {
     g.cal.money += bill.spent; g.inv.cans += bill.cans;
-    for (const e of this.EXTRAS) if (bill.ticked.includes(e.id)) g.inv[e.inv] = (g.inv[e.inv] || 0) + (e.n || 1);
+    for (const e of this.EXTRAS) if (bill.ticked.includes(e.id)) g.inv[e.inv] = e.once ? 1 : (g.inv[e.inv] || 0) + (e.n || 1);
     if (bill.monthEnd) g.monthEarned = 0;
   },
 };

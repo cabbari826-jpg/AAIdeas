@@ -58,7 +58,7 @@ B.Game = class {
   serialize() {
     if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten };
     const m = this.mower, w = this.walker, j = this.job;
-    return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
+    return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(), pass: this.level.pattern ? Array.from(this.grass.pass) : undefined,
       mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
@@ -70,7 +70,7 @@ B.Game = class {
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
     this.opts = d.opts || {};
     this.load(d.seed);
-    this.grass.cells.set(d.cells); this.grass.recount();
+    this.grass.cells.set(d.cells); if (d.pass && d.pass.length === this.grass.pass.length) this.grass.pass.set(d.pass); this.grass.recount();
     Object.assign(this.mower, { x: d.mower.x, z: d.mower.z, a: d.mower.a, fuel: d.mower.fuel, v: 0 });
     if (d.inv) this.inv = d.inv;
     this.walker.place(d.walker.x, d.walker.z, d.walker.a); this.control = d.control || 'mower';
@@ -79,7 +79,7 @@ B.Game = class {
   }
   // the day: morning at home -> a job from the board (or a day off) -> maybe another
   // job while the sun is high -> home in the evening -> the calendar -> next morning
-  offers() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k), locked: !!o.premium && !trusted })); }
+  offers() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) }, ((lock) => ({ lock, locked: !!lock }))(o.premium && !trusted ? 'trusted' : o.pattern && !this.inv.roller ? 'roller' : null))); }
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   goHome(sun = 0.88, seed = this.cal.day) { this.mowerIn = 'home'; this.opts = { sunStart: sun }; this.load(seed, 'home'); }
   // free time between the house and the yard; the mower goes where you ride it

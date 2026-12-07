@@ -13,6 +13,7 @@ B.buildShaders = function (cfg) {
   uniform vec3 uGfx;   // graphics settings: x shadows, y wind and motion, z painterly effects (1 on, 0 off)
   uniform vec4 uLamp;  // a warm light at night: x, z, reach (m), strength (0 = day)
   uniform float uStarry; // the Starry Night: stars in the grass, swirling light
+  uniform vec2 uPattern; // x: a football pitch (white lines), y: the striping roller (strong stripes)
   uniform vec2 uDrift; // x: what lies on the lawn (0 nothing, 1 leaves, 2 snow), y: snow over the whole world (winter jobs)
   uniform sampler2D uShadow; uniform mat4 uSunVP;
   uniform sampler2D uShadow2; uniform mat4 uSunVP2;
@@ -67,6 +68,16 @@ B.buildShaders = function (cfg) {
     }
     if(uLamp.w>0.){ float d=length(p.xz-uLamp.xy), f=uLamp.w*smoothstep(uLamp.z,uLamp.z*.2,d); o+=c*vec3(1.05,.84,.52)*f*1.35; }
     return o;
+  }
+  // the painted lines of a football pitch on a lawn of half-size L (1 on a line)
+  float pitchLine(vec2 p, vec2 L){
+    vec2 B=L-.35, a=abs(p); float w=.06, l=0.;
+    l+=step(abs(a.x-B.x),w)*step(a.y,B.y+w)+step(abs(a.y-B.y),w)*step(a.x,B.x+w);   // touch and goal lines
+    l+=step(a.x,w)*step(a.y,B.y)+step(abs(length(p)-2.2),w)+step(length(p),.13);     // halfway, centre circle and spot
+    for(int i=0;i<2;i++){ float d=i==0?2.6:1., h=i==0?3.2:1.7;                     // penalty and goal boxes
+      l+=step(abs(a.x-(B.x-d)),w)*step(a.y,h)+step(abs(a.y-h),w)*step(B.x-d,a.x)*step(a.x,B.x); }
+    l+=step(length(vec2(a.x-(B.x-1.8),a.y)),.11);                                    // penalty spots
+    return min(l,1.);
   }
   float mk(vec4 m, int ch){ return (m[ch]-.5)*2.; }           // -1..1, clustered
   float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
@@ -183,7 +194,7 @@ B.buildShaders = function (cfg) {
       vec4 mm=texture(uMask,(s.xz+uLawn)/(2.*uLawn));
       if(mm.b>.5) c=PICK(EARTH,6,v*.95+.13*mk(m,0)+.02);
       else if(mm.r>.5){
-        float t=v*1.02+.11*(uDrift.x>.5 ? 0. : mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
+        float t=v*1.02+(.11+.12*uPattern.y)*(uDrift.x>.5 ? 0. : mm.g-.5)+.07*mk(m,1)*(.35+dens)+.03;
         c=brk(PICK(LAWN,7,t),m,sh,.75);
         if(m.g>.9 && rg.b>.55 && uDrift.x<.5) c=mix(c,vec3(.85,.72,.45),.55*sh+.2);  // dry clippings
         float a=mm.g*4.;
@@ -195,6 +206,7 @@ B.buildShaders = function (cfg) {
         if(uDrift.x>1.5) c=mix(c,vec3(.52,.54,.44)*(.62+.45*v)+.04*mk(m,0),.6);   // frozen winter turf where it is cleared
         if(uDrift.x>1.5) c=mix(c,snowCol(v+.08*min(a-1.,1.),m),smoothstep(.04,.4+.2*m.a,a));   // snow, ridges brighter
       } else c=PICK(GRS,7,v*.3+.03*mk(m,0));
+      if(uPattern.x>0. && mm.b<.5 && pitchLine(s.xz,uLawn)>0.) c=mix(c,vec3(.95,.94,.88)*(.7+.35*v),.85);
     } else if(pd<1.){
       // water: broad and quiet, a few lighter marks catch the sky
       float t=.32+.22*sh+.14*(1.-pd)+.1*mk(m,0);
@@ -266,6 +278,7 @@ B.buildShaders = function (cfg) {
       c=brk(PICK(FOL,7,clamp(rel*rel*rel*.95+.1*mk(m,0)+.08*sh*rel,0.,1.)),m,sh*rel,1.);
       if(rel>.88 && m.b>.55) c=mix(vec3(.86,.76,.48),vec3(.95,.88,.6),m.r);
     }
+    if(uPattern.x>0. && pitchLine(sp,uLawn)>0.) c=mix(c,vec3(.93,.93,.86)*(.6+.4*rel),.75);   // the lines are painted on the blades
     if(uStarry>0. && rel>.9 && m.a>.97) c=vec3(1.,.9,.45)*1.5;   // fireflies resting on the tips
     o=vec4(lit(c,vec3(sp.x,y,sp.y)),1.);
   }`;

@@ -21,7 +21,7 @@
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 
@@ -227,6 +227,15 @@
 
   resize(); applyGfx();
   // ---- debug hooks for screenshots: #demo=0.45 pre-mows rows, #done=1|2, #stick=1, #rec=1, #seed=N
+  if (Q.get('roller')) game.inv.roller = 1;
+  // #patdemo=0.6: mow that share of the pattern's lanes the right way (checks: all along, then across)
+  if (Q.get('patdemo') && game.level.pattern) {
+    const f = +Q.get('patdemo'), P = game.level.pattern, L = game.level.lawn, G = game.grass;
+    const lanes = (n, w, along) => { for (let a = 0; a < Math.round(n * f); a++) { const c = -(along ? L.hx : L.hz) + (a + 0.5) * w, d = a & 1 ? 1 : -1, far = along ? L.hz : L.hx;
+      for (let s = -far + 0.2; s <= far - 0.2; s += 0.09) along ? G.cutCircle(c, s, w / 2 + 0.06, 0, along ? d : 0, null) : G.cutCircle(s, c, w / 2 + 0.06, -d, 0, null); } };
+    lanes(P.n, P.w, true); if (P.kind === 'checks') lanes(P.nz, P.wz, false);
+    game.mower.place({ x: L.hx - 1.5, z: L.hz - 1.2, a: Math.PI }); game.camera.snap(game.mower.x, game.mower.z); moved = true;
+  }
   if (Q.get('demo')) {
     const f = parseFloat(Q.get('demo')), L = game.level.lawn, rows = Math.ceil(L.hz * 2 / 1.1);
     for (let r = 0, n = Math.round(rows * f); r < rows && n > 0; r++, n--) {
@@ -237,7 +246,7 @@
     game.camera.snap(game.mower.x, game.mower.z); moved = true;
   }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
-  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.job.stars = +(Q.get('stars') || 4); game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
+  if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), pattern: game.level.pattern ? +(Q.get('pscore') || 0.82) : undefined, endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.job.stars = +(Q.get('stars') || 4); game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
   if (Q.get('foot')) {
     const p = game.level.growth.patches[0];
@@ -340,7 +349,7 @@
     } else if (!paused()) game.update(dt, readInput()); else readInput();
     handleEvents(); sound.frame(game, dt, menu.title || paused());
     renderer.render(game, QUALITY[qi][1]);
-    hud.draw(ctx, { w: W, h: H, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
+    hud.draw(ctx, { w: W, h: H, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, pattern: game.level.pattern && game.modeName === 'mow' ? game.level.pattern.kind : null, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       drift: game.job && game.job.drift ? { stage: game.job.drift.stage, stageT: game.job.drift.stageT, ctx: game.job.drift.ctx, kind: game.job.drift.kind, kitten: game.job.drift.kitten } : null,
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,

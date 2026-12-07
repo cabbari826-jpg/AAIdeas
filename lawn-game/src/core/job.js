@@ -68,7 +68,7 @@ B.modes.mow = {
     j.touching = hit; B.mowers.behind(g);
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
-      if (!onFoot) grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx, m.fz, clip);
+      if (!onFoot) { const sg = m.v < -0.1 ? -1 : 1; grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx * sg, m.fz * sg, clip, 99, Math.abs(m.v) > 0.4); }   // the roller lays the grass the way it drives
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
       // the sun has set: the day ends here, the client pays for what was done
@@ -91,7 +91,8 @@ B.modes.mow = {
   // a little extra for turning up with a clean shiny machine; the rating; your machine's state
   settle(g, endFrac, done) {
     const j = g.job, m = g.mower, u = j.use || { tool: 'own', own: true };
-    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean) });
+    if (g.level.pattern) j.pattern = g.grass.patternScore(g.level.pattern);   // how well the client's drawing came out
+    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean), pattern: j.pattern });
     j.damage = Math.max(0, (j.cond0 == null ? m.cond : j.cond0) - m.cond);
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
