@@ -369,3 +369,29 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   and leaves, flowing water), Effects (canvas weave, clippings, flicker), Battery saver (30 fps,
   default on). User's 27-min Pixel 7 Pro log at 60 fps: battery 30 -> 38 C, thermal 1, no drops;
   the heat is the Tensor chip itself, 30 fps stays the default.
+
+### 8g. Everything else that was planned (user, 2026-12-07: "easiest first, all in 0.29") — built in 0.29
+- Reputation bonuses: the hire shop takes 10% off at 4.5 stars; the estate card opens at 4.3.
+- Repair minigames at the workbench (core/repair.js): whetstone strokes along the blade edge
+  (too fast = sparks), engine = circle each loose bolt clockwise, swap the spark plug below 60%.
+  A dull blade cuts a narrower strip and heats the engine; wear dulls it over time.
+- Cat minigames on days at home (core/catplay.js): laser dot (watch, stalk, crouch, pounce) and
+  brush (head to tail; against the fur upsets it), five hearts each.
+- Summer pool cleaning (core/pool.js): sweep the net through floating leaves, shake it into the
+  bucket when full (5 leaves), +20 when the water is clear.
+- Autumn leaves in stages (core/drift.js): blow onto the tarps, rake what is left, bag the piles,
+  carry the bags to the green bin. Winter: snow blower on the tractor, shovel on foot.
+- The ginger kitten: on the first winter job it hides under the snow, the machine stops short,
+  you dig it out by hand, it comes home; wary of the black cat until day 14, then friends.
+- Night jobs: every third day (not winter) one night card, +25%, deadline "by dawn", headlamp
+  light, moonlight, fireflies. The Starry Night (7 July): swirling blue-gold ground, stars in
+  the grass, a cypress, x1.5 pay.
+- Pattern orders (levelgen patternFor, grass pass bits): some clients want stripes or checks.
+  Every pass lays the grass the way the mower drives (away = light); a pass along and one across
+  cross into checks. Pegs mark the lanes; the board note shows the client's sketch. Pay: up to
+  +35% (none below 55% right, full from 85%); under 60% costs a star. Needs the striping roller
+  (shopping list, 45, once), which also makes all stripes stronger.
+- Football pitch: once a week (not winter) the club wants its pitch (26 x 17 m, white lines,
+  goals, corner flags) striped or checked; x1.3 pay, needs the roller.
+- Sound files for all new events (tools/sfx_synth.js lateShots/lateLoops, rendered after the
+  older ones so their noise is unchanged).
