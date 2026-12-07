@@ -343,7 +343,7 @@ B.Hud = class {
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
-    const push = v.kind === 'push', label = near === 'uncle' ? S.talkUncle : near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
+    const push = v.kind === 'push', label = near === 'uncle' ? S.talkUncle : near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten.replace('{kit}', v.kitName) : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
     if (near === 'mount' && v.gear && !v.gear.rented && v.mode === 'home') {   // your own mower: ride it, or the garage close-up
       const l1 = push ? S.takeMower : S.getOn, bw = Math.max(96, this.textW(l1, 1) + 20, this.textW(S.garage, 1) + 20);
@@ -380,7 +380,7 @@ B.Hud = class {
       if (can) this.buttons.push({ id: 'ctx_buy', x: bx, y: by, w: bw, h: 20 });
     }
     else if (near === 'noFood') this.textC(t, S.noFood, W / 2, H - 30, 1, '#e8a48c', this.SHADE);
-    if (v.homeNote) this.textC(t, S.kittenStory[v.homeNote], W / 2, 58, 1, '#f3dc9a', this.SHADE);
+    if (v.homeNote) this.textC(t, S.kittenStory[v.homeNote].replace('{kit}', v.kitName), W / 2, 58, 1, '#f3dc9a', this.SHADE);
     if (v.homeNote && near) { }
     else if (!v.moved && !near) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
@@ -604,7 +604,7 @@ B.Hud = class {
   // of the scene, a letter on paper; any tap turns the card
   drawStory(t, v, W, H) {
     const c = v.storyUI, S = this.S, ST = S.story, co = B.STORY.COMPANY;
-    const txt = (c.type === 'letter' ? ST.letters[c.key] : ST[c.key][c.i] || '').replace('{co}', co);
+    const txt = (c.type === 'letter' ? ST.letters[c.key] : c.type === 'name' ? ST.nameAsk : ST[c.key][c.i] || '').replace('{co}', co).replace(/\{kit\}/g, c.kit || v.kitName);
     const nextB = (cx, y) => { const bw = Math.max(84, this.textW(S.next, 1) + 20); this.button(t, 'storyNext', S.next, cx, y, bw, true); };
     if (c.type === 'talk') {   // a speech card along the bottom: who speaks, what they say
       this.dim(t, W, H, 0.25);
@@ -623,6 +623,14 @@ B.Hud = class {
       lines.forEach((l, i) => this.text(t, l, cx + 18, cy + 32 + i * 11, 1, '#3b3050', null));
       const sg = S.sign[c.who]; this.text(t, sg, cx + cw - 18 - this.textW(sg, 1), cy + 32 + lines.length * 11 + 4, 1, '#6a5a70', null);
       nextB(W / 2, cy + ch - 26);
+    } else if (c.type === 'name') {   // the kitten's name: four that came to mind, two by two; no tap-anywhere here
+      this.dim(t, W, H, 0.72);
+      const N = B.STORY.KIT_NAMES, cw = Math.min(W - 40, 320), lines = this.wrap(txt, cw - 40), bw = Math.round((cw - 48) / 2), ch = 30 + lines.length * 12 + 2 * 30 + 12;
+      const cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - ch / 2), by = cy + 26 + lines.length * 12 + 6;
+      this.panel(t, cx, cy, cw, ch, 'rgba(26,24,42,0.95)', this.LINE);
+      lines.forEach((l, i) => this.textC(t, l, W / 2, cy + 16 + i * 12, 1, this.INK, null));
+      N.forEach((n, i) => this.button(t, 'kitName' + i, n, W / 2 + (i % 2 ? 1 : -1) * (bw / 2 + 6), by + (i >> 1) * 30, bw, false));
+      return;
     } else {   // the arrival and the uncle's leaving: a card in the middle, pages as dots
       this.dim(t, W, H, 0.72);
       const cw = Math.min(W - 40, 320), lines = this.wrap(txt, cw - 40), ch = 34 + lines.length * 12 + 40, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - ch / 2);

@@ -290,4 +290,12 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('story: uncle at start', here0, 'he cooks', food0, 'left on story day', leftDay, 'letters by day 16', letters, 'cards', seen.length);
   if (!here0 || !food0 || leftDay !== 7 || letters < 2) { ok = false; console.log('STORY FAILED'); }
 }
+// the kitten: named on the first evening home, then the uncle writes about it
+{ const q = new B.Game(13), f = q.flow; q.story = B.story.fresh(q.cal.day - 30); q.story.left = true; q.story.read = B.STORY.LETTERS.map(l => l[2]);
+  q.kitten = { day: q.cal.day }; f.goHome(); const asked = f.is('story') && f.overlay.card.type === 'name';
+  f.nameKit(3); while (f.is('story')) f.storyNext();
+  let got = null; for (let d = 0; d < 5 && !got; d++) { f.endDay(); f.tear(); f.step(2); f.startDay(); if (f.is('story') && f.overlay.card.key === 'k1') got = f.overlay.card; while (f.is('story')) f.storyNext(); f.stayHome(); }
+  console.log('kitten: asked', asked, 'name', q.kitten.name, 'letter k1 with', got && got.kit);
+  if (!asked || q.kitten.name !== 'Snowball' || !got || got.kit !== 'Snowball') { ok = false; console.log('KITTEN NAME FAILED'); }
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

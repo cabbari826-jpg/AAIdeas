@@ -437,7 +437,7 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   level, "I sharpened the blade last night... the workbench is in the garage"). He cooks: the bill shows
   "Uncle's supper 0". Evening cards: a grudging compliment after a good job, comfort after a bad one.
 - **Day 7: the farewell.** He goes to the city to grow the company, leaves the local branch (the house) and
-  "the operations manager" (the cat: only a joke, lore, no mechanics) to the player: "I taught you the
+  "the operations manager" (the cat, named by the user **Sir Whiskers**, same in every language: only a joke, lore, no mechanics) to the player: "I taught you the
   basics. I expect results." From then on the player is alone.
 - **Letters** come to the mailbox by the gate, one per morning at most, from the uncle, mum or dad (13 over
   the first year, `B.STORY.LETTERS`: day 10, 14, 21, 30 ... 365). Cream paper card with a stamp. They carry
@@ -506,3 +506,14 @@ Drinks stay pleasant extras, never survival.
 · 3. Town map and districts (0.32) · 4. Mowing feel (0.32, small, rides along) · 5. Own garden (0.33)
 · 6. Weather and seasonal interactions, cozy interactions (0.34) · 7. Photo album (0.35)
 · 8. Staff and growing the business (last: costly system, needs worker AI).
+
+### 8m. The cats' names (user, 2026-12-07)
+- The tuxedo cat is **Sir Whiskers** (same in every language): the uncle's "operations manager", named in his
+  lines, letters and the cat UI ("Sir Whiskers is happy!").
+- The ginger kitten from the snow is **named by the player** the first evening it comes home: a card "only
+  these names came to mind" with four buttons, same in every language: **Pumpkin, Marmalade, Ginger,
+  Snowball** (ironic: found in the snow). Saved in `g.kitten.name`; used in the home notes, the "Pet" button
+  and the letters.
+- **The uncle writes about the kitten** (`B.STORY.KIT_LETTERS`, days after naming): 3 "you brought a ginger
+  one home... Sir Whiskers won't approve", 16 "has Sir Whiskers accepted the new one? then {kit} is on staff",
+  40 mum asks for a photo, 125 "as big as Sir Whiskers now", 300 "picked out of the snow, and no regrets".

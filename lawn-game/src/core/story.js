@@ -11,7 +11,11 @@
 // Rust: `struct Story { day0, left, read: BitSet }`, `fn morning(&Game) -> Vec<Card>`.
 B.STORY = {
   COMPANY: 'Old Blade & Co.',   // the name on the sign (the user picks it)
-  WEEK: 7,                      // the uncle stays this many days
+  WEEK: 7,   // the uncle stays this many days
+  // the ginger kitten from the snow is named by the player (user, 2026-12-07): "only these came to mind"; same in every language
+  KIT_NAMES: ['Pumpkin', 'Marmalade', 'Ginger', 'Snowball'],
+  // letters about the kitten (user: the uncle writes about it), days after it was named; [days, from, key]
+  KIT_LETTERS: [[3, 'uncle', 'k1'], [16, 'uncle', 'k2'], [40, 'mum', 'k3'], [125, 'uncle', 'k4'], [300, 'uncle', 'k5']],
   // letters: [day after the start, from, key]; shown the morning they arrive
   LETTERS: [[10, 'uncle', 'u1'], [14, 'mum', 'm1'], [21, 'dad', 'd1'], [30, 'uncle', 'u2'], [45, 'mum', 'm2'], [60, 'uncle', 'u3'],
     [75, 'dad', 'd2'], [92, 'mum', 'm3'], [120, 'uncle', 'u4'], [150, 'dad', 'd3'], [268, 'uncle', 'u5'], [306, 'mum', 'm4'], [365, 'uncle', 'u6']],
@@ -21,6 +25,9 @@ B.story = {
   fresh(day) { return { day0: day, left: false, read: [] }; },
   ensure(g) { if (!g.story) g.story = { day0: g.cal.day - B.STORY.WEEK - 1, left: true, read: [] }; return g.story; },
   dayOf(g) { return g.cal.day - this.ensure(g).day0; },
+  // the kitten's name, or null until the player picks one
+  kitName(g) { return g.kitten && g.kitten.name || null; },
+  nameKit(g, i) { const n = B.STORY.KIT_NAMES[i]; if (!g.kitten || !n) return false; g.kitten.name = n; g.kitten.named = g.cal.day; g.emit('purr'); return true; },
   uncleHere(g) { return !!g.story && !g.story.left; },
   // the first morning: who you are and why you came, then the uncle's welcome
   intro() { return [{ type: 'intro', key: 'intro', i: 0 }, { type: 'intro', key: 'intro', i: 1 }, { type: 'intro', key: 'intro', i: 2 },
@@ -28,7 +35,8 @@ B.story = {
   // each morning: a letter that came, the uncle's advice for the day, or his farewell
   morning(g) {
     const S = this.ensure(g), d = this.dayOf(g), out = [];
-    for (const [day, who, key] of B.STORY.LETTERS) if (day <= d && !S.read.includes(key) && S.left) { S.read.push(key); out.push({ type: 'letter', who, key }); break; }   // one a morning
+    const kn = this.kitName(g), ka = kn ? g.cal.day - (g.kitten.named || g.kitten.day) : -1, due = B.STORY.LETTERS.filter(l => l[0] <= d).concat(B.STORY.KIT_LETTERS.filter(l => l[0] <= ka));
+    for (const [, who, key] of due) if (!S.read.includes(key) && S.left) { S.read.push(key); out.push({ type: 'letter', who, key, kit: kn }); break; }   // one a morning
     if (!S.left && d >= 1 && d < B.STORY.WEEK) {
       if (S.mended) out.push({ type: 'talk', who: 'uncle', key: 'mended', i: 0 });
       out.push({ type: 'talk', who: 'uncle', key: 'tip', i: d - 1 });
