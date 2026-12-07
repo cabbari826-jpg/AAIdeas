@@ -8,7 +8,7 @@ B.modes.mow = {
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
     const night = g.level.time === 'night';
-    g.day = new B.DayClock(g.level.season, night ? (g.opts.nightAt || 0.01) : g.opts.sunStart, night);   // each job starts early in the morning; a night job at dusk
+    g.day = new B.DayClock(g.level.season, night ? (g.opts.nightAt || 0.01) : g.opts.sunStart, night); g.day.cloud = night ? 0 : g.level.cloud || 0;   // each job starts early in the morning; a night job at dusk
     g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
     g.job.poolLeaves = g.level.pool ? B.pool.leaves(g.level) : null;   // a pool to skim (core/pool.js)

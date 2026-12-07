@@ -561,3 +561,10 @@ Drinks stay pleasant extras, never survival.
   8, birdhouse 10, cat feeder 12, flower box 15, gate lanterns 18, bench 20, fairy lights on the house 25,
   beehive 30 (sale day −10%). Bought once, each stands in its own fixed spot (no placing UI), the gardener
   and the mower go around it. Pure coziness and a money sink, no mechanics.
+
+## 8r. Gentle weather (0.34)
+core/weather.js: one weather per calendar day, deterministic (seed = day). Spring/autumn 35% rain, summer 20% rain + 35% hot, otherwise 30% grey.
+- After a night of rain the grass has grown (+0.07 growth) and mowing jobs pay +10% (tag "Rain +10%" on the board). Almost no watering orders.
+- Hot summer days: watering orders 60% instead of 30%.
+- Grey/rainy days: the light and sky drift toward soft silver (B.weather.shade in DayClock). Never a punishment.
+- Debug: #weather=rain|hot|cloudy|clear.

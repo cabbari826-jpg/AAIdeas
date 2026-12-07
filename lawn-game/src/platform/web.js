@@ -21,7 +21,7 @@
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, water: Q.get('water') ? (Q.get('water') === '0' ? false : Q.get('water')) : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined, client: Q.get('client') || undefined, visit: +(Q.get('visit') || 0) });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, weather: Q.get('weather') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, water: Q.get('water') ? (Q.get('water') === '0' ? false : Q.get('water')) : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined, client: Q.get('client') || undefined, visit: +(Q.get('visit') || 0) });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 

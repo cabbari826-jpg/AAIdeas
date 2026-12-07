@@ -76,6 +76,7 @@ B.levelgen = (() => {
         if (free(x, z, ph + 0.9)) { L.pool = { x, z, hx: ph, hz: pz2, bucket: { x: x + ph + 0.55, z: z + pz2 - 0.1 } }; solid.push({ x, z, r: ph + 0.9 }); break; }
       } }
     // watering after the mowing, ordered by some spring and summer clients (core/water.js)
+    const wx = opts.weather || ofr.weather; L.rainy = wx === 'rain' && L.kind === 'mow'; L.hot = wx === 'hot'; L.cloud = wx === 'rain' ? 0.45 : wx === 'cloudy' ? 0.35 : 0;
     L.water = B.water.order(L, seed, opts.water !== undefined ? opts.water : undefined);
     // a few rocks hidden in the grass
     const rocks = pitch ? 0 : r.int(0, 3);
@@ -102,6 +103,7 @@ B.levelgen = (() => {
     const style = opts.growth || styles[r.int(0, styles.length - 1)];
     const la = r.range(0, 6.283);
     L.growth = { style: pitch ? 'swirl' : style, base: pitch ? r.range(0.3, 0.34) : r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
+    if (L.rainy && L.growth) L.growth.base = Math.min(0.58, L.growth.base + 0.07);   // a night of rain: everything grew
     if (L.starry) L.cypress = { x: L.pond ? L.pond.x + L.pond.rx + 1.2 : hx + 2.2, z: -hz - 2.4 };   // the flame-shaped cypress of the painting
     const tallLevel = opts.tall !== undefined ? opts.tall : r.chance(0.5);   // one patch grown as tall as a person
     const np = r.int(2, 4);   // medium patches on every lawn, sometimes one tall

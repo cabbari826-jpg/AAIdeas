@@ -29,7 +29,7 @@ B.water = {
     if (L.kind !== 'mow' || L.time === 'night' || (L.season !== 'spring' && L.season !== 'summer')) return null;
     const r = new B.Rng(seed * 13 + 9), tool = this.toolFor(L, r);
     if (want !== undefined) return want ? (typeof want === 'string' ? want : tool) : null;
-    return r.chance(L.pitch ? 0.6 : 0.3) ? tool : null;
+    return r.chance(L.pitch || L.hot ? 0.6 : L.rainy ? 0.1 : 0.3) ? tool : null;   // hot days: more watering, after rain: hardly any
   },
   price(area) { return Math.max(this.MIN, Math.round(area * this.PER_M2)); },
   tap(L) { const g = L.gate, x = B.math.clamp(g.x + g.w / 2 + 0.9, -L.lawn.hx + 0.5, L.lawn.hx - 0.5); return { x, z: L.lawn.hz + 0.55 }; },

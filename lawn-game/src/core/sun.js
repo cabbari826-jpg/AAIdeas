@@ -15,11 +15,12 @@ B.DayClock = class {
     this.season = B.SEASONS[season] ? season : 'summer'; this.night = night;
     this.frac = startFrac; this.running = true;
     this.state = this.night ? B.nightState(this.frac) : B.sunState(this.frac, this.season);
+    this.cloud = 0;   // core/weather.js: a grey day softens the light
   }
   get dayLen() { return this.night ? 360 : B.SEASONS[this.season].dayLen; }
   step(dt) {
     if (this.running) this.frac = Math.min(1, this.frac + dt / this.dayLen);
-    this.state = this.night ? B.nightState(this.frac) : B.sunState(this.frac, this.season);
+    this.state = this.night ? B.nightState(this.frac) : B.weather.shade(B.sunState(this.frac, this.season), this.cloud);
   }
 };
 // moonlight: cool blue-violet, a little dusk glow at the start, the first grey of dawn at the end;

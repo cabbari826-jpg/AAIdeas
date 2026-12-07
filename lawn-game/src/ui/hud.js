@@ -520,6 +520,7 @@ B.Hud = class {
       const tags = [];
       if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
       else if (o.district && o.district !== 'village') tags.push([S.districts[o.district], '#6a5a3a']);   // where in town
+      if (o.weather === 'rain' && o.kind === 'mow') tags.push([S.rainTag, '#3a6a9a']);   // core/weather.js: it rained overnight, the grass grew
       if (o.pitch) { if (!o.water) tags.push([S.pitchTag, '#3a7a4a']); } else if (o.pattern) tags.push([S.patternTags[o.pattern], '#4a8a3a']);   // a pattern order (the sketch is on the plan)
       if (o.lock === 'roller') tags.push([S.needRoller, '#b8524a']);
       if (o.water) tags.push([S.waterTag.replace('{n}', o.waterPay), '#2f78b0']);   // watering after the mowing, paid on top   // the striping roller is on the shopping list

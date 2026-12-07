@@ -327,4 +327,12 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('garden: bought', a, 'twice', b, 'money', q.cal.money, 'in yard', has, 'blocks', blocks);
   if (!a || b || q.cal.money !== 80 || !has || !blocks) { ok = false; console.log('GARDEN FAILED'); }
 }
+// 0.34 weather: same day same weather, rain grows grass and pays more, winter never rains
+{ const a = B.weather.today(40, 'spring'), b = B.weather.today(40, 'spring'); ok = ok && a.kind === b.kind;
+  let kinds = {}; for (let d = 0; d < 200; d++) kinds[B.weather.today(d, 'summer').kind] = 1; ok = ok && kinds.rain && kinds.hot && kinds.clear;
+  for (let d = 0; d < 60; d++) ok = ok && B.weather.today(d, 'winter').kind !== 'rain';
+  const dry = B.levelgen.generate(4242, { season: 'spring', kind: 'mow' }), wet = B.levelgen.generate(4242, { season: 'spring', kind: 'mow', weather: 'rain' });
+  ok = ok && wet.rainy && wet.growth.base > dry.growth.base && wet.cloud > 0;
+  const s = B.weather.shade(B.sunState(0.4, 'spring'), 0.45); ok = ok && s.sky.length === 3;
+  console.log('weather', ok ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);

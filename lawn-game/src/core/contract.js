@@ -31,7 +31,7 @@ B.contract = {
     const kind = level.kind || 'mow', per = { mow: this.PER_M2, leaves: 0.15, snow: 0.13 }[kind];
     const parts = { mow: Math.round(area * per), tall: tall * this.TALL, trim: kind === 'snow' ? 0 : trim * this.TRIM };
     const sum = parts.mow + parts.tall + parts.trim;
-    const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) * (night ? this.NIGHT : 1) * (level.starry ? 1.5 : 1) * (level.pitch ? 1.3 : 1) / 5) * 5;   // night work pays more; the Starry Night most
+    const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) * (night ? this.NIGHT : 1) * (level.starry ? 1.5 : 1) * (level.pitch ? 1.3 : 1) * (level.rainy ? 1.1 : 1) / 5) * 5;   // night work pays more; the Starry Night most
     return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !night && !ok.length, area: Math.round(area), water: level.water ? B.water.price(area) : 0, waterTool: level.water || null, parts, pattern: level.pattern ? level.pattern.kind : null, pitch: !!level.pitch };
   },
   patternBonus(c, score) { return Math.round(c.base * this.PATTERN * B.math.clamp((score - this.NONE_AT) / (this.FULL_AT - this.NONE_AT), 0, 1)); },
