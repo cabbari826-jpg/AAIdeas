@@ -35,7 +35,7 @@ B.story = {
   // each morning: a letter that came, the uncle's advice for the day, or his farewell
   morning(g) {
     const S = this.ensure(g), d = this.dayOf(g), out = [];
-    const kn = this.kitName(g), ka = kn ? g.cal.day - (g.kitten.named || g.kitten.day) : -1, due = B.STORY.LETTERS.filter(l => l[0] <= d).concat(B.STORY.KIT_LETTERS.filter(l => l[0] <= ka), B.clients.letters(g));
+    const kn = this.kitName(g), ka = kn ? g.cal.day - (g.kitten.named || g.kitten.day) : -1, due = B.intro.letters(g).filter(l => l[0] <= d).concat(B.STORY.LETTERS.filter(l => l[0] <= d), B.STORY.KIT_LETTERS.filter(l => l[0] <= ka), B.clients.letters(g));
     for (const [, who, key] of due) if (!S.read.includes(key) && S.left) { S.read.push(key); out.push({ type: 'letter', who, key, kit: kn }); break; }   // one a morning
     if (!S.left && d >= 1 && d < B.STORY.WEEK) {
       if (S.mended) out.push({ type: 'talk', who: 'uncle', key: 'mended', i: 0 });

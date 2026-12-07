@@ -80,7 +80,7 @@ B.Game = class {
   }
   // the day: morning at home -> a job from the board (or a day off) -> maybe another
   // job while the sun is high -> home in the evening -> the calendar -> next morning
-  offers() { return B.helper.board(this, this.offersRaw()); }
+  offers() { return B.helper.board(this, B.intro.board(this, this.offersRaw())); }
   offersRaw() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.districts.board(this, B.clients.board(this, B.board.offers(this.cal.day, this.cal.season, this.day.frac), this.day.frac)).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) }, ((lock) => ({ lock, locked: !!lock }))(o.premium && !trusted ? 'trusted' : o.pattern && !this.inv.roller ? 'roller' : null))); }
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   // a page of the album: the same lawn grown again, replayed (core/album.js); then home where you were

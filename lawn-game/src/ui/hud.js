@@ -399,7 +399,7 @@ B.Hud = class {
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
-    if (v.mode === 'home') { const ab = S.album, bw = Math.max(this.textW(S.endDay, 1) + 27, this.textW(ab, 1) + 20), bx = W - M - 2 - bw, by = py + 24; this.panel(t, bx, by, bw, 18, 'rgba(26,24,42,0.82)', this.LINE); this.textC(t, ab, bx + bw / 2, by + 6, 1, this.INK, null); this.buttons.push({ id: 'album', x: bx, y: by, w: bw, h: 18 }); }   // the photo album (core/album.js)
+    if (v.mode === 'home' && v.has.album) { const ab = S.album, bw = Math.max(this.textW(S.endDay, 1) + 27, this.textW(ab, 1) + 20), bx = W - M - 2 - bw, by = py + 24; this.panel(t, bx, by, bw, 18, 'rgba(26,24,42,0.82)', this.LINE); this.textC(t, ab, bx + bw / 2, by + 6, 1, this.INK, null); this.buttons.push({ id: 'album', x: bx, y: by, w: bw, h: 18 }); }   // the photo album (core/album.js)
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
     const push = v.kind === 'push', label = near === 'uncle' ? S.talkUncle : near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten.replace('{kit}', v.kitName) : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
@@ -619,8 +619,10 @@ B.Hud = class {
       if (!o.locked) this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24, this.textW(S.mapBtn, 1) + 24), by = Math.min(H - 24, y0 + nh + 8);
-    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2 - bw / 2 - 4, by, bw, note);   // a pair: stay home | the town map
-    this.button(t, 'map', S.mapBtn, W / 2 + bw / 2 + 4, by, bw, false);
+    if (v.has.map) {   // a pair: stay home | the town map (once there is more than the village)
+      this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2 - bw / 2 - 4, by, bw, note);
+      this.button(t, 'map', S.mapBtn, W / 2 + bw / 2 + 4, by, bw, false);
+    } else this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, by, bw, note);
     if (note) this.textC(t, S.saleNote, W / 2, Math.min(H - 24, y0 + nh + 8) + 26, 1, '#f3dc9a', this.SHADE);
   }
   // a small dark plate: a blade and its sharpness, an engine and its condition, the efficiency
@@ -803,13 +805,14 @@ B.Hud = class {
   // the newspaper's two pages, mowers and homes: two headings either side of the centre, the open one underlined
   marketTabs(t, v, W, cy) {
     const S = this.S, tab = v.marketUI.tab || 'mowers';
-    [['mowers', S.marketTitle, -1], ['homes', S.homesTitle, 0], ['garden', S.gardenTitle, 1]].forEach(([id, label, side]) => {
+    const tabs = v.has.garden ? [['mowers', S.marketTitle, -1], ['homes', S.homesTitle, 0], ['garden', S.gardenTitle, 1]] : [['mowers', S.marketTitle, -0.5], ['homes', S.homesTitle, 0.5]];   // the garden page comes with its letter
+    tabs.forEach(([id, label, side]) => {
       const tw = this.textW(label, 1), x = Math.round(W / 2 + side * 100 - tw / 2), on = tab === id;
       this.text(t, label, x, cy + 6, 1, on ? '#3b3050' : '#8a7f88', null);
       if (on) { t.fillStyle = '#c69a2e'; t.fillRect(x, cy + 14, tw, 2); }
       this.buttons.push({ id: 'mkTab_' + id, x: x - 8, y: cy, w: tw + 16, h: 18 });
     });
-    t.fillStyle = '#b9ad92'; t.fillRect(W / 2 - 50, cy + 5, 1, 9); t.fillRect(W / 2 + 50, cy + 5, 1, 9);
+    t.fillStyle = '#b9ad92'; if (v.has.garden) { t.fillRect(W / 2 - 50, cy + 5, 1, 9); t.fillRect(W / 2 + 50, cy + 5, 1, 9); } else t.fillRect(W / 2, cy + 5, 1, 9);
   }
   // the garden page: things for your yard in two columns, bought ones ticked (core/garden.js)
   drawGarden(t, v, W, H) {

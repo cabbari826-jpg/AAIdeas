@@ -36,6 +36,7 @@ core/weather.js
 core/album.js
 core/helper.js
 core/meeting.js
+core/intro.js
 core/story.js
 core/dayflow.js
 core/game.js

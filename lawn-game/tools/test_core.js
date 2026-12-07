@@ -291,7 +291,7 @@ console.log('levelgen deterministic:', L1 === L2);
   if (!here0 || !food0 || leftDay !== 7 || letters < 2) { ok = false; console.log('STORY FAILED'); }
 }
 // the kitten: named on the first evening home, then the uncle writes about it
-{ const q = new B.Game(13), f = q.flow; q.story = B.story.fresh(q.cal.day - 30); q.story.left = true; q.story.read = B.STORY.LETTERS.map(l => l[2]);
+{ const q = new B.Game(13), f = q.flow; q.story = B.story.fresh(q.cal.day - 30); q.story.left = true; q.story.read = B.STORY.LETTERS.map(l => l[2]).concat(B.intro.letters(q).map(l => l[2]));
   q.kitten = { day: q.cal.day }; f.goHome(); const asked = f.is('story') && f.overlay.card.type === 'name';
   f.nameKit(3); while (f.is('story')) f.storyNext();
   let got = null; for (let d = 0; d < 5 && !got; d++) { f.endDay(); f.tear(); f.step(2); f.startDay(); if (f.is('story') && f.overlay.card.key === 'k1') got = f.overlay.card; while (f.is('story')) f.storyNext(); f.stayHome(); }
@@ -359,4 +359,13 @@ console.log('levelgen deterministic:', L1 === L2);
   const talk = g.flow.is('story') && g.flow.overlay.card.key === 'meet'; let n = 0; while (g.flow.is('story') && n++ < 10) g.flow.storyNext();
   const good = watch && talk && g.story.done && !g.focus && !B.meeting.pending(g);
   ok = ok && good; console.log('meeting:', watch, talk, n, g.job.phase, g.job.doneT, g.flow.overlay && g.flow.overlay.kind, g.modeName, good ? 'ok' : 'FAIL'); }
+// 0.38 intro: features arrive one letter at a time after the uncle's week
+{ const g = new B.Game(1); g.flow.newGame(); g.story.left = true; const d0 = g.cal.day - B.story.dayOf(g);
+  const before = ['water', 'weather', 'album', 'garden', 'night', 'pitch'].every(id => !B.intro.has(g, id)) && !B.intro.has(g, 'map');
+  g.cal.day = d0 + 9; const m1 = B.story.morning(g), first = m1[0] && m1[0].key;
+  g.cal.day = d0 + 12; const m2 = B.story.morning(g), second = m2[0] && m2[0].key;
+  const water = B.intro.has(g, 'water'), album = B.intro.has(g, 'album');
+  const noWater = (() => { const h = new B.Game(1); h.flow.newGame(); h.story.left = true; return h.offers().every(o => !o.water && !o.weather && o.time !== 'night'); })();
+  const good = before && first === 'i_water' && second === 'i_weather' && water && !album && noWater;
+  ok = ok && good; console.log('intro:', before, first, second, water, album, noWater, good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);
