@@ -423,7 +423,7 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
 
 ### 8i. 0.30: the story — "Old Blade & Co." (user, 2026-12-07)
 - **Premise (user's story).** A city burn-out: the player leaves the noisy megapolis for the countryside, to
-  uncle Rauf (past fifty), who mows the neighbours' lawns. His "company" is a small house with a garage, an
+  uncle Walter (past fifty), who mows the neighbours' lawns. His "company" is a small house with a garage, an
   old mower, a cat and a faded sign. Company name chosen by the user: **Old Blade & Co.** (same in every
   language). The sign hangs over the garage door in the yard, painted in the game's own pixel letters.
 - **New game** starts in the yard by the house: three short intro cards, then the uncle's grumpy welcome

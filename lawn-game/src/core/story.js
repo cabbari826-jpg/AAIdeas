@@ -1,5 +1,5 @@
 // core/story.js — the story around the work (user, 2026-12-07; DESIGN 8i).
-// Burnt out by the city, you come to the countryside to your uncle Rauf (about fifty), who
+// Burnt out by the city, you come to the countryside to your uncle Walter (about fifty), who
 // mows lawns for the neighbours. His "company" is a small house with a garage, an old mower,
 // a cat and a faded sign. He is grumpy at first. For one week he helps: he refuels the mower
 // before each job, mends and sharpens it overnight and cooks supper; every morning he has one

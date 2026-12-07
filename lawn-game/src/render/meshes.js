@@ -828,7 +828,7 @@ B.meshes = (() => {
     m.box(0, 1.4, 0, 0.3, 0.04, 0.3, [0.55, 0.3, 0.26]);
     return m.v;
   }
-  // uncle Rauf: a sturdy man of fifty in green overalls over a checked shirt, a grey cap and a
+  // uncle Walter: a sturdy man of fifty in green overalls over a checked shirt, a grey cap and a
   // grey moustache, arms folded (one static mesh: he stands and turns to whoever is near)
   function uncle() {
     const m = new Mesh(), over = [0.26, 0.36, 0.26], shirt = [0.62, 0.26, 0.2], shirt2 = [0.46, 0.18, 0.16], skin = [0.78, 0.6, 0.47], grey = [0.62, 0.62, 0.6], cap = [0.36, 0.38, 0.42];
