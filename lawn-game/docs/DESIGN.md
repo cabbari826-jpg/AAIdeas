@@ -361,3 +361,11 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
 - Only for a gardener who stays home that day: taking any job from the board forfeits it. The
   morning board says so on a sale day; at home a "Sale day -10%" tag sits under the pager and
   prices show the discount. (core/economy.js B.sale)
+
+### 8f. Graphics settings (user, 2026-12-07) — built in 0.29
+- Settings > Graphics opens its own card: quality preset Auto / Low / Medium / High (Auto starts
+  high and steps down by itself when the phone cannot keep up; a fixed preset never changes),
+  and switches: Shadows (no shadow passes at all when off), Wind and motion (gusts, swaying grass
+  and leaves, flowing water), Effects (canvas weave, clippings, flicker), Battery saver (30 fps,
+  default on). User's 27-min Pixel 7 Pro log at 60 fps: battery 30 -> 38 C, thermal 1, no drops;
+  the heat is the Tensor chip itself, 30 fps stays the default.

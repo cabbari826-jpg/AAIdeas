@@ -10,6 +10,7 @@ B.buildShaders = function (cfg) {
   precision highp int;
   precision highp sampler2D;
   uniform vec3 uSun; uniform vec3 uTint; uniform vec3 uCam; uniform float uTime;
+  uniform vec3 uGfx;   // graphics settings: x shadows, y wind and motion, z painterly effects (1 on, 0 off)
   uniform sampler2D uShadow; uniform mat4 uSunVP;
   uniform sampler2D uShadow2; uniform mat4 uSunVP2;
   uniform sampler2D uMarks;   // painted cluster maps: r,g,b = marks, a = tuft height
@@ -41,11 +42,12 @@ B.buildShaders = function (cfg) {
   // gusts of wind roll across the scene as soft bands, like wind over a wheat field
   float gust(vec2 p){
     float a=dot(p,vec2(.86,.5))*.32-uTime*.7, b=dot(p,vec2(.6,-.8))*.21-uTime*.4;
-    return pow(max(0.,sin(a)),4.)*(.55+.45*sin(b));
+    return uGfx.y*pow(max(0.,sin(a)),4.)*(.55+.45*sin(b));
   }
   vec4 marks(ivec2 c){ return texelFetch(uMarks, c & 511, 0); }
   // the whole world sits on a woven canvas: faint crossing threads in screen space
   vec3 canvas(vec3 c){
+    if(uGfx.z<.5) return c*uTint;
     vec2 f=gl_FragCoord.xy;
     float wv=abs(sin(f.x*.85+sin(f.y*.19)*1.3))*abs(sin(f.y*.85+sin(f.x*.17)*1.3));
     return c*uTint*(.955+.075*wv);
@@ -55,7 +57,7 @@ B.buildShaders = function (cfg) {
     vec4 p=vp*vec4(wp,1.); vec3 c=p.xyz/p.w*.5+.5;
     if(c.x<0.||c.y<0.||c.x>1.||c.y>1.||c.z>1.) return 1.;
     return c.z-bias>texture(t,c.xy).r ? 0. : 1.; }
-  float shadowAt(vec3 wp){ return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
+  float shadowAt(vec3 wp){ if(uGfx.x<.5) return 1.; return min(sm(uShadow,uSunVP,wp,.0012), sm(uShadow2,uSunVP2,wp,.004)); }
   vec3 snap(vec3 p){ return (floor(p/MARK)+.5)*MARK; }
   // light value 0..1: lit tops warm and bright, faces away and shadows cool and dark
   float lightV(vec3 N, float sh){ float d=max(dot(N,uSun),0.); return .27+.62*d*sh+.08*N.y; }
@@ -91,7 +93,7 @@ B.buildShaders = function (cfg) {
     int mat=int(vC.a+.5);
     if(mat==1){
       float g=0.;
-      if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(sin(uTime*.5+vW.y*1.3+vW.x*.4)*(.8+1.6*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
+      if(uDepthOnly<.5){ g=gust(vW.xz); cc+=ivec2(int(floor(uGfx.y*sin(uTime*.5+vW.y*1.3+vW.x*.4)*(.8+1.6*g)+.5)),int(floor(g*2.+.5))); m=marks(cc); }
       // foliage: clustered leaf groups eat into the silhouette
       vec3 V = uDepthOnly>.5 ? uSun : normalize(uCam-vW);
       float rim=dot(N,V);
@@ -148,7 +150,7 @@ B.buildShaders = function (cfg) {
     vec3 c;
     bool lawn = abs(p.x)<uLawn.x && abs(p.y)<uLawn.y;
     vec2 pq=(s.xz-uPond.xy)/uPond.zw;
-    if(length(pq)<1.1){ vec2 fp=p+vec2(uTime*.09,sin(uTime*.25+p.x*.3)*.12); cc=ivec2(floor(fp/MARK)); m=marks(cc); }
+    if(length(pq)<1.1){ float wt=uTime*uGfx.y; vec2 fp=p+vec2(wt*.09,sin(wt*.25+p.x*.3)*.12); cc=ivec2(floor(fp/MARK)); m=marks(cc); }
     float pd=length(pq)+.22*(rg.r-.5)+.06*mk(m,2);
     if(lawn){
       vec4 mm=texture(uMask,(s.xz+uLawn)/(2.*uLawn));
@@ -197,7 +199,7 @@ B.buildShaders = function (cfg) {
     float H=max(m0.a*uHMax,.05), k=clamp(y/H,0.,1.); k*=k;
     float tall=min(H/.42,1.5), g=gust(p);
     // sway, gust push, wind-laid lean and parting around the mower; tops move in whole marks
-    p += vec2(sin(uTime*.7+p.y*.45+p.x*.2), cos(uTime*.55+p.x*.4-p.y*.15)*.6)*.045*k*tall;
+    p += vec2(sin(uTime*.7+p.y*.45+p.x*.2), cos(uTime*.55+p.x*.4-p.y*.15)*.6)*.045*k*tall*uGfx.y;
     p += vec2(.86,.5)*g*.11*k*tall + uLean*.3*k*tall;
     vec2 d=p-uMower.xz; float dl=length(d);
     if(dl<1.2) p+=d/max(dl,.01)*(1.2-dl)*.28*k;

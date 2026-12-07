@@ -549,19 +549,42 @@ B.Hud = class {
       this.textC(t, name, x + (sw - 2) / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
       this.buttons.push({ id: 'lang_' + id, x, y: sy, w: sw - 2, h: 18 });
     });
-    // vibration switch: green when on, grey when off
-    // two switches, the same row each: vibration, battery saver (30 frames a second)
-    [['sound', S.sound, st.sound], ['vibro', S.vibration, st.vibro], ['saver', S.saver, st.saver]].forEach(([id, label, on], i) => {
-      const vy = cy + 78 + i * 19, tx = cx + cw - 16 - 26;
+    // switches, one row each: sound, vibration; then the graphics row that opens its own card
+    const sw2 = (id, label, on, vy) => {
+      const tx = cx + cw - 16 - 26;
       this.text(t, label, cx + 16, vy + 4, 1, '#d6d2e6', null);
       this.round(t, tx, vy, 26, 14, 4, on ? '#7fb35a' : '#5a5966');
       this.disc(t, on ? tx + 19 : tx + 7, vy + 7, 5, '#f2efe6');
       this.buttons.push({ id, x: cx + 10, y: vy - 3, w: cw - 20, h: 20 });
-    });
+    };
+    [['sound', S.sound, st.sound], ['vibro', S.vibration, st.vibro]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 78 + i * 19));
+    { const vy = cy + 78 + 2 * 19, val = S.quality[st.gfx] + '  >', vw = this.textW(val, 1);
+      this.text(t, S.graphics, cx + 16, vy + 4, 1, '#d6d2e6', null);
+      this.text(t, val, cx + cw - 16 - vw, vy + 4, 1, '#e2b84a', null);
+      this.buttons.push({ id: 'gfxOpen', x: cx + 10, y: vy - 3, w: cw - 20, h: 20 }); }
     // bottom row: send the heat log (secondary), done (primary); equal widths
     const bw = Math.max(96, this.textW(S.shareLog, 1) + 20, this.textW(S.done2, 1) + 20), by = cy + chh - 28;
     this.button(t, 'shareLog', S.shareLog, W / 2 - bw / 2 - 4, by, bw, false);
     this.button(t, 'setDone', S.done2, W / 2 + bw / 2 + 4, by, bw, true);
+    if (st.page === 'gfx') this.drawGraphics(t, v, cx, cy, cw, chh, sw2);
+  }
+  // the graphics card, over the settings card and the same size: the quality preset as four
+  // equal segments, then shadows, wind, effects and the battery saver as switches
+  drawGraphics(t, v, cx, cy, cw, chh, sw2) {
+    const S = this.S, st = v.settings, ink = this.INK;
+    this.buttons = [];
+    this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,1)', this.LINE);
+    this.textC(t, S.graphics, cx + cw / 2, cy + 12, 2, ink, null);
+    const Q = ['auto', 'low', 'med', 'high'], sw = Math.floor((cw - 32) / 4), sy = cy + 36;
+    Q.forEach((id, i) => {
+      const x = cx + 16 + i * sw, on = st.gfx === id, w = sw - (i < 3 ? 2 : 0);
+      this.panel(t, x, sy, w, 18, on ? '#e2b84a' : 'rgba(255,255,255,0.06)', on ? '#f3dc9a' : 'rgba(201,197,230,0.5)');
+      this.textC(t, S.quality[id], x + w / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
+      this.buttons.push({ id: 'q_' + id, x, y: sy, w, h: 18 });
+    });
+    [['shadows', S.shadows, st.shadows], ['wind', S.wind, st.wind], ['fx', S.effects, st.fx], ['saver', S.saver, st.saver]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 62 + i * 18));
+    const bw = Math.max(96, this.textW(S.back, 1) + 20);
+    this.button(t, 'gfxBack', S.back, cx + cw / 2, cy + chh - 28, bw, true);
   }
   // the evening receipt: what the day brought and what living costs, then the calendar
   drawDayEnd(t, v, W, H) {

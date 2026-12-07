@@ -2,7 +2,8 @@
 // Rust: the same passes map to wgpu render passes (shadow, ground, objects, grass, particles).
 B.Renderer = class {
   constructor(gl, cfg = {}) {
-    this.gl = gl; this.cfg = Object.assign({ mark: 0.06, grassH: 0.42, shells: 7 }, cfg);
+    this.gl = gl; this.gfx = { shadows: true, wind: true, fx: true };   // graphics settings (platform/web.js)
+    this.cfg = Object.assign({ mark: 0.06, grassH: 0.42, shells: 7 }, cfg);
     this.sun = B.math.norm3([-0.55, 0.62, -0.56]);   // direction towards the sun
     const S = B.buildShaders(this.cfg);
     this.P = { obj: this.compile(S.OBJ_VS, S.OBJ_FS), ground: this.compile(S.GROUND_VS, S.GROUND_FS),
@@ -108,6 +109,7 @@ B.Renderer = class {
     if (u.uTint) gl.uniform3fv(u.uTint, this.tint);
     if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
     if (u.uTime) gl.uniform1f(u.uTime, g.time);
+    if (u.uGfx) { const o = this.gfx; gl.uniform3f(u.uGfx, o.shadows ? 1 : 0, o.wind ? 1 : 0, o.fx ? 1 : 0); }
     if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }
     if (u.uRegion) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.regions); gl.uniform1i(u.uRegion, 4); }
     if (u.uPond) gl.uniform4fv(u.uPond, this.pond);
@@ -195,8 +197,8 @@ B.Renderer = class {
       if (g.treatGame && g.treatGame.licking && Math.sin(g.time * 14) > -0.2) items.push([this.tongueMesh, M.modelMat(c.x, 0, c.z, c.a)]);
       if (c.eat > 0.3 && !g.treatGame) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
     }
-    this.drawShadow(this.sh2, this.sunVP2, items);
-    if (this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
+    if (this.gfx.shadows) this.drawShadow(this.sh2, this.sunVP2, items);   // shadows off in Settings: no shadow passes at all
+    if (this.gfx.shadows && this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
 
     gl.viewport(0, 0, this.w, this.h);
     gl.clearColor(this.sky[0], this.sky[1], this.sky[2], 1);
@@ -243,7 +245,7 @@ B.Renderer = class {
     }
 
     const parts = g.particles.list;
-    if (parts.length) {
+    if (parts.length && this.gfx.fx) {
       const n = Math.min(parts.length, this.pMax), b = this.pBuf;
       for (let i = 0; i < n; i++) {
         const p = parts[i], o = i * 10;
