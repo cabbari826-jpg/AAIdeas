@@ -15,7 +15,7 @@ B.reputation = {
     if (job.pattern != null && job.pattern < 0.6) s -= 1;   // the client asked for a pattern and got a plain lawn   // the client's or the hire shop's mower came back hurt
     return Math.max(1, s);
   },
-  add(g, stars) { g.rep = (g.rep == null ? this.START : g.rep) * 0.8 + stars * 0.2; return g.rep; },
+  add(g, stars) { g.rep = (g.rep == null ? this.START : g.rep) * 0.9 + stars * 0.1; return g.rep; },   // slow (user, 0.32): ~7 perfect jobs from 4.0 to 4.5
   // offers scale with reputation: 3 stars = -7.5%, 5 stars = +15%
   // a good name opens doors: one bigger, better paid yard a day is offered only to gardeners
   // with at least TRUSTED stars (shown locked below that); the hire shop takes 10% off at 4.5 (mowers.rentPrice)

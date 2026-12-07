@@ -543,7 +543,8 @@ Drinks stay pleasant extras, never survival.
 ### 8p. 0.32: the town map — built (2026-12-07)
 - `core/districts.js` (user: "longer" → about one in-game year, all four seasons before the uncle): Village
   (open), Riverside ★4.0 & story day 30 (+10% pay), Old Town ★4.2 & 90 (+20%), The Hills ★4.3 & 180 (+30%),
-  The City ★4.5 & 300 (+45%, the uncle's office). Letters (17 family + 5 kitten + client notes and seasonal
+  The City ★4.5 & 300 (+45%, the uncle's office).
+  Reputation is slow (user): rep = 0.9 old + 0.1 stars, ~7 perfect jobs from 4.0 to 4.5. Letters (17 family + 5 kitten + client notes and seasonal
   letters) are spread over the same year so no stretch feels empty. One district opens per
   morning when both are reached (a note card says so); opened ones stay open. Board cards are spread over
   the open districts (tag with the district name), regular clients stay in the Village.
