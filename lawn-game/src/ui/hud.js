@@ -334,7 +334,7 @@ B.Hud = class {
       if (can) this.buttons.push({ id: 'ctx_buy', x: bx, y: by, w: bw, h: 20 });
     }
     else if (near === 'noFood') this.textC(t, S.noFood, W / 2, H - 30, 1, '#e8a48c', this.SHADE);
-    if (v.homeNote) this.textC(t, S.kittenStory[v.homeNote], W / 2, 40, 1, '#f3dc9a', this.SHADE);
+    if (v.homeNote) this.textC(t, S.kittenStory[v.homeNote], W / 2, 58, 1, '#f3dc9a', this.SHADE);
     if (v.homeNote && near) { }
     else if (!v.moved && !near) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
