@@ -13,7 +13,7 @@ B.Game = class {
     this.home = 0;   // where you live: B.HOMES index (core/homes.js)
     this.monthEarned = 0;  // for the monthly tax
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
-    this.taken = [];   // seeds of today's offers already done
+    this.taken = []; this.clients = {};   // seeds of today's offers already done
     this.owned = B.furniture.starter();   // what stands in the home
     this.style = {};
     this.rep = B.reputation.START;        // what clients think, 1..5 stars
@@ -56,15 +56,15 @@ B.Game = class {
     this.yardLawn = { day: y.day, cells: G.cells };
   }
   serialize() {
-    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(), pass: this.level.pattern ? Array.from(this.grass.pass) : undefined,
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; this.clients = d.clients || {}; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.doors) this.doors = d.doors;
     this.yardLoad(d.yard);
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
@@ -79,7 +79,7 @@ B.Game = class {
   }
   // the day: morning at home -> a job from the board (or a day off) -> maybe another
   // job while the sun is high -> home in the evening -> the calendar -> next morning
-  offers() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) }, ((lock) => ({ lock, locked: !!lock }))(o.premium && !trusted ? 'trusted' : o.pattern && !this.inv.roller ? 'roller' : null))); }
+  offers() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.clients.board(this, B.board.offers(this.cal.day, this.cal.season, this.day.frac), this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) }, ((lock) => ({ lock, locked: !!lock }))(o.premium && !trusted ? 'trusted' : o.pattern && !this.inv.roller ? 'roller' : null))); }
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   goHome(sun = 0.88, seed = this.cal.day) { this.mowerIn = 'home'; this.opts = { sunStart: sun }; this.load(seed, 'home'); }
   // free time between the house and the yard; the mower goes where you ride it

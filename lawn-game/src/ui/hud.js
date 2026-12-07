@@ -517,6 +517,7 @@ B.Hud = class {
       this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
+      if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
       if (o.pitch) { if (!o.water) tags.push([S.pitchTag, '#3a7a4a']); } else if (o.pattern) tags.push([S.patternTags[o.pattern], '#4a8a3a']);   // a pattern order (the sketch is on the plan)
       if (o.lock === 'roller') tags.push([S.needRoller, '#b8524a']);
       if (o.water) tags.push([S.waterTag.replace('{n}', o.waterPay), '#2f78b0']);   // watering after the mowing, paid on top   // the striping roller is on the shopping list
@@ -619,7 +620,7 @@ B.Hud = class {
       this.round(t, cx + 1, cy + 2, cw, ch, 2, 'rgba(20,18,30,0.4)'); this.round(t, cx, cy, cw, ch, 2, '#f4ecd6');
       t.fillStyle = '#e6dbc0'; for (let y = cy + 32; y < cy + ch - 34; y += 11) t.fillRect(cx + 14, y + 9, cw - 28, 1);   // ruled lines
       this.round(t, cx + cw - 26, cy + 6, 16, 18, 1, '#c8644e'); t.fillStyle = '#f4ecd6'; t.fillRect(cx + cw - 23, cy + 9, 10, 12); t.fillStyle = '#5f8fd8'; t.fillRect(cx + cw - 21, cy + 11, 6, 8);   // the stamp
-      this.text(t, S.letterFrom + ': ' + S.who[c.who], cx + 16, cy + 12, 1, '#a8782a', null);
+      this.text(t, (c.note ? S.noteFrom : S.letterFrom) + ': ' + S.who[c.who], cx + 16, cy + 12, 1, '#a8782a', null);
       lines.forEach((l, i) => this.text(t, l, cx + 18, cy + 32 + i * 11, 1, '#3b3050', null));
       const sg = S.sign[c.who]; this.text(t, sg, cx + cw - 18 - this.textW(sg, 1), cy + 32 + lines.length * 11 + 4, 1, '#6a5a70', null);
       nextB(W / 2, cy + ch - 26);

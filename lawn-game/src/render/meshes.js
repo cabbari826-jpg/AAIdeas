@@ -585,6 +585,19 @@ B.meshes = (() => {
       cx += (g[0] + 1) * px;
     }
   }
+  // a regular client's garden things behind the back fence (core/clients.js decor)
+  function decor(m, d) {
+    const x = d.x, z = d.z, W = [0.5, 0.34, 0.22], D = [0.36, 0.24, 0.16];
+    if (d.type === 'bench') { m.box(x, 0.42, z, 1.3, 0.08, 0.4, W); m.box(x, 0.7, z - 0.18, 1.3, 0.3, 0.06, W); for (const s of [-1, 1]) m.box(x + s * 0.55, 0.2, z, 0.08, 0.4, 0.36, D); }
+    else if (d.type === 'birdhouse') { m.box(x, 0.7, z, 0.08, 1.4, 0.08, D); m.box(x, 1.5, z, 0.34, 0.3, 0.3, [0.42, 0.6, 0.72]); m.box(x, 1.7, z, 0.42, 0.08, 0.38, [0.7, 0.32, 0.24]); m.box(x, 1.5, z + 0.16, 0.08, 0.08, 0.02, [0.1, 0.08, 0.1]); }
+    else if (d.type === 'doghouse') { m.box(x, 0.35, z, 0.9, 0.7, 0.8, [0.66, 0.42, 0.26]); m.box(x, 0.78, z, 1.0, 0.16, 0.9, [0.5, 0.22, 0.18]); m.box(x, 0.28, z + 0.41, 0.34, 0.44, 0.02, [0.12, 0.09, 0.1]);
+      m.box(x + 0.75, 0.18, z + 0.35, 0.5, 0.22, 0.24, [0.78, 0.6, 0.38]); m.box(x + 0.98, 0.3, z + 0.35, 0.2, 0.2, 0.2, [0.78, 0.6, 0.38]); }   // Biscuit asleep by his house
+    else if (d.type === 'swing') { for (const s of [-1, 1]) m.box(x + s * 0.7, 0.9, z, 0.1, 1.8, 0.1, W); m.box(x, 1.82, z, 1.6, 0.1, 0.1, W); for (const s of [-1, 1]) m.box(x + s * 0.2, 1.2, z, 0.03, 1.2, 0.03, [0.8, 0.78, 0.7]); m.box(x, 0.58, z, 0.55, 0.06, 0.24, [0.82, 0.36, 0.3]); }
+    else if (d.type === 'hive') { m.box(x, 0.2, z, 0.5, 0.4, 0.5, D); for (let i = 0; i < 3; i++) m.box(x, 0.5 + i * 0.2, z, 0.56, 0.18, 0.5, i % 2 ? [0.94, 0.82, 0.46] : [0.98, 0.9, 0.62]); m.box(x, 1.12, z, 0.64, 0.06, 0.58, [0.72, 0.72, 0.7]); }
+    else if (d.type === 'lantern') { m.box(x, 0.8, z, 0.08, 1.6, 0.08, [0.2, 0.2, 0.22]); m.box(x, 1.66, z, 0.24, 0.26, 0.24, [1, 0.84, 0.5]); m.box(x, 1.82, z, 0.3, 0.06, 0.3, [0.2, 0.2, 0.22]); }
+    else if (d.type === 'gnome') { m.box(x, 0.16, z, 0.26, 0.32, 0.22, [0.3, 0.42, 0.7]); m.box(x, 0.38, z, 0.2, 0.14, 0.18, [0.96, 0.8, 0.68]); m.box(x, 0.3, z + 0.09, 0.18, 0.16, 0.06, [0.95, 0.95, 0.92]); m.box(x, 0.56, z, 0.16, 0.24, 0.16, [0.82, 0.24, 0.2]); }
+    else if (d.type === 'pumpkins') { for (const [dx, s] of [[-0.35, 0.42], [0.15, 0.32], [0.5, 0.24]]) { m.box(x + dx, s / 2, z, s, s * 0.8, s, [0.88, 0.5, 0.18]); m.box(x + dx, s * 0.85, z, 0.05, 0.1, 0.05, [0.3, 0.4, 0.2]); } }
+  }
   // your own mailbox by the gate, the red flag up (letters come in it)
   function mailbox(m, x, z) {
     m.box(x, 0.5, z, 0.08, 1.0, 0.08, [0.45, 0.32, 0.22]); m.box(x, 1.08, z, 0.26, 0.22, 0.42, [0.32, 0.44, 0.52]);
@@ -641,6 +654,7 @@ B.meshes = (() => {
     if (L.home) { room(m, L); return m.v; }
     fence(m, L);
     if (L.yard) { house(m, L.yard); companySign(m, L.yard.garage.x, L.yard.front); mailbox(m, 1.7, L.lawn.hz - 0.35); }
+    for (const d of L.decor || []) decor(m, d);
     L.beds.forEach((b, i) => bed(m, b, L.seed * 31 + i));
     for (const t of L.trees) tree(m, t);
     for (const k of L.rocks) rock(m, k);

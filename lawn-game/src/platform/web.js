@@ -21,7 +21,7 @@
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
-  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, water: Q.get('water') ? (Q.get('water') === '0' ? false : Q.get('water')) : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined });
+  const game = new B.Game(seed, { tall: Q.get('tall') ? Q.get('tall') === '1' : undefined, season: Q.get('season') || undefined, kind: Q.get('kind') || undefined, time: Q.get('night') ? 'night' : undefined, nightAt: Q.get('night') ? +Q.get('night') : undefined, starry: Q.get('starry') ? true : undefined, pool: Q.get('pool') ? true : undefined, pitch: Q.get('pitch') ? true : undefined, pattern: Q.get('pattern') || undefined, water: Q.get('water') ? (Q.get('water') === '0' ? false : Q.get('water')) : undefined, sunStart: Q.get('sun') ? +Q.get('sun') : undefined, client: Q.get('client') || undefined, visit: +(Q.get('visit') || 0) });
   const renderer = new B.Renderer(gl);
   const hud = new B.Hud(window.FONT, B.pickStrings(lang));
 
@@ -288,7 +288,7 @@
   if (Q.get('story') !== null) { game.story = B.story.fresh(game.cal.day - +Q.get('story')); if (Q.get('read')) game.story.read = Q.get('read').split(','); if (Q.get('left')) game.story.left = true; }
   if (Q.get('kit')) { game.kitten = { day: game.cal.day - +(Q.get('kitd') || 0), told: { home: true } }; if (Q.get('kit') !== '?') { game.kitten.name = Q.get('kit'); game.kitten.named = game.kitten.day; } }   // debug: a kitten at home, named or not
   if (Q.get('card')) { const c = Q.get('card'), k = +(Q.get('ci') || 0);
-    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : [];
+    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : [];
     flow.show(cards.slice(k)); }
   if (Q.get('cold')) { game.job.comfort = +Q.get('cold'); game.job.coldTold = true; }
   if (Q.get('tea')) { game.inv.tea = +Q.get('tea'); game.inv.energy = +Q.get('tea'); }

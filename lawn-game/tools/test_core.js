@@ -304,4 +304,13 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('feel: chew', ev.chew || 0, 'strip', ev.strip || 0);
   if (!(ev.chew > 3) || !(ev.strip >= 1)) { ok = false; console.log('FEEL FAILED'); }
 }
+// regular clients: they call after the uncle has left, same garden, notes, a gift on the 4th visit
+{ const q = new B.Game(31); q.cal.day = 190; q.story = B.story.fresh(q.cal.day - 40); q.story.left = true;
+  let found = null; for (let d = 0; d < 7 && !found; d++) { const o = q.offers().find(o => o.client); if (o) found = o; else q.cal.day++; }
+  const L1 = B.levelgen.generate(found.seed, { season: 'autumn', offer: found }), cans = q.inv.cans;
+  const notes = []; for (let i = 0; i < 4; i++) notes.push(B.clients.visited(q, 'tom').key);
+  const L4 = B.levelgen.generate(B.clients.get('tom').seed, { season: 'autumn', client: 'tom', visit: 4 });
+  console.log('clients: today', found.client, 'decor', (L1.decor || []).map(d => d.type).join(','), 'tom notes', notes.join(','), 'gift cans', cans, '->', q.inv.cans, 'decor at 4', L4.decor.map(d => d.type).join(','), 'letters', B.clients.letters(q).map(l => l[2]).join(','));
+  if (!found || q.inv.cans !== cans + 1 || notes[3] !== 'n_tom4' || !L4.decor.length || !B.clients.letters(q).length) { ok = false; console.log('CLIENTS FAILED'); }
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

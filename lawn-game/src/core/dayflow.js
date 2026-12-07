@@ -14,7 +14,7 @@ B.DayFlow = class {
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
-    g.story = B.story.fresh(g.cal.day); g.mowerIn = 'home';
+    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.mowerIn = 'home';
     g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
     this.show(B.story.intro(), () => this.openBoard('morning'));
   }
@@ -30,8 +30,9 @@ B.DayFlow = class {
   take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o || o.locked) return false; this.overlay = null; this.g.startJob(o); return true; }
   stayHome() { if (this.is('board')) this.overlay = null; }
   // the uncle's word on the day
-  goHome() { const stars = this.g.job && this.g.job.stars; this.overlay = null; this.g.goHome(); const c = B.story.evening(this.g, stars);
-    if (this.g.kitten && !this.g.kitten.name) c.unshift({ type: 'name' });   // the kitten came home: what to call it
+  goHome() { const stars = this.g.job && this.g.job.stars, J = this.g.job, cl = J && J.phase === 'done' && this.g.opts && this.g.opts.offer && this.g.opts.offer.client, note = cl ? B.clients.visited(this.g, cl) : null; this.overlay = null; this.g.goHome(); const c = B.story.evening(this.g, stars);
+    if (this.g.kitten && !this.g.kitten.name) c.unshift({ type: 'name' });
+    if (note) c.unshift(note);   // the kitten came home: what to call it
     this.show(c); }
   nameKit(i) { if (!this.is('story') || this.overlay.card.type !== 'name' || !B.story.nameKit(this.g, i)) return false; this.storyNext(); return true; }
   // the classifieds at home: new and used mowers, selling your own

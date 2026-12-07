@@ -29,6 +29,7 @@ core/drift.js
 core/tune.js
 core/repair.js
 core/feel.js
+core/clients.js
 core/story.js
 core/dayflow.js
 core/game.js

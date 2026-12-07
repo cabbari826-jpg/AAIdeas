@@ -109,6 +109,7 @@ B.levelgen = (() => {
       const x = r.range(-hx + 2.5, hx - 2.5), z = r.range(-hz + 2.5, hz - 3), rad = r.range(1.2, 2.2);
       if (Math.hypot(x - L.start.x, z - L.start.z) > rad + 2) { L.growth.patches.push({ x, z, r: rad, h: tallLevel && i === 0 ? r.range(1.45, 1.7) : r.range(0.7, 0.9) }); i++; }
     }
+    if (ofr.client || opts.client) L.decor = B.clients.decor(ofr.client || opts.client, ofr.client ? ofr.visit || 0 : opts.visit || 0, L.season, L);   // a regular's garden
     return L;
   }
   // circles the mower collides with
