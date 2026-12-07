@@ -16,5 +16,9 @@ B.reputation = {
   },
   add(g, stars) { g.rep = (g.rep == null ? this.START : g.rep) * 0.8 + stars * 0.2; return g.rep; },
   // offers scale with reputation: 3 stars = -7.5%, 5 stars = +15%
+  // a good name opens doors: one bigger, better paid yard a day is offered only to gardeners
+  // with at least TRUSTED stars (shown locked below that); the hire shop takes 10% off at 4.5 (mowers.rentPrice)
+  TRUSTED: 4.3, PREMIUM: 1.4,
+  trusted(rep) { return (rep == null ? this.START : rep) >= this.TRUSTED; },
   factor(rep) { return B.math.clamp(0.85 + 0.075 * ((rep == null ? this.START : rep) - 3), 0.85, 1.15); },
 };

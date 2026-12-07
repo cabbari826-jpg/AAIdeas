@@ -79,7 +79,7 @@ B.Game = class {
   }
   // the day: morning at home -> a job from the board (or a day off) -> maybe another
   // job while the sun is high -> home in the evening -> the calendar -> next morning
-  offers() { const k = B.reputation.factor(this.rep); return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) })); }
+  offers() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.board.offers(this.cal.day, this.cal.season, this.day.frac).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k), locked: !!o.premium && !trusted })); }
   startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   goHome(sun = 0.88, seed = this.cal.day) { this.mowerIn = 'home'; this.opts = { sunStart: sun }; this.load(seed, 'home'); }
   // free time between the house and the yard; the mower goes where you ride it

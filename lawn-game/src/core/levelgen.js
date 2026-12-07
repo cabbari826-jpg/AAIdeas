@@ -20,7 +20,8 @@ B.levelgen = (() => {
   function generate(seed, opts = {}) {
     const r = new B.Rng(seed);
     // yards differ in size and shape: small town gardens to long country lawns
-    const hx = Math.round(r.range(7.5, 13) * 2) / 2, hz = Math.round(r.range(5.5, 9) * 2) / 2;
+    let hx = Math.round(r.range(7.5, 13) * 2) / 2, hz = Math.round(r.range(5.5, 9) * 2) / 2;
+    if (opts.size === 'large' || (opts.offer && opts.offer.premium)) { hx = Math.max(hx, 12.5); hz = Math.max(hz, 8.5); }   // the trusted gardener's estate
     const gx = Math.round(r.range(-hx + 3, hx - 3) * 2) / 2;   // the gate (and where the mower starts)
     const L = { seed, season: opts.season || 'summer', time: opts.time || 'day', lawn: { hx, hz },
       start: { x: gx, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: gx, w: 2 } };

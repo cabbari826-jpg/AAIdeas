@@ -381,7 +381,7 @@ B.Hud = class {
     t.fillStyle = 'rgba(20,18,30,0.74)'; t.fillRect(0, 0, W, H);
     this.textC(t, S.jobsToday, W / 2, 8, 2, this.INK, null);
     const note = v.saleDay && b.board === 'morning';   // stay home today: 10% off
-    const gap = 8, nw = Math.min(104, Math.floor((W - 24 - gap * (n - 1)) / n)), nh = Math.min(116, H - 66) - (note ? 12 : 0), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
+    const gap = n > 3 ? 6 : 8, nw = Math.min(104, Math.floor((W - (n > 3 ? 12 : 24) - gap * (n - 1)) / n)), nh = Math.min(116, H - 66) - (note ? 12 : 0), x0 = Math.round(W / 2 - (n * nw + (n - 1) * gap) / 2), y0 = 30;
     offers.forEach((o, i) => {
       const x = x0 + i * (nw + gap), y = y0, tilt = [-1, 1, 0][i % 3];
       this.round(t, x + 1, y + 2, nw, nh, 2, 'rgba(20,18,30,0.4)');
@@ -391,16 +391,32 @@ B.Hud = class {
       const ink = '#3b3050', cx = x + nw / 2; let yy = y + tilt + 10;
       this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
       this.yardMap(t, o, x + 8, yy, nw - 16, 30); yy += 36;
+      if (o.locked) {   // for trusted gardeners only: a padlock and the stars it needs instead of the terms
+        const lw = 14, lx = Math.round(cx - lw / 2), ly = yy;
+        t.fillStyle = '#8a7f88'; t.fillRect(lx + 3, ly, 8, 2); t.fillRect(lx + 2, ly + 1, 2, 7); t.fillRect(lx + 10, ly + 1, 2, 7);
+        t.fillStyle = '#c69a2e'; t.fillRect(lx, ly + 7, lw, 10); t.fillStyle = '#7a5a20'; t.fillRect(lx + 6, ly + 10, 2, 4);
+        const need = B.reputation.TRUSTED.toFixed(1), nwid = this.textW(need, 1);
+        this.textC(t, S.premiumTag, cx, ly + 24, 1, '#a8782a', null);
+        this.textC(t, S.trustedOnly, cx, ly + 35, 1, '#6a5a70', null);
+        this.star(t, Math.round(cx - (nwid + 10) / 2) + 3, ly + 50, '#e2b84a'); this.text(t, need, Math.round(cx - (nwid + 10) / 2) + 10, ly + 46, 1, '#a8782a', null);
+        return;
+      }
       const s2 = String(o.base), sw = this.textW(s2, 2);
       this.text(t, s2, Math.round(cx - (sw + 9) / 2), yy, 2, ink, null); this.coin(t, Math.round(cx + (sw + 9) / 2 - 7), yy + 4); yy += 18;
       this.textC(t, S.by[o.deadlineId], cx, yy + 1, 1, '#6a5a70', null); yy += 11;
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
+      if (o.premium) tags.push([S.premiumTag, '#a8782a']);
       if (o.tight) tags.push([S.tightTag, '#b8524a']);
       if (o.rush) tags.push([S.rushTag, '#c08a2a']);
       if (o.tool && o.tool !== 'own') tags.push([o.tool === 'clientPush' ? S.clientPush : S.clientRide, '#3f6a8a']);   // the client's own mower
       if (o.tall) tags.push([S.scytheTag, '#5a7a3a']);
-      for (const [tg, col] of tags.slice(0, 2)) { this.textC(t, tg, cx, yy + 1, 1, col, null); yy += 11; }
+      for (const [tg, col] of tags.slice(0, 2)) {   // a tag too wide for a narrow card goes on two lines
+        if (yy > y + tilt + nh - 14) break;
+        if (this.textW(tg, 1) <= nw - 6) { this.textC(t, tg, cx, yy + 1, 1, col, null); yy += 11; continue; }
+        const w = tg.split(' '), h = Math.ceil(w.length / 2);
+        this.textC(t, w.slice(0, h).join(' '), cx, yy + 1, 1, col, null); this.textC(t, w.slice(h).join(' '), cx, yy + 10, 1, col, null); yy += 20;
+      }
       this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
     const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);

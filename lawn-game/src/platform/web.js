@@ -266,6 +266,7 @@
   if (Q.get('purr')) B.modes.home.pet(game);
   if (Q.get('market')) flow.openMarket(Q.get('market') === 'homes' ? 'homes' : 'mowers');
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); }
+  if (Q.get('rep')) game.rep = +Q.get('rep');
   if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }

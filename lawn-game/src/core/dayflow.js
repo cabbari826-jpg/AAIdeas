@@ -16,7 +16,7 @@ B.DayFlow = class {
     g.goHome(0.06); this.openBoard('morning');
   }
   openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }
-  take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o) return false; this.overlay = null; this.g.startJob(o); return true; }
+  take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o || o.locked) return false; this.overlay = null; this.g.startJob(o); return true; }
   stayHome() { if (this.is('board')) this.overlay = null; }
   goHome() { this.overlay = null; this.g.goHome(); }
   // the classifieds at home: new and used mowers, selling your own
