@@ -14,7 +14,7 @@ B.DayFlow = class {
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
-    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.mowerIn = 'home';
+    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.mowerIn = 'home';
     g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
     this.show(B.story.intro(), () => this.openBoard('morning'));
   }
@@ -28,11 +28,15 @@ B.DayFlow = class {
   talkUncle() { if (B.story.uncleHere(this.g)) this.show(B.story.chat(this.g)); }
   openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }
   take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o || o.locked) return false; this.overlay = null; this.g.startJob(o); return true; }
+  // the town map from the board, and back
+  openMap() { if (!this.is('board')) return false; this.prev = this.overlay; this.overlay = { kind: 'map' }; return true; }
+  closeMap() { if (!this.is('map')) return false; this.overlay = this.prev; this.prev = null; return true; }
   stayHome() { if (this.is('board')) this.overlay = null; }
   // the uncle's word on the day
   goHome() { const stars = this.g.job && this.g.job.stars, J = this.g.job, cl = J && J.phase === 'done' && this.g.opts && this.g.opts.offer && this.g.opts.offer.client, note = cl ? B.clients.visited(this.g, cl) : null; this.overlay = null; this.g.goHome(); const c = B.story.evening(this.g, stars);
     if (this.g.kitten && !this.g.kitten.name) c.unshift({ type: 'name' });
-    if (note) c.unshift(note);   // the kitten came home: what to call it
+    if (note) c.unshift(note);
+    const fin = J && J.phase === 'done' && B.districts.finale(this.g, this.g.opts && this.g.opts.offer); if (fin) c.push(...fin);   // the kitten came home: what to call it
     this.show(c); }
   nameKit(i) { if (!this.is('story') || this.overlay.card.type !== 'name' || !B.story.nameKit(this.g, i)) return false; this.storyNext(); return true; }
   // the classifieds at home: new and used mowers, selling your own
@@ -57,5 +61,5 @@ B.DayFlow = class {
     this.overlay = { kind: 'calendar', t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } };
   }
   get canStartDay() { return this.is('calendar') && this.overlay.t > 1.9; }
-  startDay() { if (!this.canStartDay) return false; this.overlay = null; B.story.overnight(this.g); this.g.nextMorning(); this.show(B.story.morning(this.g), () => this.openBoard('morning')); return true; }
+  startDay() { if (!this.canStartDay) return false; this.overlay = null; B.story.overnight(this.g); this.g.nextMorning(); const mc = B.story.morning(this.g), dn = B.districts.unlock(this.g); if (dn) mc.push(dn); this.show(mc, () => this.openBoard('morning')); return true; }
 };

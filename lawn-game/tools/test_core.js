@@ -313,4 +313,12 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('clients: today', found.client, 'decor', (L1.decor || []).map(d => d.type).join(','), 'tom notes', notes.join(','), 'gift cans', cans, '->', q.inv.cans, 'decor at 4', L4.decor.map(d => d.type).join(','), 'letters', B.clients.letters(q).map(l => l[2]).join(','));
   if (!found || q.inv.cans !== cans + 1 || notes[3] !== 'n_tom4' || !L4.decor.length || !B.clients.letters(q).length) { ok = false; console.log('CLIENTS FAILED'); }
 }
+// the town map: districts open with stars and days; the city's first job is the finale
+{ const q = new B.Game(41); q.story = B.story.fresh(q.cal.day - 130); q.story.left = true; q.rep = 4.8;
+  const opened = []; for (let i = 0; i < 6; i++) { const c = B.districts.unlock(q); if (c) opened.push(c.district); }
+  const offers = q.offers(), cities = offers.filter(o => o.district === 'city').length;
+  const fin = B.districts.finale(q, { district: 'city' }), again = B.districts.finale(q, { district: 'city' });
+  console.log('districts: opened', opened.join(','), 'city cards today', cities, 'finale cards', fin && fin.length, 'again', again);
+  if (opened.length !== 4 || !fin || fin.length !== 4 || again || !q.story.done) { ok = false; console.log('DISTRICTS FAILED'); }
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

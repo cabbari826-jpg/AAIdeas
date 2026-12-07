@@ -539,3 +539,13 @@ Drinks stay pleasant extras, never survival.
   KB per job, kept with the album entry. The replay re-runs `cutCircle` along the samples deterministically.
 - Graphics settings switch "Replays" (off on Low / weak phones); optional top-down 2D fallback (the lawn
   plan from the job board with the path drawn in).
+
+### 8p. 0.32: the town map — built (2026-12-07)
+- `core/districts.js`: Village (open), Riverside ★4.0 & story day 14 (+10% pay), Old Town ★4.2 & 35 (+20%),
+  The Hills ★4.4 & 70 (+30%), The City ★4.6 & 120 (+45%, the uncle's office). One district opens per
+  morning when both are reached (a note card says so); opened ones stay open. Board cards are spread over
+  the open districts (tag with the district name), regular clients stay in the Village.
+- Map screen from the board ("Map" beside "Stay home"): five districts along one road, open ones in colour
+  with their pay bonus, locked ones grey with a padlock and what they need, the City marked "Uncle Walter".
+- The first finished job in the City: three cards of Walter in his office ("a company isn't a sign, it's
+  you"), then the closing card ("The First Season" complete, keep mowing as long as you like); `story.done`.

@@ -160,6 +160,8 @@
       else if (b && b.startsWith('tick_')) { if (flow.tick(b.slice(5))) buzz(10); }
       else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
       else if (b === 'stay') flow.stayHome();
+      else if (b === 'map') flow.openMap();
+      else if (b === 'mapBack') flow.closeMap();
       else if (b && b.startsWith('mkBuy')) { if (flow.buyMower(+b.slice(5))) buzz(40); }
       else if (b === 'mkSell') { if (flow.sellMower()) buzz(30); }
       else if (b === 'mkClose') flow.closeMarket();
@@ -286,9 +288,10 @@
   if (Q.get('thanks')) { game.job.thanks = true; }
   // #story=N: N days into the story (0 = the arrival, 7+ = the uncle has left); #card=intro|morning|evening|letter|bye shows its cards
   if (Q.get('story') !== null) { game.story = B.story.fresh(game.cal.day - +Q.get('story')); if (Q.get('read')) game.story.read = Q.get('read').split(','); if (Q.get('left')) game.story.left = true; }
+  if (Q.get('dist')) game.districts = B.DISTRICTS.slice(0, +Q.get('dist')).map(D => D.id);   // debug: open districts
   if (Q.get('kit')) { game.kitten = { day: game.cal.day - +(Q.get('kitd') || 0), told: { home: true } }; if (Q.get('kit') !== '?') { game.kitten.name = Q.get('kit'); game.kitten.named = game.kitten.day; } }   // debug: a kitten at home, named or not
   if (Q.get('card')) { const c = Q.get('card'), k = +(Q.get('ci') || 0);
-    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : [];
+    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : c === 'finale' ? B.districts.finale(game, { district: 'city' }) : c === 'district' ? [{ type: 'note', key: 'district', i: 0, district: Q.get('d') || 'riverside' }] : [];
     flow.show(cards.slice(k)); }
   if (Q.get('cold')) { game.job.comfort = +Q.get('cold'); game.job.coldTold = true; }
   if (Q.get('tea')) { game.inv.tea = +Q.get('tea'); game.inv.energy = +Q.get('tea'); }
@@ -330,7 +333,7 @@
   if (Q.get('market')) flow.openMarket(Q.get('market') === 'homes' ? 'homes' : 'mowers');
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); if (Q.get('repair')) B.modes.tune.act(game, Q.get('repair')); }
   if (Q.get('rep')) game.rep = +Q.get('rep');
-  if (Q.get('board')) flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning');
+  if (Q.get('board')) { flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning'); if (Q.get('map')) flow.openMap(); }
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }
   if (Q.get('yard')) { if (Q.get('ride')) game.mowerIn = 'yard'; game.goYard({ walker: [+(Q.get('ywx') || 0), +(Q.get('ywz') || 0), 0], mower: [+(Q.get('ywx') || 2.2), +(Q.get('ywz') || -1.6), 0] }, !!Q.get('ride')); moved = true; }
@@ -401,7 +404,7 @@
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, storyUI: flow.is('story') ? flow.overlay.card : null, kitName: B.story.kitName(game) || 'Ginger',
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, storyUI: flow.is('story') ? flow.overlay.card : null, mapUI: flow.is('map') ? { open: B.districts.open(game), done: !!(game.story && game.story.done) } : null, kitName: B.story.kitName(game) || 'Ginger',
       comfort: B.comfort.kind(game) && (game.job.phase === 'play' || game.job.phase === 'water') ? { kind: B.comfort.kind(game), v: game.job.comfort || 0, n: game.inv[B.comfort.item(B.comfort.kind(game))] || 0 } : null, uncleFuel: game.job.uncleFuel && game.job.t < 6, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       gauge: game.modeName === 'mow' && game.mower.baseCut && !(game.job.drift && game.job.drift.kind === 'leaves') ? { sharp: game.mower.sharp, cond: game.mower.cond, eff: B.mowers.eff(game.mower) } : null,

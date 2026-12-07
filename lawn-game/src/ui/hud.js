@@ -179,6 +179,7 @@ B.Hud = class {
     if (v.settings) { this.drawSettings(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
+    if (v.mapUI) { this.drawMap(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
     if (v.marketUI) { this.drawMarket(t, v, W, H); return; }
     if (v.mode === 'repair' && v.repairUI) { this.drawRepair(t, v, W, H); return; }
@@ -518,6 +519,7 @@ B.Hud = class {
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
       if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
+      else if (o.district && o.district !== 'village') tags.push([S.districts[o.district], '#6a5a3a']);   // where in town
       if (o.pitch) { if (!o.water) tags.push([S.pitchTag, '#3a7a4a']); } else if (o.pattern) tags.push([S.patternTags[o.pattern], '#4a8a3a']);   // a pattern order (the sketch is on the plan)
       if (o.lock === 'roller') tags.push([S.needRoller, '#b8524a']);
       if (o.water) tags.push([S.waterTag.replace('{n}', o.waterPay), '#2f78b0']);   // watering after the mowing, paid on top   // the striping roller is on the shopping list
@@ -556,8 +558,9 @@ B.Hud = class {
       }
       if (!o.locked) this.buttons.push({ id: 'offer' + i, x, y, w: nw, h: nh });
     });
-    const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24);
-    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2, Math.min(H - 24, y0 + nh + 8), bw, note);
+    const lbl = b.board === 'more' ? S.home : S.stay, bw = Math.max(110, this.textW(lbl, 1) + 24, this.textW(S.mapBtn, 1) + 24), by = Math.min(H - 24, y0 + nh + 8);
+    this.button(t, b.board === 'more' ? 'home' : 'stay', lbl, W / 2 - bw / 2 - 4, by, bw, note);   // a pair: stay home | the town map
+    this.button(t, 'map', S.mapBtn, W / 2 + bw / 2 + 4, by, bw, false);
     if (note) this.textC(t, S.saleNote, W / 2, Math.min(H - 24, y0 + nh + 8) + 26, 1, '#f3dc9a', this.SHADE);
   }
   // a small dark plate: a blade and its sharpness, an engine and its condition, the efficiency
@@ -605,7 +608,7 @@ B.Hud = class {
   // of the scene, a letter on paper; any tap turns the card
   drawStory(t, v, W, H) {
     const c = v.storyUI, S = this.S, ST = S.story, co = B.STORY.COMPANY;
-    const txt = (c.type === 'letter' ? ST.letters[c.key] : c.type === 'name' ? ST.nameAsk : ST[c.key][c.i] || '').replace('{co}', co).replace(/\{kit\}/g, c.kit || v.kitName);
+    const txt0 = (c.type === 'letter' ? ST.letters[c.key] : c.type === 'name' ? ST.nameAsk : ST[c.key][c.i] || '').replace('{co}', co).replace(/\{kit\}/g, c.kit || v.kitName), txt = c.district ? txt0.replace('{d}', S.districts[c.district]) : txt0;
     const nextB = (cx, y) => { const bw = Math.max(84, this.textW(S.next, 1) + 20); this.button(t, 'storyNext', S.next, cx, y, bw, true); };
     if (c.type === 'talk') {   // a speech card along the bottom: who speaks, what they say
       this.dim(t, W, H, 0.25);
@@ -641,6 +644,30 @@ B.Hud = class {
       nextB(W / 2, cy + ch - 28);
     }
     this.buttons.push({ id: 'storyNext', x: 0, y: 0, w: W, h: H });   // a tap anywhere turns it
+  }
+  // the town map (core/districts.js): five districts along one road, open ones in colour,
+  // locked ones grey with what they need; the city carries the uncle's office
+  drawMap(t, v, W, H) {
+    const M = v.mapUI, S = this.S, n = B.DISTRICTS.length;
+    this.dim(t, W, H, 0.74);
+    this.textC(t, S.mapTitle, W / 2, 8, 2, this.INK, null);
+    const cw = Math.min(W - 24, 360), ch = Math.min(120, H - 62), cx = Math.round(W / 2 - cw / 2), cy = 28;
+    this.round(t, cx + 1, cy + 2, cw, ch, 2, 'rgba(20,18,30,0.4)'); this.round(t, cx, cy, cw, ch, 2, '#f4ecd6');
+    // nodes zigzag along the road: even ones high with their words above, odd ones low with words below
+    const P = B.DISTRICTS.map((D, i) => [Math.round(cx + cw * (0.12 + i * 0.19)), cy + (i % 2 ? Math.round(ch * 0.58) : Math.round(ch * 0.38))]);
+    t.fillStyle = '#d8c8a0'; for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 12; k++) { const a = k / 12; t.fillRect(Math.round(P[i][0] + (P[i + 1][0] - P[i][0]) * a) - 1, Math.round(P[i][1] + (P[i + 1][1] - P[i][1]) * a) - 1, 3, 3); }   // the road
+    B.DISTRICTS.forEach((D, i) => {
+      const [x, y] = P[i], open = M.open.includes(D.id), col = open ? ['#7fb35a', '#5f8fd8', '#c8644e', '#a8782a', '#8a3a6a'][i] : '#b8b0a0';
+      this.disc(t, x, y, 9, '#3b3050'); this.disc(t, x, y, 8, col);
+      if (!open) { t.fillStyle = '#3b3050'; t.fillRect(x - 3, y - 1, 7, 5); t.fillRect(x - 2, y - 4, 1, 3); t.fillRect(x + 2, y - 4, 1, 3); t.fillRect(x - 2, y - 5, 5, 1); }   // a padlock
+      else if (D.final) { t.fillStyle = '#f4ecd6'; t.fillRect(x - 3, y - 2, 7, 5); t.fillRect(x - 2, y - 4, 5, 2); t.fillRect(x - 1, y - 5, 3, 1); }   // the office
+      const L = [[S.districts[D.id], open ? '#3b3050' : '#8a8070']];
+      if (!open) L.push([S.mapNeed.replace('{r}', D.rep.toFixed(1)).replace('{d}', D.day), '#a8782a']); else if (D.pay > 1) L.push(['+' + Math.round((D.pay - 1) * 100) + '%', '#4a8a3a']);
+      if (D.final) L.push([M.done ? S.mapDone : S.mapUncle, '#8a3a6a']);
+      const y0 = i % 2 ? y + 12 : y - 12 - L.length * 10 + 2;
+      L.forEach(([s2, c2], k) => { const hw = this.textW(s2, 1) / 2; this.textC(t, s2, Math.round(B.math.clamp(x, cx + hw + 4, cx + cw - hw - 4)), y0 + k * 10, 1, c2, null); });
+    });
+    this.button(t, 'mapBack', S.mapBack, W / 2, cy + ch + 8, 120, false);
   }
   // a condition bar: green to red, 30 px
   condBar(t, x, y, c) {
