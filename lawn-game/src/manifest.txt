@@ -23,6 +23,7 @@ core/yard.js
 core/board.js
 core/treat.js
 core/catplay.js
+core/pool.js
 core/tune.js
 core/repair.js
 core/dayflow.js

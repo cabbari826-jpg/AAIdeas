@@ -111,6 +111,13 @@ B.buildShaders = function (cfg) {
       float f=.88+.12*sin(uTime*9.+vW.x*7.+vW.z*5.)*sin(uTime*5.3+vW.y*11.);
       o=vec4(vC.rgb*f,1.); return;
     }
+    if(mat==7){   // pool water: the colour comes from the mesh (murky or clear), ripples drift with the wind
+      float wt=uTime*(.3+.7*uGfx.y); vec2 fp=vW.xz+vec2(wt*.06,sin(wt*.4+vW.x*1.7)*.05);
+      vec4 m2=marks(ivec2(floor(fp/MARK))); float sh=shadowAt(snap(vW)+N*.03);
+      vec3 c=vC.rgb*(.72+.3*sh+.12*(m2.r-.5));
+      if(m2.b>.9) c=mix(c,vec3(.92,.97,1.),.45); else if(m2.b<.05 && sh>.5) c=mix(c,vec3(.99,.93,.72),.6);
+      o=vec4(canvas(c),1.); return;
+    }
     if(mat==2 && seeThrough(vW)) discard;
     vec3 s = uLocal>.5 ? vW : snap(vW);
     float sh=shadowAt(s+N*.03);

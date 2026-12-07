@@ -10,6 +10,7 @@ B.modes.mow = {
     g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
     g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
+    g.job.poolLeaves = g.level.pool ? B.pool.leaves(g.level) : null;   // a pool to skim (core/pool.js)
     g.contract = B.contract.make(g.level, g.grass, g.day);
     const o = g.opts.offer;   // the job was picked on the board: keep the terms it showed
     if (o) { g.contract.base = o.base; g.contract.deadlineId = o.deadlineId; g.contract.deadline = B.DEADLINES.find(d => d.id === o.deadlineId).frac; }
@@ -82,7 +83,7 @@ B.modes.mow = {
   // a little extra for turning up with a clean shiny machine; the rating; your machine's state
   settle(g, endFrac, done) {
     const j = g.job, m = g.mower, u = j.use || { tool: 'own', own: true };
-    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done });
+    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean) });
     j.damage = Math.max(0, (j.cond0 == null ? m.cond : j.cond0) - m.cond);
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }

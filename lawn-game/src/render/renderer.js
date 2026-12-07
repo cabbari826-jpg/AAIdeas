@@ -12,7 +12,7 @@ B.Renderer = class {
     this.regions = this.tex(128, B.paint.paintRegions(128, 99), gl.LINEAR);
     this.bodies = new Map();   // mower bodies by model + paint + stickers + spoiler + dirt step
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
-    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
+    this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.leafMeshes = B.LEAF_COLORS.map(c => this.upload(B.meshes.leaf(c))); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
     this.legMesh = this.upload(B.meshes.walkerLeg()); this.armMesh = this.upload(B.meshes.walkerArm()); this.armsFwdMesh = this.upload(B.meshes.walkerArmsFwd()); this.scytheBackMesh = this.upload(B.meshes.scytheBack()); this.walkPh = 0; this.lastT = 0;
     this.ground = this.upload(B.meshes.plane(-45, -35, 45, 45), true);
     this.sh1 = this.shadowTarget(1024); this.sh2 = this.shadowTarget(256);
@@ -198,6 +198,7 @@ B.Renderer = class {
       if (g.treatGame && g.treatGame.licking && Math.sin(g.time * 14) > -0.2) items.push([this.tongueMesh, M.modelMat(c.x, 0, c.z, c.a)]);
       if (c.eat > 0.3 && !g.treatGame) items.push([this.treatMesh, M.modelMat(c.x + Math.sin(c.a) * 0.5, 0, c.z + Math.cos(c.a) * 0.5, c.a + 1.57)]);
     }
+    if (g.level.pool && g.job && g.job.poolLeaves) for (const l of g.job.poolLeaves) items.push([this.leafMeshes[l.c], M.modelMat(l.x, B.POOL_Y + 0.008, l.z, l.a)]);
     if (this.gfx.shadows) this.drawShadow(this.sh2, this.sunVP2, items);   // shadows off in Settings: no shadow passes at all
     if (this.gfx.shadows && this.staticShadowFrames < 2) { this.drawShadow(this.sh1, this.sunVP1, [[this.world, this.ident]]); this.staticShadowFrames++; }
 

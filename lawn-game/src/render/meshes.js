@@ -99,6 +99,17 @@ B.meshes = (() => {
       m.box(b.x + Math.cos(a) * d, 0.34 + rnd() * 0.15, b.z + Math.sin(a) * d, 0.09, 0.09, 0.09, fl[i % 4], rnd(), 0);
     }
   }
+  // a client's pool: a stone coping round it, tiled sides, the water (murky until skimmed),
+  // a steel ladder at one end and the bucket for the leaves on the edge
+  function pool(m, P) {
+    const e = 0.28, tile = [0.86, 0.84, 0.78], side = [0.55, 0.74, 0.8];
+    m.box(P.x, 0.07, P.z - P.hz - e / 2, P.hx * 2 + e * 2, 0.14, e, tile, 0, 4); m.box(P.x, 0.07, P.z + P.hz + e / 2, P.hx * 2 + e * 2, 0.14, e, tile, 0, 4);
+    m.box(P.x - P.hx - e / 2, 0.07, P.z, e, 0.14, P.hz * 2, tile, 0, 4); m.box(P.x + P.hx + e / 2, 0.07, P.z, e, 0.14, P.hz * 2, tile, 0, 4);
+    m.box(P.x, 0.03, P.z, P.hx * 2, 0.06, P.hz * 2, side);   // the tiled shell just below the surface shows round the edge
+    m.box(P.x, B.POOL_Y, P.z, P.hx * 2 - 0.04, 0.012, P.hz * 2 - 0.04, P.clean ? [0.42, 0.78, 0.86] : [0.42, 0.52, 0.3], 0, 7);
+    for (const s of [-0.22, 0.22]) { m.box(P.x - P.hx + 0.25 + s, 0.32, P.z - P.hz - 0.08, 0.04, 0.5, 0.04, [0.78, 0.8, 0.84]); m.box(P.x - P.hx + 0.25 + s, 0.56, P.z - P.hz + 0.04, 0.04, 0.04, 0.24, [0.78, 0.8, 0.84]); }
+    const b = P.bucket; m.box(b.x, 0.14, b.z, 0.3, 0.28, 0.3, [0.36, 0.56, 0.72]); m.box(b.x, 0.285, b.z, 0.26, 0.01, 0.26, [0.2, 0.22, 0.26]); m.box(b.x, 0.36, b.z, 0.32, 0.02, 0.02, [0.7, 0.72, 0.76]);
+  }
   function rock(m, k) {
     const R = new B.Rng(k.seed); rnd = () => R.next();
     m.box(k.x, k.r * 0.45, k.z, k.r * 2, k.r * 0.9, k.r * 1.6, [0, 0, 0], rnd() * 3, 4);
@@ -613,6 +624,7 @@ B.meshes = (() => {
     for (const t of L.trees) tree(m, t);
     for (const k of L.rocks) rock(m, k);
     for (const b of L.bushes) bush(m, b);
+    if (L.pool) pool(m, L.pool);
     if (L.pond) {
       const R = new B.Rng(L.seed + 5);
       for (const sx of [-1, 1]) m.box(L.pond.x + sx * (L.pond.rx - 0.6), 0.1, L.pond.z + 1.6, 0.5, 0.22, 0.4, [0, 0, 0], R.next(), 4);
@@ -824,5 +836,7 @@ B.meshes = (() => {
   // a little fish-shaped cat treat
   function treat() { const m = new Mesh(), c = [0.92, 0.6, 0.32]; m.box(0, 0.03, 0, 0.12, 0.05, 0.06, c); m.box(-0.08, 0.03, 0, 0.05, 0.06, 0.08, [0.85, 0.5, 0.28]); return m.v; }
   const plane = (x0, z0, x1, z1) => [x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0];
-  return { world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
+  // one leaf, flat, in a given colour (the renderer keeps one mesh per colour)
+  function leaf(c) { const m = new Mesh(); m.box(0, 0, 0, 0.16, 0.012, 0.1, c); m.box(0.02, 0.008, 0, 0.1, 0.006, 0.05, c.map(k => Math.min(1, k * 1.15))); m.box(-0.09, 0.004, 0, 0.04, 0.008, 0.012, c.map(k => k * 0.7)); return m.v; }
+  return { leaf, world, cat, catSleep, tongue, treat, mower, mowerDeluxe, mowerBody, rider, walker, walkerLeg, walkerArm, walkerArmsFwd, scythe, scytheBack, plane };
 })();

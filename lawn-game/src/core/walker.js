@@ -24,6 +24,7 @@ B.Walker = class {
     const r = this.radius;
     this.x = clamp(this.x, -lawn.hx - 2, lawn.hx + 2); this.z = clamp(this.z, -lawn.hz - 1, lawn.hz + 1.5);
     for (const o of obstacles) {
+      if (o.rect) { B.pushOutRects(this, [o.rect], r); continue; }
       const dx = this.x - o.x, dz = this.z - o.z, d = Math.hypot(dx, dz), m = o.r + r;
       if (d < m && d > 1e-4) { this.x = o.x + dx / d * m; this.z = o.z + dz / d * m; }
     }

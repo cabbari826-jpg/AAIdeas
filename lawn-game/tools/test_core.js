@@ -178,4 +178,17 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('cat play: floor round trip', f.x.toFixed(2), f.z.toFixed(2), 'laser catches', caught, 'in', (t / 60).toFixed(1) + 's', 'brushed to', q.catPlay.joy.toFixed(2), 'done', q.catPlay.done);
   if (Math.abs(f.x - 1.2) > 0.01 || Math.abs(f.z - 0.9) > 0.01 || caught < 3 || !q.catPlay.done) ok = false;
   B.modes.catplay.leave(q); if (q.modeName !== 'home') ok = false; }
+// the pool: sweep the net through every leaf, shake it into the bucket; the slip pays for it
+{ const q = new B.Game(11, { pool: true }); const P = q.level.pool; q.control = 'foot'; q.walker.x = P.x; q.walker.z = P.z + P.hz + 0.7; q.pushMode('pool');
+  const n0 = q.job.poolLeaves.length, step = (x, z, hold = true) => q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, hold, point: hold ? B.toScreen(q, x, B.POOL_Y, z, 2) : null, aspect: 2 });
+  for (let i = 0; i < 30; i++) step(0, 0, false);
+  for (let k = 0; k < 60 && q.modeName === 'pool' && !q.poolUI.done; k++) {
+    const U = q.poolUI, L = q.job.poolLeaves;
+    if (U.held >= B.pool.HOLD || (!L.length && U.held)) { step(P.bucket.x, P.bucket.z); step(P.bucket.x + 0.05, P.bucket.z); step(0, 0, false); continue; }
+    const l = L[0]; for (let i = 0; i <= 12; i++) step(l.x - 0.3 + i * 0.05, l.z); step(0, 0, false);
+  }
+  for (let i = 0; i < 120; i++) step(0, 0, false);
+  q.job.phase = 'done'; B.modes.mow.settle(q, 0.4); const line = q.job.payout.lines.find(l => l.id === 'poolLine');
+  console.log('pool: leaves', n0, 'clean', !!P.clean, 'mode', q.modeName, 'slip', line && line.v);
+  if (!P.clean || q.modeName !== 'mow' || !line || line.v !== B.contract.POOL) ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

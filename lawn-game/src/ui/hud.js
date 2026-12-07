@@ -153,7 +153,7 @@ B.Hud = class {
   draw(t, v) {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
-    if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay') this.dirty = true;
+    if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay' || v.mode === 'pool') this.dirty = true;
     const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
     this.last = key; this.dirty = false; this.buttons = [];
@@ -169,6 +169,7 @@ B.Hud = class {
     if (v.mode === 'tune' && v.tuneUI) { this.drawTune(t, v, W, H); return; }
     if (v.mode === 'treat' && v.treatGame) { this.drawTreat(t, v, W, H); return; }
     if (v.mode === 'catplay' && v.catPlay) { this.drawCatPlay(t, v, W, H); return; }
+    if (v.mode === 'pool' && v.poolUI) { this.drawPool(t, v, W, H); return; }
     if (v.mode === 'home' || v.mode === 'yard') { this.drawHome(t, v, W, H); return; }
     // two equal corner pieces: the client's job card on a clipboard (left) and the
     // mower's own dashboard with its fuel dial (right)
@@ -219,6 +220,7 @@ B.Hud = class {
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
       const push = v.kind === 'push', off = push ? this.S.letGo : this.S.getOff, on = push ? this.S.takeMower : this.S.getOn;
       if (v.ctx === 'dismount') this.button(t, 'dismount', off, W / 2, H - 38, Math.max(96, this.textW(off, 1) + 20), true);
+      else if (v.ctx === 'pool') this.button(t, 'pool', this.S.poolBtn, W / 2, H - 38, Math.max(96, this.textW(this.S.poolBtn, 1) + 20), true);
       else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
       if (v.showHint) { }
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
@@ -400,6 +402,26 @@ B.Hud = class {
     }
     this.button(t, 'cpDone', S.done2, W / 2, H - 26, Math.max(96, this.textW(S.done2, 1) + 20), P.done);
   }
+  // skimming the pool: the hint, the net's load, the net under the finger on its long pole
+  drawPool(t, v, W, H) {
+    const U = v.poolUI, S = this.S, n = B.pool.HOLD;
+    const msg = U.done ? S.poolClean : U.msgT > 0 ? S[U.msg] : S.poolHint;
+    this.textC(t, msg, W / 2, 10, 1, U.done ? '#b8d68a' : U.msg === 'netFull' && U.msgT > 0 ? '#e8a06a' : this.INK, this.SHADE);
+    // the load: five little slots, one per leaf in the net
+    const sw = 9, x0 = Math.round(W / 2 - (n * sw + (n - 1) * 3) / 2), y0 = 24;
+    for (let i = 0; i < n; i++) { const x = x0 + i * (sw + 3); t.fillStyle = 'rgba(20,18,30,0.6)'; t.fillRect(x - 1, y0 - 1, sw + 2, sw + 2); t.fillStyle = i < U.held ? '#c87a3a' : 'rgba(242,239,230,0.35)'; t.fillRect(x, y0, sw, sw); }
+    if (U.netS) {
+      const x = Math.round(U.netS.u * W), y = Math.round(U.netS.v * H), r = Math.max(6, Math.round(U.netR * H));
+      // the pole from the bottom right corner to the frame
+      const ex = W - 10, ey = H + 6, steps = Math.max(Math.abs(ex - x), Math.abs(ey - y));
+      for (let i = 0; i <= steps; i += 1) { const k = i / steps; t.fillStyle = i % 6 < 3 ? '#c8ccd6' : '#9aa0ac'; t.fillRect(Math.round(x + (ex - x) * k + (ex - x) / steps * r), Math.round(y + (ey - y) * k), 2, 2); }
+      for (let yy = -r; yy <= r; yy += 3) { const w = Math.round(Math.sqrt(r * r - yy * yy)); t.fillStyle = 'rgba(220,230,235,0.35)'; t.fillRect(x - w, y + yy, w * 2, 1); }
+      for (let xx = -r; xx <= r; xx += 3) { const h = Math.round(Math.sqrt(r * r - xx * xx)); t.fillStyle = 'rgba(220,230,235,0.35)'; t.fillRect(x + xx, y - h, 1, h * 2); }
+      this.ring(t, x, y, r, '#e8eef4'); this.ring(t, x, y, r + 1, '#9aa0ac');
+      for (let i = 0; i < U.held; i++) { t.fillStyle = '#c87a3a'; t.fillRect(x - 4 + (i * 5) % 9, y - 2 + (i * 3) % 5, 3, 2); }
+    }
+    this.button(t, 'poolDone', S.done2, W / 2, H - 26, Math.max(96, this.textW(S.done2, 1) + 20), U.done);
+  }
   // a little bird's-eye plan of a yard for the job notes
   yardMap(t, o, x, y, w, h) {
     const sc = Math.min(w / (o.lawn.hx * 2), h / (o.lawn.hz * 2)), mw = Math.round(o.lawn.hx * 2 * sc), mh = Math.round(o.lawn.hz * 2 * sc);
@@ -443,6 +465,7 @@ B.Hud = class {
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
       if (o.premium) tags.push([S.premiumTag, '#a8782a']);
+      if (o.pool) tags.push([S.poolTag, '#3a7a9a']);
       if (o.tight) tags.push([S.tightTag, '#b8524a']);
       if (o.rush) tags.push([S.rushTag, '#c08a2a']);
       if (o.tool && o.tool !== 'own') tags.push([o.tool === 'clientPush' ? S.clientPush : S.clientRide, '#3f6a8a']);   // the client's own mower

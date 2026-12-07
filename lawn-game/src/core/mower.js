@@ -28,6 +28,7 @@ B.Mower = class {
     this.x = clamp(this.x, -lawn.hx + r, lawn.hx - r);
     this.z = clamp(this.z, -lawn.hz + r, lawn.hz - r);
     for (const o of obstacles) {
+      if (o.rect) { const px = this.x, pz = this.z; B.pushOutRects(this, [o.rect], r * 0.8); if (px !== this.x || pz !== this.z) hit = o; continue; }
       const dx = this.x - o.x, dz = this.z - o.z, d = Math.hypot(dx, dz), m = o.r + r * 0.8;
       if (d < m && d > 1e-4) { this.x = o.x + dx / d * m; this.z = o.z + dz / d * m; hit = o; }
     }

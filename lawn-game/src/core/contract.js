@@ -13,6 +13,7 @@ B.contract = {
   TALL: 15,         // each patch of grass as tall as a person (scythe work first)
   TRIM: 3,          // each bed, tree or rock to mow around carefully
   RUSH: 0.3,        // +30% when the client wants it by noon or earlier
+  POOL: 20,         // skimming the pool, paid on top when it is done
   make(level, grass, day) {
     const area = grass.cuttable * grass.cell * grass.cell;
     const tall = level.growth.patches.filter(p => p.h > 1.3).length;
@@ -31,6 +32,7 @@ B.contract = {
   payout(c, job) {
     if (job.done !== undefined && job.done < 1) {          // unfinished at sunset: pay for the share done
       const lines = [{ id: 'partPay', v: Math.round(c.base * job.done), pct: Math.round(job.done * 100) }];
+      if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
       if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
       const total = Math.max(0, lines.reduce((s, l) => s + l.v, 0));
       return { lines, total };
@@ -39,6 +41,7 @@ B.contract = {
     if (job.endFrac <= c.deadline) lines.push({ id: 'onTime', v: Math.round(c.base * 0.25) });
     else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });
     if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
+    if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
     if (job.borrowed > 0) lines.push({ id: 'borrowLine', v: -10 * job.borrowed });
     if (job.spills > 0) lines.push({ id: 'spill', v: -2 * job.spills });
     const total = Math.max(Math.round(c.base * 0.5), lines.reduce((s, l) => s + l.v, 0));   // never below half

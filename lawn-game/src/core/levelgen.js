@@ -11,6 +11,7 @@
 //   rocks: [{x, z, r, seed}],             rocks in the grass (hazards)
 //   bushes:[{x, y, z, r, seed}],          decoration outside the lawn
 //   pond:  {x, z, rx, rz} | null,
+//   pool:  {x, z, hx, hz, bucket:{x, z}} | null   a swimming pool to skim (summer)
 //   gate:  {x, w}                          gap in the near fence
 //   growth:{style, base, lean, patches:[{x, z, r, h}]}
 //          how overgrown the lawn is: style 'swirl'|'tussock'|'patchy'|'laid'|'meadow',
@@ -50,6 +51,12 @@ B.levelgen = (() => {
       for (let i = 0; i < nTrees; i++) { const p = spot(1.3, 1.8); if (p) add(L.trees, { x: p[0], z: p[1], s: r.range(0.8, 1.15), seed: r.int(1, 1e6), inLawn: true }, 1.3); }
     }
     L.layout = layout;
+    // summer: some clients have a pool full of leaves (own dice, so the rest of the yard is unchanged)
+    { const rp = new B.Rng(seed * 7 + 1), want = opts.pool !== undefined ? opts.pool : L.season === 'summer' && hx >= 8.5 && rp.chance(L.lawn.hx >= 12.5 ? 0.6 : 0.35);
+      if (want) for (let k = 0; k < 40; k++) {
+        const ph = 1.9, pz2 = 1.1, x = rp.range(-hx + ph + 1.6, hx - ph - 1.6), z = rp.range(-hz + pz2 + 1.6, hz - pz2 - 2.6);
+        if (free(x, z, ph + 0.9)) { L.pool = { x, z, hx: ph, hz: pz2, bucket: { x: x + ph + 0.55, z: z + pz2 - 0.1 } }; solid.push({ x, z, r: ph + 0.9 }); break; }
+      } }
     // a few rocks hidden in the grass
     const rocks = r.int(0, 3);
     for (let i = 0, tries = 0; i < rocks && tries < 40; tries++) {
@@ -89,6 +96,7 @@ B.levelgen = (() => {
     for (const t of L.trees) if (t.inLawn) o.push({ x: t.x, z: t.z, r: 0.42, kind: 'tree' });
     for (const b of L.beds) o.push({ x: b.x, z: b.z, r: b.r + 0.1, kind: 'bed' });
     for (const k of L.rocks) o.push({ x: k.x, z: k.z, r: k.r + 0.05, kind: 'rock' });
+    if (L.pool) { const P = L.pool, e = 0.28; o.push({ x: P.x, z: P.z, r: 0, kind: 'pool', rect: { x0: P.x - P.hx - e, z0: P.z - P.hz - e, x1: P.x + P.hx + e, z1: P.z + P.hz + e } }); }
     return o;
   }
   return { generate, obstacles };
