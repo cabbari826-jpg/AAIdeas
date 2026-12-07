@@ -531,3 +531,11 @@ Drinks stay pleasant extras, never survival.
   birdhouse, gnome, lantern) and dresses for the season (pumpkins in autumn, a lantern in winter). Once you
   know each other (2+ visits) each sends one seasonal letter (Rose a Christmas card, Tom autumn leaves,
   Parkers a summer party, Lin spring bees, Hale autumn order).
+
+### 8o. Job replay in 3D (user liked, 2026-12-07) — planned with the photo album (0.35)
+- On the result card a fast 3D replay of the job: the camera rises, the lawn is reset to "before" and the
+  mower re-cuts it along its real path in 5–10 s (time-lapse), then settles on "after".
+- No video: core records only the mower path (x, z, heading, cutting on/off) a few samples per second, a few
+  KB per job, kept with the album entry. The replay re-runs `cutCircle` along the samples deterministically.
+- Graphics settings switch "Replays" (off on Low / weak phones); optional top-down 2D fallback (the lawn
+  plan from the job board with the path drawn in).
