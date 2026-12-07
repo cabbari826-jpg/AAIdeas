@@ -645,30 +645,50 @@ B.Hud = class {
     }
     this.buttons.push({ id: 'storyNext', x: 0, y: 0, w: W, h: H });   // a tap anywhere turns it
   }
-  // the town map (core/districts.js): five districts along one road, open ones in colour,
-  // locked ones grey with what they need; the city carries the uncle's office
+  // the town map (core/districts.js): a painted map with a small pixel miniature of each district
+  // (village, river, old town, hills, city) along one road; locked ones under a mist with what they need
   drawMap(t, v, W, H) {
     const M = v.mapUI, S = this.S, n = B.DISTRICTS.length;
     this.dim(t, W, H, 0.74);
-    this.textC(t, S.mapTitle, W / 2, 8, 2, this.INK, null);
-    const cw = Math.min(W - 24, 360), ch = Math.min(120, H - 62), cx = Math.round(W / 2 - cw / 2), cy = 28;
-    this.round(t, cx + 1, cy + 2, cw, ch, 2, 'rgba(20,18,30,0.4)'); this.round(t, cx, cy, cw, ch, 2, '#f4ecd6');
-    // nodes zigzag along the road: even ones high with their words above, odd ones low with words below
-    const P = B.DISTRICTS.map((D, i) => [Math.round(cx + cw * (0.12 + i * 0.19)), cy + (i % 2 ? Math.round(ch * 0.58) : Math.round(ch * 0.38))]);
-    t.fillStyle = '#d8c8a0'; for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 12; k++) { const a = k / 12; t.fillRect(Math.round(P[i][0] + (P[i + 1][0] - P[i][0]) * a) - 1, Math.round(P[i][1] + (P[i + 1][1] - P[i][1]) * a) - 1, 3, 3); }   // the road
+    this.textC(t, S.mapTitle, W / 2, 6, 2, this.INK, null);
+    const cw = Math.min(W - 24, 360), ch = Math.min(130, H - 54), cx = Math.round(W / 2 - cw / 2), cy = 26;
+    this.round(t, cx + 1, cy + 2, cw, ch, 2, 'rgba(20,18,30,0.4)'); this.round(t, cx, cy, cw, ch, 2, '#e9dcb4');
+    // the land: soft meadow patches, a river from the top through Riverside, painted dabs
+    const R = new B.Rng(7); for (let k = 0; k < 240; k++) { t.fillStyle = ['#cfd49a', '#c4cc8c', '#d9d3a2', '#bfc98a'][k % 4]; t.fillRect(cx + 3 + Math.floor(R.next() * (cw - 9)), cy + 3 + Math.floor(R.next() * (ch - 8)), 3 + Math.floor(R.next() * 4), 2); }
+    const P = B.DISTRICTS.map((D, i) => [Math.round(cx + cw * (0.12 + i * 0.19)), cy + (i % 2 ? Math.round(ch * 0.64) : Math.round(ch * 0.4))]);
+    for (let y = cy + 2; y < cy + ch - 2; y++) { const x = Math.round((P[0][0] + P[1][0]) / 2 - 8 + Math.sin((y - cy) * 0.09) * 8); t.fillStyle = '#7fa6c4'; t.fillRect(x - 3, y, 6, 1); t.fillStyle = '#a9c6da'; t.fillRect(x - 1, y, 2, 1); }
+    t.fillStyle = '#b89a6a'; for (let i = 0; i < n - 1; i++) for (let k = 0; k <= 16; k++) { const a = k / 16; t.fillRect(Math.round(P[i][0] + (P[i + 1][0] - P[i][0]) * a) - 1, Math.round(P[i][1] + 10 + (P[i + 1][1] - P[i][1]) * a), 3, 2); }   // the road
     B.DISTRICTS.forEach((D, i) => {
-      const [x, y] = P[i], open = M.open.includes(D.id), col = open ? ['#7fb35a', '#5f8fd8', '#c8644e', '#a8782a', '#8a3a6a'][i] : '#b8b0a0';
-      this.disc(t, x, y, 9, '#3b3050'); this.disc(t, x, y, 8, col);
-      if (!open) { t.fillStyle = '#3b3050'; t.fillRect(x - 3, y - 1, 7, 5); t.fillRect(x - 2, y - 4, 1, 3); t.fillRect(x + 2, y - 4, 1, 3); t.fillRect(x - 2, y - 5, 5, 1); }   // a padlock
-      else if (D.final) { t.fillStyle = '#f4ecd6'; t.fillRect(x - 3, y - 2, 7, 5); t.fillRect(x - 2, y - 4, 5, 2); t.fillRect(x - 1, y - 5, 3, 1); }   // the office
-      const L = [[S.districts[D.id], open ? '#3b3050' : '#8a8070']];
-      if (!open) L.push([S.mapNeed.replace('{r}', D.rep.toFixed(1)).replace('{d}', D.day), '#a8782a']); else if (D.pay > 1) L.push(['+' + Math.round((D.pay - 1) * 100) + '%', '#4a8a3a']);
-      if (D.final) L.push([M.done ? S.mapDone : S.mapUncle, '#8a3a6a']);
-      const y0 = i % 2 ? y + 12 : y - 12 - L.length * 10 + 2;
-      L.forEach(([s2, c2], k) => { const hw = this.textW(s2, 1) / 2; this.textC(t, s2, Math.round(B.math.clamp(x, cx + hw + 4, cx + cw - hw - 4)), y0 + k * 10, 1, c2, null); });
+      const [x, y] = P[i], open = M.open.includes(D.id);
+      this.miniature(t, D.id, x, y);
+      if (D.final) { t.fillStyle = '#5a4a3a'; t.fillRect(x + 14, y - 16, 1, 9); t.fillStyle = '#c8644e'; t.fillRect(x + 15, y - 16, 5, 3); }   // the uncle's flag over his office
+      if (!open) {   // mist: a pale wash broken into dabs, and a small padlock
+        t.fillStyle = 'rgba(236,230,214,0.72)'; t.fillRect(x - 24, y - 18, 48, 34);
+        const Rm = new B.Rng(11 + i); t.fillStyle = 'rgba(255,255,255,0.5)'; for (let k = 0; k < 14; k++) t.fillRect(x - 24 + Math.floor(Rm.next() * 44), y - 18 + Math.floor(Rm.next() * 32), 6, 2);
+        t.fillStyle = '#6a5a70'; t.fillRect(x - 3, y - 1, 7, 5); t.fillRect(x - 2, y - 4, 1, 3); t.fillRect(x + 2, y - 4, 1, 3); t.fillRect(x - 2, y - 5, 5, 1);
+      }
+      const L2 = [[S.districts[D.id], open ? '#3b3050' : '#8a8070']];
+      if (!open) L2.push([S.mapNeed.replace('{r}', D.rep.toFixed(1)).replace('{d}', D.day), '#a8782a']);
+      else if (D.final) L2.push([M.done ? S.mapDone : S.mapUncle, '#8a3a6a']);
+      else if (D.pay > 1) L2.push(['+' + Math.round((D.pay - 1) * 100) + '%', '#4a8a3a']);
+      const y0 = i % 2 ? y + 20 : y - 22 - L2.length * 10;
+      L2.forEach(([s2, c2], k) => { const hw = this.textW(s2, 1) / 2; this.textC(t, s2, Math.round(B.math.clamp(x, cx + hw + 4, cx + cw - hw - 4)), y0 + k * 10, 1, c2, null); });
     });
-    this.button(t, 'mapBack', S.mapBack, W / 2, cy + ch + 8, 120, false);
+    this.button(t, 'mapBack', S.mapBack, W / 2, cy + ch + 6, 120, false);
   }
+  // one district as a tiny painted diorama, about 44 x 30 px, centred on (x, y)
+  miniature(t, id, x, y) {
+    const r = (a, b, w, h, c) => { t.fillStyle = c; t.fillRect(x + a, y + b, w, h); };
+    const house = (a, b, wall, roof) => { r(a, b, 8, 6, wall); r(a - 1, b - 3, 10, 3, roof); r(a + 1, b - 4, 6, 1, roof); r(a + 3, b + 2, 2, 4, '#5a4038'); };
+    const tree = (a, b) => { r(a, b - 6, 5, 5, '#6f8f4a'); r(a + 1, b - 7, 3, 1, '#86a85a'); r(a + 2, b - 1, 1, 3, '#6a4a30'); };
+    r(-22, 6, 44, 6, '#9fb86a'); r(-20, 4, 40, 2, '#a9c072');   // the ground the miniature stands on
+    if (id === 'village') { house(-16, -1, '#e8d8b0', '#c8644e'); house(-2, 0, '#f0e2c0', '#a8582e'); tree(10, 6); tree(15, 4); for (let k = 0; k < 4; k++) r(-20 + k * 4, 8, 2, 3, '#c8b060'); }
+    else if (id === 'riverside') { r(-22, 7, 44, 3, '#7fa6c4'); r(-6, 3, 12, 3, '#a08060'); r(-6, 2, 1, 4, '#7a6048'); r(5, 2, 1, 4, '#7a6048'); house(-18, -2, '#e0d4b8', '#5f7f9a'); house(9, -2, '#efe4c8', '#c8644e'); tree(-4, -2); }
+    else if (id === 'oldtown') { r(-18, -6, 12, 12, '#c8b89a'); r(-18, -8, 12, 2, '#8a7a6a'); for (let k = 0; k < 3; k++) r(-16 + k * 4, -4, 2, 3, '#5a4a48'); r(-2, -14, 6, 20, '#b8a888'); r(-3, -17, 8, 3, '#7a5a4a'); r(0, -10, 2, 3, '#4a3a38'); house(8, 0, '#d8c8a8', '#a8582e'); }
+    else if (id === 'hills') { for (const [a, w, c] of [[-22, 26, '#86a85a'], [-4, 26, '#7a9a50'], [-14, 20, '#95b464']]) { for (let k = 0; k < w; k++) { const hh = Math.round(Math.sin(k / w * Math.PI) * (a === -14 ? 9 : 12)); r(a + k, 6 - hh, 1, hh, c); } } tree(-14, -2); tree(8, -4); house(-2, -1, '#efe4c8', '#a8582e'); }
+    else if (id === 'city') { for (const [a, h, c] of [[-20, 14, '#9aa4b4'], [-12, 22, '#b4bcc8'], [-3, 18, '#8a94a8'], [6, 26, '#a8b0c0'], [14, 12, '#c0c6d0']]) { r(a, 6 - h, 8, h, c); for (let k = 2; k < h - 2; k += 4) { r(a + 2, 6 - h + k, 1, 2, '#e8d890'); r(a + 5, 6 - h + k, 1, 2, '#e8d890'); } } }
+  }
+
   // a condition bar: green to red, 30 px
   condBar(t, x, y, c) {
     const w = 30; t.fillStyle = 'rgba(42,36,56,0.25)'; t.fillRect(x, y, w, 4);
