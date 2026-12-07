@@ -169,12 +169,13 @@ B.Hud = class {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay' || v.mode === 'pool') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9, v.gauge ? Math.round(v.gauge.sharp * 30) + ':' + Math.round(v.gauge.cond * 30) + ':' + Math.round(v.gauge.eff * 100) : 0, v.water ? Math.round(v.water.pct * 100) + v.water.ctx + (v.water.t < 7) : 0, v.thanks].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9, v.gauge ? Math.round(v.gauge.sharp * 30) + ':' + Math.round(v.gauge.cond * 30) + ':' + Math.round(v.gauge.eff * 100) : 0, v.water ? Math.round(v.water.pct * 100) + v.water.ctx + (v.water.t < 7) : 0, v.thanks, v.comfort ? v.comfort.kind + Math.round(v.comfort.v * 30) + ':' + v.comfort.n : 0, !!v.uncleFuel].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
     this.last = key; this.dirty = false; this.buttons = []; this._drew = true;
     const W = v.w, H = v.h;
     t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, this.fullW, this.fullH); t.translate(this.ins.l, this.ins.t);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); if (v.settings) this.drawSettings(t, v, W, H); return; }
+    if (v.storyUI) { if (v.mode === 'home' || v.mode === 'yard') this.drawHome(t, v, W, H); this.buttons = []; this.drawStory(t, v, W, H); return; }   // the story over the scene
     if (v.settings) { this.drawSettings(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
@@ -222,7 +223,14 @@ B.Hud = class {
     this.nos(t, nx, iy - 1, v.turbo > 0, v.wall); this.text(t, ns, nx + 8, iy, 1, inv.nitro ? this.INK : 'rgba(242,239,230,0.5)', this.SHADE);
     // the machine's state under the trunk: blade sharpness, engine condition, and what they
     // make of the work (efficiency = cut width x speed against a new machine)
-    if (v.gauge && v.mode === 'mow' && v.phase === 'play') this.mowerChip(t, gx, iy + 12, v.gauge);
+    const chipW = 74, chipX = W - M - chipW;   // the machine and drink chips: one column, flush with the right margin
+    if (v.gauge && v.mode === 'mow' && v.phase === 'play') this.mowerChip(t, chipX, iy + 12, v.gauge, chipW);
+    // winter cold / night sleepiness: the drink you brought and how near the meter is to the mark;
+    // tap the chip to drink (core/story.js B.comfort)
+    if (v.comfort && v.mode === 'mow') {
+      const cy2 = iy + 12 + (v.gauge && v.phase === 'play' ? 40 : 0), r = this.comfortChip(t, chipX, cy2, v.comfort, chipW);
+      if (v.comfort.n > 0) this.buttons.push({ id: 'drink', x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 });
+    }
     if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: nx - 4, y: iy - 5, w: g2 + 8, h: 20 });
     if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
     // engine thermometer beside the mower, only while the engine is warm; red at the top
@@ -247,9 +255,11 @@ B.Hud = class {
       else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
       const K = v.drift && v.drift.kitten, kmsg = K && K.found && K.t < 6 ? this.S.kittenFound : K && K.heard && !K.found ? this.S.kittenHeard : null;
       if (kmsg) this.textC(t, kmsg, W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
+      else if (v.comfort && v.comfort.v >= B.comfort.COLD) { const S = this.S, w = v.comfort.kind === 'night'; this.textC(t, v.comfort.n > 0 ? (w ? S.sleepy : S.cold) : (w ? S.sleepyNo : S.coldNo), W / 2, v.ctx ? H - 52 : H - 22, 1, v.comfort.n > 0 ? '#f3dc9a' : '#e8a48c', this.SHADE); }
       else if (v.drift && v.drift.stageT < 6) this.textC(t, this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, 1, this.INK, this.SHADE);
       else if (v.pattern && v.jobTime < 9) this.textC(t, this.S.patternHint[v.pattern], W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
       else if (v.showHint) { }
+      else if (v.uncleFuel) this.textC(t, this.S.uncleFuel, W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
     }
@@ -267,7 +277,7 @@ B.Hud = class {
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel' && !(v.pattern && v.jobTime < 9) && !(v.drift && (v.drift.stageT < 6 || v.drift.kitten && (v.drift.kitten.heard && !v.drift.kitten.found || v.drift.kitten.found && v.drift.kitten.t < 6)))) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
+    if (v.showHint && !v.stall && !v.tallHint && !(v.comfort && v.comfort.v >= B.comfort.COLD) && !v.uncleFuel && v.mode !== 'refuel' && !(v.pattern && v.jobTime < 9) && !(v.drift && (v.drift.stageT < 6 || v.drift.kitten && (v.drift.kitten.heard && !v.drift.kitten.found || v.drift.kitten.found && v.drift.kitten.t < 6)))) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
@@ -333,7 +343,7 @@ B.Hud = class {
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
-    const push = v.kind === 'push', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
+    const push = v.kind === 'push', label = near === 'uncle' ? S.talkUncle : near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
     if (near === 'mount' && v.gear && !v.gear.rented && v.mode === 'home') {   // your own mower: ride it, or the garage close-up
       const l1 = push ? S.takeMower : S.getOn, bw = Math.max(96, this.textW(l1, 1) + 20, this.textW(S.garage, 1) + 20);
@@ -550,9 +560,8 @@ B.Hud = class {
     if (note) this.textC(t, S.saleNote, W / 2, Math.min(H - 24, y0 + nh + 8) + 26, 1, '#f3dc9a', this.SHADE);
   }
   // a small dark plate: a blade and its sharpness, an engine and its condition, the efficiency
-  mowerChip(t, cx, y, G) {
-    const e = Math.round(G.eff * 100), s2 = this.S.eff + ' ' + e + '%';
-    const w = Math.max(56, this.textW(s2, 1) + 14), h = 36, x = Math.round(cx - w / 2), gx = Math.round(cx - 21);   // icon 9 + gap 3 + bar 30, centred
+  mowerChip(t, x, y, G, w) {
+    const e = Math.round(G.eff * 100), s2 = this.S.eff + ' ' + e + '%', h = 36, cx = x + w / 2, gx = Math.round(cx - 21);   // icon 9 + gap 3 + bar 30, centred
     this.round(t, x, y, w, h, 3, 'rgba(26,24,42,0.74)');
     // the blade: a flat steel bar with a bright edge and the bolt hole in the middle
     t.fillStyle = '#8f8ba0'; t.fillRect(gx, y + 6, 9, 4); t.fillStyle = '#eceaf4'; t.fillRect(gx, y + 6, 9, 1); t.fillRect(gx - 1, y + 7, 1, 2); t.fillRect(gx + 9, y + 7, 1, 2);
@@ -563,6 +572,66 @@ B.Hud = class {
     t.fillStyle = '#2a2830'; t.fillRect(gx + 3, y + 17, 3, 1);
     this.condBar(t, gx + 12, y + 15, G.cond);
     this.textC(t, s2, cx, y + 25, 1, e >= 85 ? '#b8d68a' : e >= 70 ? '#f3dc9a' : '#e8a48c', null);
+  }
+  // the drink chip: a mug of tea (winter) or a slim can (night), the count, and the meter that
+  // fills while you work; past the mark it turns red (the gardener slows down)
+  comfortChip(t, x, y, C, w) {
+    const s2 = 'x' + C.n, h = 18, night = C.kind === 'night', cw = 8 + 4 + this.textW(s2, 1) + 8 + 4 + 3 + 7, ix = Math.round(x + (w - cw) / 2);   // icon, count, meter, sign: centred
+    this.round(t, x, y, w, h, 3, 'rgba(26,24,42,0.74)');
+    if (night) {   // a slim can with a bright band
+      t.fillStyle = '#7fb0d8'; t.fillRect(ix + 1, y + 4, 5, 10); t.fillStyle = '#e2b84a'; t.fillRect(ix + 1, y + 7, 5, 3); t.fillStyle = '#c9c5e6'; t.fillRect(ix + 2, y + 3, 3, 1);
+    } else {        // a mug with a handle and two curls of steam
+      t.fillStyle = '#e8a48c'; t.fillRect(ix, y + 7, 6, 7); t.fillRect(ix + 6, y + 8, 2, 1); t.fillRect(ix + 7, y + 9, 1, 3); t.fillRect(ix + 6, y + 12, 2, 1);
+      t.fillStyle = '#7a3e2e'; t.fillRect(ix + 1, y + 7, 4, 1); t.fillStyle = 'rgba(242,239,230,0.7)'; t.fillRect(ix + 1, y + 3, 1, 3); t.fillRect(ix + 4, y + 2, 1, 3);
+    }
+    this.text(t, s2, ix + 12, y + 4, 1, C.n ? this.INK : '#e8a48c', null);
+    const bx = ix + 12 + this.textW(s2, 1) + 8, by = y + 4, bh = 10, f = Math.round(bh * Math.min(1, C.v)), hot = C.v >= B.comfort.COLD;
+    t.fillStyle = 'rgba(242,239,230,0.18)'; t.fillRect(bx, by, 4, bh);
+    t.fillStyle = hot ? '#d8553f' : night ? '#c9c5e6' : '#9cc6e0'; t.fillRect(bx, by + bh - f, 4, f);
+    t.fillStyle = '#f3dc9a'; t.fillRect(bx - 1, by + Math.round(bh * (1 - B.comfort.COLD)), 6, 1);
+    const ic = night ? '#c9c5e6' : '#9cc6e0';   // a snowflake or a moon beside the meter
+    t.fillStyle = ic; if (night) { for (const [dx, dy, ww] of [[3, 1, 2], [2, 2, 2], [1, 3, 2], [1, 4, 2], [1, 5, 2], [2, 6, 2], [3, 7, 2]]) t.fillRect(bx + 5 + dx, by + dy, ww, 1); }
+    else { t.fillRect(bx + 10, by + 1, 1, 7); t.fillRect(bx + 7, by + 4, 7, 1); t.fillRect(bx + 8, by + 2, 1, 1); t.fillRect(bx + 12, by + 2, 1, 1); t.fillRect(bx + 8, by + 6, 1, 1); t.fillRect(bx + 12, by + 6, 1, 1); }
+    return { x, y, w, h };
+  }
+  // words to lines no wider than maxW
+  wrap(s, maxW, sc = 1) {
+    const out = []; let line = '';
+    for (const w of s.split(' ')) { const t2 = line ? line + ' ' + w : w; if (this.textW(t2, sc) <= maxW || !line) line = t2; else { out.push(line); line = w; } }
+    if (line) out.push(line); return out;
+  }
+  // the story's cards (core/story.js): the arrival in three pages, the uncle's words at the bottom
+  // of the scene, a letter on paper; any tap turns the card
+  drawStory(t, v, W, H) {
+    const c = v.storyUI, S = this.S, ST = S.story, co = B.STORY.COMPANY;
+    const txt = (c.type === 'letter' ? ST.letters[c.key] : ST[c.key][c.i] || '').replace('{co}', co);
+    const nextB = (cx, y) => { const bw = Math.max(84, this.textW(S.next, 1) + 20); this.button(t, 'storyNext', S.next, cx, y, bw, true); };
+    if (c.type === 'talk') {   // a speech card along the bottom: who speaks, what they say
+      this.dim(t, W, H, 0.25);
+      const cw = Math.min(W - 24, 360), lines = this.wrap(txt, cw - 32), ch = 30 + lines.length * 11 + 28, cx = Math.round(W / 2 - cw / 2), cy = H - ch - 8;
+      this.panel(t, cx, cy, cw, ch, 'rgba(26,24,42,0.95)', this.LINE);
+      this.text(t, S.who[c.who], cx + 16, cy + 9, 1, '#e2b84a', null);
+      lines.forEach((l, i) => this.text(t, l, cx + 16, cy + 24 + i * 11, 1, this.INK, null));
+      nextB(cx + cw - 16 - Math.max(84, this.textW(S.next, 1) + 20) / 2, cy + ch - 26);
+    } else if (c.type === 'letter') {   // cream paper with a stamp, the sender's line at the bottom
+      this.dim(t, W, H, 0.7);
+      const cw = Math.min(W - 40, 300), lines = this.wrap(txt, cw - 36), ch = 36 + lines.length * 11 + 16 + 30, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - ch / 2);
+      this.round(t, cx + 1, cy + 2, cw, ch, 2, 'rgba(20,18,30,0.4)'); this.round(t, cx, cy, cw, ch, 2, '#f4ecd6');
+      t.fillStyle = '#e6dbc0'; for (let y = cy + 32; y < cy + ch - 34; y += 11) t.fillRect(cx + 14, y + 9, cw - 28, 1);   // ruled lines
+      this.round(t, cx + cw - 26, cy + 6, 16, 18, 1, '#c8644e'); t.fillStyle = '#f4ecd6'; t.fillRect(cx + cw - 23, cy + 9, 10, 12); t.fillStyle = '#5f8fd8'; t.fillRect(cx + cw - 21, cy + 11, 6, 8);   // the stamp
+      this.text(t, S.letterFrom + ': ' + S.who[c.who], cx + 16, cy + 12, 1, '#a8782a', null);
+      lines.forEach((l, i) => this.text(t, l, cx + 18, cy + 32 + i * 11, 1, '#3b3050', null));
+      const sg = S.sign[c.who]; this.text(t, sg, cx + cw - 18 - this.textW(sg, 1), cy + 32 + lines.length * 11 + 4, 1, '#6a5a70', null);
+      nextB(W / 2, cy + ch - 26);
+    } else {   // the arrival and the uncle's leaving: a card in the middle, pages as dots
+      this.dim(t, W, H, 0.72);
+      const cw = Math.min(W - 40, 320), lines = this.wrap(txt, cw - 40), ch = 34 + lines.length * 12 + 40, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - ch / 2);
+      this.panel(t, cx, cy, cw, ch, 'rgba(26,24,42,0.95)', this.LINE);
+      if (c.type === 'intro') for (let i = 0; i < 3; i++) this.disc(t, W / 2 - 8 + i * 8, cy + 12, 2, i === c.i ? '#e2b84a' : 'rgba(201,197,230,0.4)');
+      lines.forEach((l, i) => this.textC(t, l, W / 2, cy + 26 + i * 12, 1, this.INK, null));
+      nextB(W / 2, cy + ch - 28);
+    }
+    this.buttons.push({ id: 'storyNext', x: 0, y: 0, w: W, h: H });   // a tap anywhere turns it
   }
   // a condition bar: green to red, 30 px
   condBar(t, x, y, c) {
@@ -844,7 +913,7 @@ B.Hud = class {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     this.dim(t, W, H, 0.6);
     const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 70)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
-    const EX = B.economy.extras(v.inv), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
+    const EX = B.economy.extras(v.inv, v.season), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
     const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
     // the paper strip with torn zigzag edges top and bottom, and a soft shadow
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);

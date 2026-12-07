@@ -19,13 +19,14 @@ B.economy = {
   CAN: 4,           // refilling the petrol can for tomorrow
   RENT: 120,        // the home, paid on the last day of each month
   // extras the player can tick on the shopping list next to the receipt
-  EXTRAS: [{ id: 'catFood', price: 12, inv: 'catFood', n: 7 }, { id: 'treat', price: 5, inv: 'treats' }, { id: 'extraCan', price: 8, inv: 'cans' }, { id: 'nitro', price: 20, inv: 'nitro' }, { id: 'roller', price: 45, inv: 'roller', once: true }],
+  EXTRAS: [{ id: 'catFood', price: 12, inv: 'catFood', n: 7 }, { id: 'treat', price: 5, inv: 'treats' }, { id: 'extraCan', price: 8, inv: 'cans' }, { id: 'nitro', price: 20, inv: 'nitro' }, { id: 'roller', price: 45, inv: 'roller', once: true },
+    { id: 'tea', price: 3, inv: 'tea', seasons: ['autumn', 'winter'] }, { id: 'energy', price: 5, inv: 'energy' }],   // the thermos for snow jobs, a can for night jobs (core/story.js B.comfort)
   // what the list offers tonight: a tool bought once (the striping roller) drops off it
-  extras(inv) { return this.EXTRAS.filter(e => !e.once || !(inv || {})[e.inv]); },
+  extras(inv, season) { return this.EXTRAS.filter(e => (!e.once || !(inv || {})[e.inv]) && (!e.seasons || !season || e.seasons.includes(season))); },
   // the receipt for the day that is ending; earned = what today's jobs paid
   bill(g, ticked = []) {
     const lines = [{ id: 'earned', v: g.cal.today }];
-    lines.push(g.owned && g.owned.includes('fridge') ? { id: 'food', v: -this.FOOD } : { id: 'takeout', v: -this.TAKEOUT });
+    lines.push(B.story.uncleHere(g) ? { id: 'uncleFood', v: 0 } : g.owned && g.owned.includes('fridge') ? { id: 'food', v: -this.FOOD } : { id: 'takeout', v: -this.TAKEOUT });   // the uncle's week: he cooks
     const cans = Math.max(0, 1 - g.inv.cans);
     if (cans) lines.push({ id: 'fuelCan', v: -this.CAN * cans });
     const dt = g.cal.date;

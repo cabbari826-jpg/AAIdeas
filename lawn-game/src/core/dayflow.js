@@ -13,12 +13,23 @@ B.DayFlow = class {
   step(dt) { if (this.is('calendar')) this.overlay.t += dt; }
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
-    g.goHome(0.06); this.openBoard('morning');
+    // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
+    g.story = B.story.fresh(g.cal.day); g.mowerIn = 'home';
+    g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
+    this.show(B.story.intro(), () => this.openBoard('morning'));
   }
+  // story cards one after another (intro, the uncle's words, letters), then what comes next
+  show(cards, then) { if (!cards || !cards.length) { if (then) then(); return; } this.cards = cards.slice(); this.after = then || null; this.overlay = { kind: 'story', card: this.cards.shift() }; }
+  storyNext() {
+    if (!this.is('story')) return false;
+    if (this.cards && this.cards.length) { this.overlay = { kind: 'story', card: this.cards.shift() }; return true; }
+    const f = this.after; this.overlay = null; this.after = null; if (f) f(); return true;
+  }
+  talkUncle() { if (B.story.uncleHere(this.g)) this.show(B.story.chat(this.g)); }
   openBoard(board) { this.overlay = { kind: 'board', board, offers: this.g.offers() }; }
   take(i) { const o = this.is('board') && this.overlay.offers[i]; if (!o || o.locked) return false; this.overlay = null; this.g.startJob(o); return true; }
   stayHome() { if (this.is('board')) this.overlay = null; }
-  goHome() { this.overlay = null; this.g.goHome(); }
+  goHome() { const stars = this.g.job && this.g.job.stars; this.overlay = null; this.g.goHome(); this.show(B.story.evening(this.g, stars)); }   // the uncle's word on the day
   // the classifieds at home: new and used mowers, selling your own
   openMarket(tab = 'mowers') { this.overlay = { kind: 'market', tab, list: B.mowers.listings(this.g) }; }
   marketTab(tab) { if (this.is('market')) this.overlay.tab = tab; }
@@ -41,5 +52,5 @@ B.DayFlow = class {
     this.overlay = { kind: 'calendar', t: 0, from: { date: c.date, season: c.season, day: c.day }, to: { date: n.date, season: n.season, day: n.day } };
   }
   get canStartDay() { return this.is('calendar') && this.overlay.t > 1.9; }
-  startDay() { if (!this.canStartDay) return false; this.overlay = null; this.g.nextMorning(); this.openBoard('morning'); return true; }
+  startDay() { if (!this.canStartDay) return false; this.overlay = null; B.story.overnight(this.g); this.g.nextMorning(); this.show(B.story.morning(this.g), () => this.openBoard('morning')); return true; }
 };

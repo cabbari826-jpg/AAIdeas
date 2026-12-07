@@ -110,6 +110,7 @@ B.modes.home = {
       // the empty bowl stands near the entry door: right beside it, the bowl wins
       if (!near && g.bowl === 'empty') { const b = this.bowl(g); if (Math.hypot(w.x - b.x, w.z - b.z) < 0.65) near = g.inv.catFood > 0 ? 'feed' : 'noFood'; }
       if (!near && dn.near) near = 'door:' + dn.near.id;
+      { const u = B.story.spot(g); if (!near && u && Math.hypot(w.x - u.x, w.z - u.z) < 1.2) near = 'uncle'; }   // the uncle, his first week
       if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
       if (!near && g.kit && Math.hypot(w.x - g.kit.x, w.z - g.kit.z) < 0.9 && g.kit.purr <= 0) near = 'kit';
       if (!near) {   // the nearest empty place to buy for, or an owned thing to recolour

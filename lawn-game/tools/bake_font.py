@@ -57,6 +57,16 @@ glyphs["Ö"] = art([".##.##.", ".......", ".#####.", "##...##", "##...##", "##..
 glyphs["Ü"] = art([".##.##.", ".......", "##...##", "##...##", "##...##", "##...##", "##...##", ".#####."], 0)
 # square metres on the job notes
 glyphs["²"] = art([".##.", "#..#", "..#.", ".#..", "####"], 0)
+# story text (0.30): guillemets, dashes, ellipsis, curly quotes
+glyphs["«"] = art(["..#..#", ".#..#.", "#..#..", ".#..#.", "..#..#"], 3)
+glyphs["»"] = art(["#..#..", ".#..#.", "..#..#", ".#..#.", "#..#.."], 3)
+glyphs["—"] = art(["########"], 5)
+glyphs["–"] = art(["######"], 5)
+glyphs["…"] = art(["##.##.##", "##.##.##"], 6)
+glyphs["’"] = art([".##", ".##", "##."], 1)
+glyphs["‘"] = art(["##.", "##.", ".##"], 1)
+glyphs["“"] = art(["##.##", "##.##", ".#..#"], 1)
+glyphs["”"] = art(["##.##", "##.##", "#..#."], 1)
 json.dump(glyphs, open(OUT, "w"), ensure_ascii=False, separators=(",", ":"))
 for ch in (sys.argv[3] if len(sys.argv) > 3 else ""):
     w, rows = glyphs[ch]; print(ch, w)

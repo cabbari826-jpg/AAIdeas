@@ -14,6 +14,7 @@ B.Renderer = class {
     this.riders = { starter: this.upload(B.meshes.rider('starter')), deluxe: this.upload(B.meshes.rider('deluxe')) };
     this.walkerMesh = this.upload(B.meshes.walker()); this.catMesh = this.upload(B.meshes.cat()); this.leafMeshes = B.LEAF_COLORS.map(c => this.upload(B.meshes.leaf(c)));
     this.pileMeshes = [0, 1, 2].map(n => this.upload(B.meshes.pile(n))); this.bagMesh = this.upload(B.meshes.bag());
+    this.uncleMesh = this.upload(B.meshes.uncle());
     this.waterMeshes = {}; for (const k of ['tap', 'hoseSeg', 'nozzle', 'sprinkler', 'sprinklerHead', 'rover', 'roverArm']) this.waterMeshes[k] = this.upload(B.meshes[k]());
     this.toolMeshes = { blower: this.upload(B.meshes.blower()), rake: this.upload(B.meshes.rake()), shovel: this.upload(B.meshes.shovel()) }; this.ploughMesh = this.upload(B.meshes.plough());
     this.kittenMeshes = [0.8, 1.05, 1.3].map(s => this.upload(B.meshes.cat({ ginger: true, size: s }))); this.treatMesh = this.upload(B.meshes.treat()); this.catSleepMesh = this.upload(B.meshes.catSleep()); this.tongueMesh = this.upload(B.meshes.tongue()); this.scytheMesh = this.upload(B.meshes.scythe());
@@ -224,6 +225,8 @@ B.Renderer = class {
       if (D.kind === 'snow') items.push([this.ploughMesh, model]);
       if (D.kitten) { const k = D.kitten, sh = D.kitten.found ? Math.sin(g.time * 40) * 0.015 : 0; if (D.kitten.found || B.drift.amountAt(g, k.x, k.z) < 0.7) items.push([this.kittenMeshes[0], M.modelMat(k.x + sh, 0, k.z, 0.3)]); }
     }
+    // the uncle, his first week: at home by the workbench, in the yard by his sign; turned to you
+    { const u = (g.modeName === 'home' || g.modeName === 'yard') && B.story.spot(g); if (u) { const b = g.control === 'foot' ? g.walker : g.mower; items.push([this.uncleMesh, M.modelMat(u.x, 0, u.z, Math.atan2(b.x - u.x, b.z - u.z))]); } }
     // watering: the tap at the gate, the hose along its trail to its head, the sprinkler where it stands
     const WT = g.modeName === 'mow' && g.job && g.job.phase === 'water' && g.job.water;
     if (WT) {

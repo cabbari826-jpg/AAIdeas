@@ -25,8 +25,10 @@ B.modes.mow = {
     if (g.level.kind === 'leaves' || g.level.kind === 'snow') B.drift.init(g);   // core/drift.js
     if (g.level.kitten && g.job.drift && !g.kitten) { g.job.drift.kitten = { x: g.level.kitten.x, z: g.level.kitten.z, found: false }; g.obstacles.push({ x: g.level.kitten.x, z: g.level.kitten.z, r: 0.5, kind: 'kitten' }); }
     g.mower.fuel = !g.mower.petrol ? 1 : use.own || use.rented ? 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next() : 0.85;
+    if (B.story.uncleHere(g) && g.mower.petrol) { g.mower.fuel = 1; g.job.uncleFuel = true; }   // the uncle's week: he fills it up before every job
   },
   update(g, dt, input) {
+    input = B.comfort.apply(g, dt, input);   // cold hands in winter, sleep at night (core/story.js)
     if (g.job.drift) { g.job.grow = 1; B.drift.update(g, dt, input); return; }   // leaves and snow jobs
     if (g.job.phase === 'water') { B.water.update(g, dt, input); return; }   // watering after the mowing (core/water.js)
     const j = g.job, m = g.mower, grass = g.grass;

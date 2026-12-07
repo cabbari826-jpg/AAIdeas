@@ -154,6 +154,7 @@
     if (b === 'pager' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard') && !flow.paused) { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
     if (flow.paused) {
       if (flow.is('calendar')) flow.startDay();
+      else if (flow.is('story')) flow.storyNext();   // any tap on a story card turns it
       else if (b === 'tear') flow.tear();
       else if (b && b.startsWith('tick_')) { if (flow.tick(b.slice(5))) buzz(10); }
       else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
@@ -180,6 +181,8 @@
     if (b === 'ctx_treat') { B.modes.home.treat(game); buzz(25); hud.dirty = true; return; }
     if (b === 'ctx_play') { B.modes.home.play(game); hud.dirty = true; return; }
     if (b === 'ctx_kit') { B.modes.home.petKit(game); hud.dirty = true; return; }
+    if (b === 'ctx_uncle') { stick.active = false; flow.talkUncle(); hud.dirty = true; return; }
+    if (b === 'drink') { if (B.comfort.drink(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     // watering: set the sprinkler down / send the travelling one, pick it up; a free watering can stop any time
     if (b === 'wPlace' || b === 'wRun' || b === 'wTake') { if (B.water.act(game, b)) buzz(20); hud.dirty = true; return; }
@@ -237,6 +240,8 @@
       else if (e.type === 'near') hud.dirty = true;
       else if (e.type === 'purr') buzz(25);
       else if (e.type === 'lick') buzz(8);
+      else if (e.type === 'cold' || e.type === 'sleepy') { buzz(30); hud.dirty = true; }
+      else if (e.type === 'drinkTea' || e.type === 'drinkEnergy') { sound.play('fill'); hud.dirty = true; }
       else if (e.type === 'tooTall' || e.type === 'mount' || e.type === 'dismount') hud.dirty = true;
       else if (e.type === 'fuelEmpty' || e.type === 'spill') { buzz(60); hud.dirty = true; }
       else if (e.type === 'fuelLow' || e.type === 'refuelled') { buzz(20); hud.dirty = true; }
@@ -276,6 +281,13 @@
     for (let i = 0; i < 90; i++) game.update(1 / 30, { steer: { x: 0, y: 0, mag: 0 } });
   }
   if (Q.get('thanks')) { game.job.thanks = true; }
+  // #story=N: N days into the story (0 = the arrival, 7+ = the uncle has left); #card=intro|morning|evening|letter|bye shows its cards
+  if (Q.get('story') !== null) { game.story = B.story.fresh(game.cal.day - +Q.get('story')); if (Q.get('read')) game.story.read = Q.get('read').split(','); if (Q.get('left')) game.story.left = true; }
+  if (Q.get('card')) { const c = Q.get('card'), k = +(Q.get('ci') || 0);
+    const cards = c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : [];
+    flow.show(cards.slice(k)); }
+  if (Q.get('cold')) { game.job.comfort = +Q.get('cold'); game.job.coldTold = true; }
+  if (Q.get('tea')) { game.inv.tea = +Q.get('tea'); game.inv.energy = +Q.get('tea'); }
   if (Q.get('done')) { game.job.phase = 'finishing'; game.job.t = 154; moved = true; }
   if (Q.get('done') === '2') { game.job.flowers = +(Q.get('flowers') || 0); if (Q.get('late')) game.day.frac = 0.99; game.job.payout = B.contract.payout(game.contract, { flowers: game.job.flowers, spills: +(Q.get('spills') || 0), borrowed: +(Q.get('borrowed') || 0), pattern: game.level.pattern ? +(Q.get('pscore') || 0.82) : undefined, endFrac: game.day.frac, done: Q.get('sunset') ? 0.73 : undefined }); if (Q.get('sunset')) { game.job.sunset = true; game.day.frac = 1; } game.grass.finishStep(1e9, null); game.job.phase = 'done'; game.job.doneT = 2; game.job.stars = +(Q.get('stars') || 4); game.camera.zoom = 1.55; game.camera.target = [0, 0, -0.4]; }
   // #foot=1: stand next to the tall patch with the scythe; #swing=0.5 freezes a swing
@@ -385,7 +397,8 @@
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, storyUI: flow.is('story') ? flow.overlay.card : null,
+      comfort: B.comfort.kind(game) && (game.job.phase === 'play' || game.job.phase === 'water') ? { kind: B.comfort.kind(game), v: game.job.comfort || 0, n: game.inv[B.comfort.item(B.comfort.kind(game))] || 0 } : null, uncleFuel: game.job.uncleFuel && game.job.t < 6, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       gauge: game.modeName === 'mow' && game.mower.baseCut && !(game.job.drift && game.job.drift.kind === 'leaves') ? { sharp: game.mower.sharp, cond: game.mower.cond, eff: B.mowers.eff(game.mower) } : null,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,

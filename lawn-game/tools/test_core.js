@@ -22,12 +22,13 @@ const L1 = JSON.stringify(B.levelgen.generate(5)), L2 = JSON.stringify(B.levelge
 console.log('levelgen deterministic:', L1 === L2);
 // the day cycle through core/dayflow.js: board -> job -> home -> bill -> calendar -> morning
 {
-  const g = new B.Game(1), f = g.flow; f.newGame();
+  const g = new B.Game(1), f = g.flow; f.newGame(); const flip = () => { let n = 0; while (f.is('story') && n++ < 20) f.storyNext(); return n; };
+  console.log('story cards at the start', flip());
   console.log('morning', g.modeName, f.overlay.kind, f.overlay.offers.map(o => [o.size, o.base, o.deadlineId, o.tall].join('/')).join('  '));
   const want = f.overlay.offers[0]; f.take(0); g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
   if (g.contract.base !== want.base || g.modeName !== 'mow') ok = false;
   g.cal.money += 75; g.cal.today += 75; g.inv.cans = 0;
-  f.openBoard('more'); console.log('more offers', f.overlay.offers.length); f.goHome();
+  f.openBoard('more'); console.log('more offers', f.overlay.offers.length); f.goHome(); flip();
   for (let i = 0; i < 600; i++) g.update(1 / 60, { steer: { x: -20, y: -20, mag: 1 } });
   console.log('home walker', g.walker.x.toFixed(2), g.walker.z.toFixed(2), 'cat', g.cat.state, 'sun', g.day.frac.toFixed(3));
   if (g.level.rects.some(q => g.walker.x > q.x0 + 0.05 && g.walker.x < q.x1 - 0.05 && g.walker.z > q.z0 + 0.05 && g.walker.z < q.z1 - 0.05)) ok = false;
@@ -39,7 +40,7 @@ console.log('levelgen deterministic:', L1 === L2);
   f.endDay(); f.tick('treat'); const nitroOk = f.tick('nitro');
   console.log('ticked', f.overlay.bill.ticked.join(','), 'nitro allowed', nitroOk, 'balance', f.overlay.bill.balance);
   const bal = f.overlay.bill.balance; f.tear(); if (g.inv.treats !== 1 || g.cal.money !== bal) ok = false;
-  f.step(2); f.startDay(); f.stayHome();
+  f.step(2); f.startDay(); flip(); f.stayHome();
   // the treat minigame: hold the pouch at the cat's mouth until the hearts are full
   B.modes.home.treat(g);
   for (let i = 0; i < 60 * 8 && g.modeName === 'treat'; i++) { const mo = g.treatGame.mouth || { u: 0.5, v: 0.5 }; g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 }, point: mo, hold: true, aspect: 2 }); }
@@ -47,7 +48,7 @@ console.log('levelgen deterministic:', L1 === L2);
   if (g.inv.treats !== 0 || g.modeName !== 'home') ok = false;
   for (let d = 0; d < 30; d++) {
     f.endDay(); if (d === 0 || f.overlay.bill.lines.some(l => l.id === 'rent')) console.log('day', g.cal.day, 'bill', f.overlay.bill.lines.map(l => l.id + l.v).join(' '), 'balance', f.overlay.bill.balance);
-    f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; f.stayHome();
+    f.tear(); if (f.startDay()) ok = false; f.step(2); if (!f.startDay()) ok = false; flip(); f.stayHome();
   }
   // doors and the yard: open the front door, walk out, ride back in through the garage
   g.goHome(0.5); B.modes.home.toggleDoor(g, 'entry'); g.walker.place(2.35, -2.9, Math.PI);
@@ -276,5 +277,17 @@ console.log('levelgen deterministic:', L1 === L2);
   if (r.some(s => !/done/.test(s) || /paid none/.test(s)) || !/thanks true/.test(f)) { ok = false; console.log('WATERING FAILED'); }
   const offers = []; for (let d = 60; d < 160; d++) offers.push(...B.board.offers(d, 'summer', 0.1).filter(o => o.water));
   console.log('summer offers with watering over 100 days:', offers.length, 'tools', [...new Set(offers.map(o => o.water))].join(','), 'pay e.g.', offers.slice(0, 4).map(o => o.area + 'm2=' + o.waterPay).join(' '));
+}
+// the story: the uncle's week (he cooks, he fills the mower), his farewell on day 7, letters later
+{ const q = new B.Game(11), f = q.flow; f.newGame(); const seen = [];
+  const read = () => { let n = 0; while (f.is('story') && n++ < 30) { const c = f.overlay && f.overlay.card || q.storyUI; if (c) seen.push(c.type + ':' + (c.key || '') + (c.i != null ? c.i : '')); f.storyNext(); } };
+  read(); const here0 = B.story.uncleHere(q); let food0 = false, leftDay = -1;
+  for (let d = 0; d < 16; d++) {
+    f.endDay(); if (f.overlay.bill.lines.some(l => l.id === 'uncleFood')) food0 = true; f.tear(); f.step(2); f.startDay(); read();
+    if (leftDay < 0 && q.story.left) leftDay = B.story.dayOf(q); f.stayHome();
+  }
+  const letters = seen.filter(s => s.startsWith('letter')).length;
+  console.log('story: uncle at start', here0, 'he cooks', food0, 'left on story day', leftDay, 'letters by day 16', letters, 'cards', seen.length);
+  if (!here0 || !food0 || leftDay !== 7 || letters < 2) { ok = false; console.log('STORY FAILED'); }
 }
 process.exit(ok && L1 === L2 ? 0 : 1);

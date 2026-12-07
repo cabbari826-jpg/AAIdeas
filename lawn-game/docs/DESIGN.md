@@ -420,3 +420,49 @@ All of it lives in core (Rust-portable): `core/mowers.js` (catalogue + condition
   ordered: "Water for free". Finishing it (at least 60% wet) earns the client's thanks: the rating moves
   as for a five-star job. It costs daylight, nothing else. "Finish" stops it any time.
 - Sounds: hose hiss loop, impact-sprinkler ticking loop, setting a sprinkler down, a thank-you chime.
+
+### 8i. 0.30: the story — "Old Blade & Co." (user, 2026-12-07)
+- **Premise (user's story).** A city burn-out: the player leaves the noisy megapolis for the countryside, to
+  uncle Rauf (past fifty), who mows the neighbours' lawns. His "company" is a small house with a garage, an
+  old mower, a cat and a faded sign. Company name chosen by the user: **Old Blade & Co.** (same in every
+  language). The sign hangs over the garage door in the yard, painted in the game's own pixel letters.
+- **New game** starts in the yard by the house: three short intro cards, then the uncle's grumpy welcome
+  ("a city boy... have you ever even seen a mower?"), then the job board.
+- **The uncle's week = the tutorial** (story days 1–6). He stands in the yard by his sign and at home by the
+  workbench ("Talk": one grumbling line). Every morning one practical tip (fuel, tall grass, the sun as the
+  clock, flower beds, the cat's bowl, "tomorrow something important"); he **fills the mower** before every
+  job ("Your uncle filled the mower") and **mends it overnight** (blade sharp, engine back to the repair
+  level, "I sharpened the blade last night... the workbench is in the garage"). He cooks: the bill shows
+  "Uncle's supper 0". Evening cards: a grudging compliment after a good job, comfort after a bad one.
+- **Day 7: the farewell.** He goes to the city to grow the company, leaves the local branch (the house) and
+  "the operations manager" (the cat: only a joke, lore, no mechanics) to the player: "I taught you the
+  basics. I expect results." From then on the player is alone.
+- **Letters** come to the mailbox by the gate, one per morning at most, from the uncle, mum or dad (13 over
+  the first year, `B.STORY.LETTERS`: day 10, 14, 21, 30 ... 365). Cream paper card with a stamp. They carry
+  hints (pitches in summer, tea in winter) and warmth, never tasks or penalties.
+- **Tea and energy drink** (`B.comfort`). In winter the hands slowly freeze, on night jobs sleep slowly comes
+  (a meter, full in ~2.5 min of work). Past 70% the gardener and machine go at 80% and a line says so.
+  A drink from the evening shopping list (tea 3, autumn/winter; energy drink 5) is tapped on its chip under
+  the mower plate: the meter resets and stays down for 90 s. No drink = only slower, never a failure.
+- Old saves get the story as already finished (uncle gone, no intro), so nobody is thrown back to day 1.
+- Architecture: all story state and rules in `core/story.js` (pure, saved in `g.story`, cards through the
+  day flow in `core/dayflow.js`), drawing in `render/meshes.js` (uncle, sign, mailbox) and `ui/hud.js`
+  (cards, drink chip), texts in `ui/strings.js`, nothing in `platform/` but buttons and debug params.
+
+### 8j. 0.31: the town map (agreed 2026-12-07)
+- A map of the town by districts; new districts open with reputation (and later with better gear). Clients,
+  prices and kinds of lawns differ by district; the job board offers jobs from the open ones.
+- In the last district the player **meets the uncle again** (his city office). This is a milestone, not the
+  ending: afterwards a calm screen "The story is complete. Keep mowing as long as you like" and the game
+  goes on. Later updates add more if it feels short or empty.
+
+### 8k. Approved ideas and the versions they go into (user approved 2026-12-07)
+| Version | What |
+|---|---|
+| 0.31 | Town map with districts by reputation (8j); **mowing feel**: haptics on cut, flying clippings, a satisfying chime when a strip is finished, a soft "whoosh" for the last patch |
+| 0.32 | **Regular clients** with personalities, mini-stories, notes and small gifts; their gardens change over the weeks (new bed, a swing, a dog); **before/after photos** on the result card and an album at home |
+| 0.33 | **Home garden** to decorate as the money sink: beds, paths, gnomes, a cat feeder, lights |
+| 0.34 | **Gentle weather**: after rain wet grass grows faster and jobs come in, hot days want watering (ties into §8h), no punishments; the uncle's final meeting + "story complete" screen if the map is ready |
+| 0.35 | **Hiring a helper** for the simple lawns (earns a share while you take the hard ones) |
+Each goes in as its own small module (core logic pure and deterministic, render/ui separate), measured on
+a weak phone before release.
