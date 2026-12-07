@@ -79,12 +79,19 @@
       game.restore(d); seed = d.seed; return true; } catch (e) { return false; }
   }
   menu.hasSave = !!store.get();
+  // autosave (0.39): when the app goes to the background and every new morning, so closing the
+  // app never loses the game, and New game always finds the save and asks first
+  let played = false;
+  function autosave() {
+    if (menu.title || !played || !['mow', 'home', 'yard'].includes(game.modeName) || (game.job && game.job.replay)) return;
+    try { saveGame(); menu.hasSave = true; } catch (e) { }
+  }
   // what the save holds, for the "start a new game?" question: its day and money
   const saveInfo = () => { try { const d = JSON.parse(store.get()); return { day: (d.cal && d.cal.day) || 0, money: (d.cal && d.cal.money) || 0 }; } catch (e) { return { day: 0, money: 0 }; } };
   window.__back = () => { if (menu.settings) { if (menu.settings.page) menu.settings.page = null; else menu.settings = null; hud.dirty = true; return true; } if (menu.newAsk) { menu.newAsk = null; hud.dirty = true; return true; } if (menu.title) return false; if (game.modeName === 'treat') { B.modes.treat.leave(game); hud.dirty = true; return true; } if (game.modeName === 'repair') { B.modes.repair.leave(game); hud.dirty = true; return true; } if (game.modeName === 'catplay') { B.modes.catplay.leave(game); hud.dirty = true; return true; } if (game.modeName === 'pool') { B.modes.pool.leave(game); hud.dirty = true; return true; } if (game.modeName === 'tune') { B.modes.tune.leave(game); hud.dirty = true; return true; } if (flow.is('market')) { flow.closeMarket(); hud.dirty = true; return true; } if (flow.paused) { if (flow.is('board') && flow.overlay.board === 'wall') { flow.stayHome(); hud.dirty = true; } return true; } if (menu.confirm) menu.confirm = false; else { menu.open = !menu.open; menu.page = 0; } hud.dirty = true; return true; };
   window.__resume = () => sound.resume(); if (Q.get('shot')) window.__snd = sound;
-  document.addEventListener('visibilitychange', () => document.hidden ? sound.pause() : sound.resume());
-  window.__pause = () => { sound.pause(); if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.pause(); autosave(); } else sound.resume(); });
+  window.__pause = () => { sound.pause(); autosave(); if (!menu.title && !flow.paused && game.modeName !== 'treat' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard')) { menu.open = true; menu.a = 1; menu.page = 0; hud.dirty = true; } };
   const paused = () => menu.open || menu.a > 0 || flow.paused;
   // the main menu plays a demo level behind itself; the autopilot mows it
   let pilot = null, demoSeed = 100, playSeed = seed;
@@ -139,13 +146,13 @@
     if (game.modeName === 'treat' || game.modeName === 'refuel') { point = { u: x / W, v: y / H }; holding = true; try { ui.setPointerCapture(e.pointerId); } catch (err) { } return; }
     if (menu.title) {
       menu.toast = null;
-      if (b === 'cont' && loadGame()) leaveTitle();
+      if (b === 'cont' && loadGame()) { played = true; leaveTitle(); }
       else if (menu.newAsk) {   // a new game over an existing save always asks first
         if (b === 'newYes') { const raw = store.get(); if (raw) try { localStorage.setItem(SAVE_KEY + '.bak', raw); } catch (e) { }   // the old save is kept aside, never just dropped
-          menu.newAsk = null; leaveTitle(); flow.newGame(); seed = game.seed; }
+          menu.newAsk = null; leaveTitle(); flow.newGame(); seed = game.seed; played = true; }
         else if (b === 'newNo' || !b) menu.newAsk = null;
       }
-      else if (b === 'new') { if (menu.hasSave) menu.newAsk = saveInfo(); else { leaveTitle(); flow.newGame(); seed = game.seed; } }
+      else if (b === 'new') { if (menu.hasSave || store.get() || played) menu.newAsk = saveInfo(); else { leaveTitle(); flow.newGame(); seed = game.seed; played = true; } }   // any save, or a game played this session: ask
       else if (b === 'settings') menu.settings = { from: 'title' };
       else if (b === 'quit') { try { window.GameApp && window.GameApp.quit(); } catch (e) { } }
       hud.dirty = true; return;
@@ -153,7 +160,7 @@
     if (menu.open) { if (b && menu.a >= 0.99) menuKey(b); return; }
     if (b === 'pager' && (game.modeName === 'mow' || game.modeName === 'home' || game.modeName === 'yard') && !flow.paused) { stick.active = false; menu.open = true; menu.page = 0; hud.dirty = true; return; }
     if (flow.paused) {
-      if (flow.is('calendar')) flow.startDay();
+      if (flow.is('calendar')) { flow.startDay(); autosave(); }
       else if (flow.is('story') && flow.overlay.card.type === 'name') { if (b && b.startsWith('kitName') && flow.nameKit(+b.slice(7))) buzz(20); }   // only a name button
       else if (flow.is('story')) flow.storyNext();   // any tap on a story card turns it
       else if (b === 'tear') flow.tear();
