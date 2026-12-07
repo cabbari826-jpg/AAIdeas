@@ -7,7 +7,8 @@ B.modes.mow = {
   FINISH_AT: 0.985,
   enter(g) {
     g.grass.reset(); g.particles.clear(); g.mower.place(g.level.start);
-    g.day = new B.DayClock(g.level.season, g.opts.sunStart);   // each job starts early in the morning
+    const night = g.level.time === 'night';
+    g.day = new B.DayClock(g.level.season, night ? (g.opts.nightAt || 0.01) : g.opts.sunStart, night);   // each job starts early in the morning; a night job at dusk
     g.walker = g.walker || new B.Walker(); g.control = 'mower'; g.near = null;
     g.job = { tallHint: 0, phase: 'play', t: 0, doneT: 0, milestone: 0, grow: 0, flowers: 0, spills: 0, borrowed: 0, turbo: 0, touching: null, payout: null };
     g.job.poolLeaves = g.level.pool ? B.pool.leaves(g.level) : null;   // a pool to skim (core/pool.js)
@@ -52,6 +53,8 @@ B.modes.mow = {
     // tall grass: the mower pushes through it, slowly and hot; a gentle hint that the scythe is easier
     if (!onFoot && band === 2 && j.phase === 'play') { if (j.tallHint <= 0 && !j.tallTold) { g.emit('tooTall'); j.tallTold = true; } j.tallHint = 3; }
     j.tallHint = Math.max(0, j.tallHint - dt);
+    // at night fireflies drift over the lawn (many more on the Starry Night)
+    if (g.day.night && g.rng.chance(g.level.starry ? 0.25 : 0.06)) { const L = g.level.lawn; g.particles.spawn(g.rng.range(-L.hx, L.hx), g.rng.range(-L.hz, L.hz), g.rng.range(-0.3, 0.3), g.rng.range(-0.3, 0.3), g.rng.chance(0.7) ? [1, 0.92, 0.45] : [0.75, 0.95, 0.6], 2); }
     // nitro: a short turbo; drinks fuel twice as fast
     j.turbo = Math.max(0, j.turbo - dt); m.boost = j.turbo > 0 ? 1.6 : 1;
     if (j.turbo > 0 && Math.abs(m.v) > 0.5 && g.rng.chance(0.5))

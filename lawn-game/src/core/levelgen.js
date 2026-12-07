@@ -26,7 +26,8 @@ B.levelgen = (() => {
     if (opts.size === 'large' || (opts.offer && opts.offer.premium)) { hx = Math.max(hx, 12.5); hz = Math.max(hz, 8.5); }   // the trusted gardener's estate
     if (opts.kind === 'leaves' || (!opts.kind && opts.season === 'autumn' && new B.Rng(seed * 5 + 2).chance(0.55))) { hx = Math.min(hx, 8.5); hz = Math.min(hz, 6); }   // leaf jobs: town gardens
     const gx = Math.round(r.range(-hx + 3, hx - 3) * 2) / 2;   // the gate (and where the mower starts)
-    const L = { seed, season: opts.season || 'summer', time: opts.time || 'day', lawn: { hx, hz },
+    const ofr = opts.offer || {};
+    const L = { seed, season: opts.season || 'summer', time: opts.time || ofr.time || 'day', starry: !!(opts.starry || ofr.starry), lawn: { hx, hz },
       start: { x: gx, z: hz - 1.0, a: Math.PI }, beds: [], trees: [], rocks: [], bushes: [], pond: null, gate: { x: gx, w: 2 } };
     const solid = [];   // things the mower must not overlap, for placement
     const free = (x, z, rad) => solid.every(o => Math.hypot(x - o.x, z - o.z) > rad + o.r) &&
@@ -92,6 +93,7 @@ B.levelgen = (() => {
     const style = opts.growth || styles[r.int(0, styles.length - 1)];
     const la = r.range(0, 6.283);
     L.growth = { style, base: r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
+    if (L.starry) L.cypress = { x: L.pond ? L.pond.x + L.pond.rx + 1.2 : hx + 2.2, z: -hz - 2.4 };   // the flame-shaped cypress of the painting
     const tallLevel = opts.tall !== undefined ? opts.tall : r.chance(0.5);   // one patch grown as tall as a person
     const np = r.int(2, 4);   // medium patches on every lawn, sometimes one tall
     for (let i = 0, tries = 0; i < (L.kind === 'mow' ? np : 0) && tries < 30; tries++) {

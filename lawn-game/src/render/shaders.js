@@ -11,6 +11,8 @@ B.buildShaders = function (cfg) {
   precision highp sampler2D;
   uniform vec3 uSun; uniform vec3 uTint; uniform vec3 uCam; uniform float uTime;
   uniform vec3 uGfx;   // graphics settings: x shadows, y wind and motion, z painterly effects (1 on, 0 off)
+  uniform vec4 uLamp;  // a warm light at night: x, z, reach (m), strength (0 = day)
+  uniform float uStarry; // the Starry Night: stars in the grass, swirling light
   uniform vec2 uDrift; // x: what lies on the lawn (0 nothing, 1 leaves, 2 snow), y: snow over the whole world (winter jobs)
   uniform sampler2D uShadow; uniform mat4 uSunVP;
   uniform sampler2D uShadow2; uniform mat4 uSunVP2;
@@ -52,6 +54,19 @@ B.buildShaders = function (cfg) {
     vec2 f=gl_FragCoord.xy;
     float wv=abs(sin(f.x*.85+sin(f.y*.19)*1.3))*abs(sin(f.y*.85+sin(f.x*.17)*1.3));
     return c*uTint*(.955+.075*wv);
+  }
+  // canvas, plus the headlamp's warm pool of light at night
+  vec3 lit(vec3 c, vec3 p){
+    vec3 o=canvas(c);
+    if(uStarry>0.){   // Van Gogh's sky poured over the ground: rolling blue swirls with gold eddies that glow on their own
+      vec2 q=p.xz*.42, e=q-vec2(1.,.5), f=q-vec2(-2.6,-1.8);
+      float a1=length(e)*3.4-atan(e.y,e.x)*2., a2=length(f)*3.-atan(f.y,f.x)*2.;
+      float sw=sin(mix(a1,a2,smoothstep(-1.,1.,q.x+q.y+1.))+sin(q.x*1.7+q.y*1.1)*1.4-uTime*.3*uGfx.y)*.5+.5;
+      vec3 g=mix(vec3(.08,.14,.46),vec3(.3,.48,.95),sw); float gold=smoothstep(.9,.99,sw);
+      o=mix(o,g*(.5+.5*o/max(uTint,vec3(.01))),.55*uStarry)+vec3(1.,.74,.22)*gold*.4*uStarry;
+    }
+    if(uLamp.w>0.){ float d=length(p.xz-uLamp.xy), f=uLamp.w*smoothstep(uLamp.z,uLamp.z*.2,d); o+=c*vec3(1.05,.84,.52)*f*1.35; }
+    return o;
   }
   float mk(vec4 m, int ch){ return (m[ch]-.5)*2.; }           // -1..1, clustered
   float sm(sampler2D t, mat4 vp, vec3 wp, float bias){
@@ -108,7 +123,7 @@ B.buildShaders = function (cfg) {
       float v=lightV(N,sh) + .2*mk(m,0) + .12*(vC.g-.5) - .14*(1.-rim) + .14*g;
       vec3 c=brk(PICK(FOL,7,v*.95+.06),m,sh*max(dot(N,uSun),0.)*2.,1.);
       if(uDrift.y>0. && N.y>.25-.3*m.r) c=mix(c,snowCol(v,m),uDrift.y);
-      o=vec4(canvas(c),1.); return;
+      o=vec4(lit(c,vW),1.); return;
     }
     if(uDepthOnly>.5){ o=vec4(0.); return; }
     if(mat==5){   // glow: fire, lamps, fairy lights; unlit and flickering a little
@@ -137,7 +152,7 @@ B.buildShaders = function (cfg) {
       c = t<.36 ? mix(b*.55,vec3(.3,.28,.45),.45) : t<.52 ? mix(b*.78,vec3(.42,.4,.58),.25) : t<.74 ? b : mix(b,vec3(.98,.88,.6),.3);
     }
     if(uDrift.y>0. && uLocal<.5 && N.y>.7 && mat!=7) c=mix(c,snowCol(v,m),uDrift.y*.9);   // a cap of snow on everything flat
-    o=vec4(canvas(c),1.);
+    o=vec4(lit(c,vW),1.);
   }`;
 
   // ---- ground: lawn (reads the cut mask), meadow, path, pond, flower bed
@@ -202,7 +217,10 @@ B.buildShaders = function (cfg) {
       }
       if(uDrift.y>0. && m.a<.93) c=mix(c,snowCol(v,m),uDrift.y);
     }
-    o=vec4(canvas(c),1.);
+    if(uStarry>0.){   // Starry Night: the ground glows in swirls of blue and gold, stars caught in the grass
+            if(m.a>.985) c=mix(vec3(.98,.86,.38),vec3(1.,.97,.7),m.r)*(1.6+.4*sin(uTime*3.+m.g*20.));
+    }
+    o=vec4(lit(c,s),1.);
   }`;
 
   // ---- tall grass: stacked shells, each mark a tuft of its own height
@@ -248,7 +266,8 @@ B.buildShaders = function (cfg) {
       c=brk(PICK(FOL,7,clamp(rel*rel*rel*.95+.1*mk(m,0)+.08*sh*rel,0.,1.)),m,sh*rel,1.);
       if(rel>.88 && m.b>.55) c=mix(vec3(.86,.76,.48),vec3(.95,.88,.6),m.r);
     }
-    o=vec4(canvas(c),1.);
+    if(uStarry>0. && rel>.9 && m.a>.97) c=vec3(1.,.9,.45)*1.5;   // fireflies resting on the tips
+    o=vec4(lit(c,vec3(sp.x,y,sp.y)),1.);
   }`;
 
   // ---- particles: grass clippings

@@ -471,6 +471,7 @@ B.Hud = class {
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
       if (o.premium) tags.push([S.premiumTag, '#a8782a']);
+      if (o.starry) tags.push([S.starryTag, '#3a4a9a']); else if (o.time === 'night') tags.push([S.nightTag, '#4a4a8a']);
       if (o.pool) tags.push([S.poolTag, '#3a7a9a']);
       if (o.kind === 'leaves') tags.push([S.leavesTag, '#b8642a']); else if (o.kind === 'snow') tags.push([S.snowTag, '#5a78a8']);
       if (o.tight) tags.push([S.tightTag, '#b8524a']);

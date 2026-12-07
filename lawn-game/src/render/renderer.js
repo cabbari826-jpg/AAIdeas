@@ -112,6 +112,8 @@ B.Renderer = class {
     if (u.uTint) gl.uniform3fv(u.uTint, this.tint);
     if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
     if (u.uTime) gl.uniform1f(u.uTime, g.time);
+    if (u.uLamp) { const n = g.day && g.day.night, b = g.control === 'foot' ? g.walker : g.mower; gl.uniform4f(u.uLamp, b.x + (g.control === 'foot' ? 0 : g.mower.fx * 1.2), b.z + (g.control === 'foot' ? 0 : g.mower.fz * 1.2), g.control === 'foot' ? 3 : 5, n ? 1 : 0); }
+    if (u.uStarry) gl.uniform1f(u.uStarry, g.level.starry && g.day && g.day.night ? 1 : 0);
     if (u.uDrift) { const L = g.level; gl.uniform2f(u.uDrift, L.kind === 'leaves' ? 1 : L.kind === 'snow' ? 2 : 0, L.kind === 'snow' ? 1 : 0); }
     if (u.uGfx) { const o = this.gfx; gl.uniform3f(u.uGfx, o.shadows ? 1 : 0, o.wind ? 1 : 0, o.fx ? 1 : 0); }
     if (u.uMarks) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.marks); gl.uniform1i(u.uMarks, 3); }

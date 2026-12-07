@@ -13,7 +13,8 @@ B.contract = {
   TALL: 15,         // each patch of grass as tall as a person (scythe work first)
   TRIM: 3,          // each bed, tree or rock to mow around carefully
   RUSH: 0.3,        // +30% when the client wants it by noon or earlier
-  POOL: 20,         // skimming the pool, paid on top when it is done
+  POOL: 20,
+  NIGHT: 1.25,      // +25% for working by the headlamp         // skimming the pool, paid on top when it is done
   make(level, grass, day) {
     const area = grass.cuttable * grass.cell * grass.cell;
     const tall = level.growth.patches.filter(p => p.h > 1.3).length;
@@ -22,13 +23,14 @@ B.contract = {
     const rate = { leaves: 0.9, snow: 1.6 }[level.kind] || this.RATE;   // m² a second: leaves are slow work
     const need = day.frac + area / rate * this.SLACK / day.dayLen + tall * 25 / day.dayLen;
     const ok = B.DEADLINES.filter(d => d.frac >= need);
-    const r = new B.Rng(level.seed * 31 + 7), dl = ok.length ? ok[Math.min(ok.length - 1, Math.floor(r.next() * r.next() * ok.length))] : B.DEADLINES[B.DEADLINES.length - 1];
-    const rush = dl.frac <= 0.5;
+    const r = new B.Rng(level.seed * 31 + 7), night = level.time === 'night';
+    const dl = night ? { id: 'dawn', frac: 1 } : ok.length ? ok[Math.min(ok.length - 1, Math.floor(r.next() * r.next() * ok.length))] : B.DEADLINES[B.DEADLINES.length - 1];
+    const rush = !night && dl.frac <= 0.5;
     const kind = level.kind || 'mow', per = { mow: this.PER_M2, leaves: 0.15, snow: 0.13 }[kind];
     const parts = { mow: Math.round(area * per), tall: tall * this.TALL, trim: kind === 'snow' ? 0 : trim * this.TRIM };
     const sum = parts.mow + parts.tall + parts.trim;
-    const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) / 5) * 5;
-    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !ok.length, area: Math.round(area), parts };
+    const base = Math.round(sum * (rush ? 1 + this.RUSH : 1) * (night ? this.NIGHT : 1) * (level.starry ? 1.5 : 1) / 5) * 5;   // night work pays more; the Starry Night most
+    return { base, deadline: dl.frac, deadlineId: dl.id, flowerCost: 3, rush, tight: !night && !ok.length, area: Math.round(area), parts };
   },
   // job = { flowers: touches of flower beds, endFrac: sun position at the finish }
   payout(c, job) {

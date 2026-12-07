@@ -10,16 +10,27 @@ B.SEASONS = {
   winter: { dayLen: 260, maxEl: 0.52 },
 };
 B.DayClock = class {
-  constructor(season = 'summer', startFrac = 0.06) {
-    this.season = B.SEASONS[season] ? season : 'summer';
+  // night: a night job's clock runs from dusk to dawn under the moon (B.nightState)
+  constructor(season = 'summer', startFrac = 0.06, night = false) {
+    this.season = B.SEASONS[season] ? season : 'summer'; this.night = night;
     this.frac = startFrac; this.running = true;
-    this.state = B.sunState(this.frac, this.season);
+    this.state = this.night ? B.nightState(this.frac) : B.sunState(this.frac, this.season);
   }
-  get dayLen() { return B.SEASONS[this.season].dayLen; }
+  get dayLen() { return this.night ? 360 : B.SEASONS[this.season].dayLen; }
   step(dt) {
     if (this.running) this.frac = Math.min(1, this.frac + dt / this.dayLen);
-    this.state = B.sunState(this.frac, this.season);
+    this.state = this.night ? B.nightState(this.frac) : B.sunState(this.frac, this.season);
   }
+};
+// moonlight: cool blue-violet, a little dusk glow at the start, the first grey of dawn at the end;
+// the moon crosses high, so shadows stay short and soft
+B.nightState = function (frac) {
+  const M = B.math, f = M.clamp(frac, 0, 1), az = Math.PI * (0.2 + 0.6 * f), el = 0.95;
+  const dir = M.norm3([Math.cos(az) * Math.cos(el), Math.sin(el), -(0.4 + 0.5 * Math.sin(az)) * Math.cos(el)]);
+  const dusk = M.clamp(1 - f / 0.08, 0, 1), dawn = M.clamp((f - 0.9) / 0.1, 0, 1);
+  const base = [0.24, 0.29, 0.54], tint = base.map((v, k) => v + dusk * ([0.95, 0.66, 0.6][k] - v) * 0.6 + dawn * ([0.78, 0.72, 0.8][k] - v) * 0.7);
+  const sky = [0.05 + 0.2 * dusk + 0.15 * dawn, 0.06 + 0.1 * dusk + 0.14 * dawn, 0.14 + 0.1 * dusk + 0.16 * dawn];
+  return { frac, el, dir, light: M.norm3([dir[0], 1.3, dir[2]]), tint, sky };
 };
 // Light grade by sun height: warm gold low in the sky, clear butter-white at noon.
 B.SUN_GRADES = [
