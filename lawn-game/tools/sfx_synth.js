@@ -137,6 +137,8 @@ window.SFX = (() => {
   };
   const waterShots = {
     setDown: [0.35, K => { K.noise(0.12, 600, 250, 0.25, 0, 1, 'lowpass'); K.tone(220, 150, 0.12, 'sine', 0.1, 0.02); K.noise(0.2, 3000, 2000, 0.06, 0.08, 1); }],   // a sprinkler put down on the grass
+    strip: [0.6, K => { K.tone(659, 659, 0.18, 'sine', 0.06, 0); K.tone(988, 988, 0.35, 'sine', 0.06, 0.07); K.noise(0.12, 4000, 3000, 0.03, 0, 1); }],   // a strip is done: a soft two-note ding
+    whoosh: [0.9, K => { K.noise(0.7, 400, 3200, 0.22, 0, 1); K.tone(523, 1046, 0.5, 'sine', 0.04, 0.25); }],   // the last patch: air and a rising glint
     thanks: [0.7, K => { [784, 988, 1175, 1568].forEach((f, i) => K.tone(f, f, 0.3, 'sine', 0.07, i * 0.09)); }],   // a client's warm thank-you
   };
   async function render(name) {

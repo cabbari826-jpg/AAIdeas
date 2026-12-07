@@ -234,8 +234,10 @@
     for (const e of game.drainEvents()) {
       sound.play(e.type);
       if (e.type === 'milestone') buzz(12);
+      else if (e.type === 'chew') buzz(5);
+      else if (e.type === 'strip') buzz(22);
       else if (e.type === 'done') { buzz(30); hud.dirty = true; }
-      else if (e.type === 'finishing') hud.dirty = true;
+      else if (e.type === 'finishing') { hud.dirty = true; buzz(40); }
       else if (e.type === 'flowers') buzz(40);
       else if (e.type === 'scythe') buzz(15);
       else if (e.type === 'near') hud.dirty = true;

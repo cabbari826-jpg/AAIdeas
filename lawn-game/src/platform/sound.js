@@ -6,8 +6,9 @@
 // only while it is heard. (A native port maps the same event names to the same files.)
 B.SFX_PAD = 0.05;   // loop files carry this much padding at each end, see tools/render_sfx.js
 B.SFX_LOOPS = ['engine', 'electric', 'cut', 'purr', 'blower', 'spray', 'sprinkle'];
-B.SFX_SHOTS = ['click', 'coin', 'milestone', 'moved', 'door', 'rustle', 'meow', 'fill', 'catAte', 'lick', 'scythe', 'knock', 'stall', 'turbo', 'refuelled', 'spill', 'alert', 'empty', 'sparkle', 'borrow', 'scrape', 'scoop', 'bag', 'binned', 'kitten', 'pounce', 'brush', 'setDown', 'thanks'];
+B.SFX_SHOTS = ['click', 'coin', 'milestone', 'moved', 'door', 'rustle', 'meow', 'fill', 'catAte', 'lick', 'scythe', 'knock', 'stall', 'turbo', 'refuelled', 'spill', 'alert', 'empty', 'sparkle', 'borrow', 'scrape', 'scoop', 'bag', 'binned', 'kitten', 'pounce', 'brush', 'setDown', 'thanks', 'strip', 'whoosh'];
 B.SFX_EVENT = {   // game event -> file; events not listed play the file of the same name
+  finishing: 'whoosh', chew: null,
   done: 'coin', bought: 'coin', mowerBought: 'coin', mowerSold: 'coin',
   mount: 'rustle', dismount: 'rustle', fuelLow: 'alert', tooTall: 'alert', fuelEmpty: 'empty',
   clean: 'sparkle', tuned: 'sparkle', restyled: 'sparkle', shine: 'sparkle', ratchet: 'click', repaired: 'milestone',

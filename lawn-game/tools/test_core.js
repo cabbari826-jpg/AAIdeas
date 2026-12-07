@@ -298,4 +298,10 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('kitten: asked', asked, 'name', q.kitten.name, 'letter k1 with', got && got.kit);
   if (!asked || q.kitten.name !== 'Snowball' || !got || got.kit !== 'Snowball') { ok = false; console.log('KITTEN NAME FAILED'); }
 }
+// mowing feel: drive across fresh grass and back over it: ticks while cutting, a strip chime after
+{ const q = new B.Game(21, { season: 'summer', tall: false, water: false }), ev = {}; q.mower.fuel = 1;
+  for (let i = 0; i < 60 * 9; i++) { const back = i > 60 * 5; q.update(1 / 60, { steer: { x: 0, y: back ? 1 : -1, mag: 1 }, point: null, hold: false, aspect: 2 }); for (const e of q.drainEvents()) ev[e.type] = (ev[e.type] || 0) + 1; }
+  console.log('feel: chew', ev.chew || 0, 'strip', ev.strip || 0);
+  if (!(ev.chew > 3) || !(ev.strip >= 1)) { ok = false; console.log('FEEL FAILED'); }
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

@@ -72,13 +72,14 @@ B.modes.mow = {
     const clip = (x, z) => g.particles.spawn(x, z, -m.fx * 1.5 + m.fz * 1.2, -m.fz * 1.5 - m.fx * 1.2, B.CLIP_COLORS[(g.rng.next() * 4) | 0], g.rng.chance(0.25) ? 2 : 1);
     if (j.phase === 'play') {
       if (!onFoot) { const sg = m.v < -0.1 ? -1 : 1; grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx * sg, m.fz * sg, clip, 99, Math.abs(m.v) > 0.4); }   // the roller lays the grass the way it drives
+      if (!onFoot) B.feel.step(g, j, dt, grass.progress, Math.abs(m.v) * dt);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
       // the sun has set: the day ends here, the client pays for what was done
       if (g.day.frac >= 1) {
         j.phase = 'done'; j.doneT = 0; j.sunset = true;
         this.settle(g, 1, grass.progress); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
-      } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; g.emit('finishing'); }
+      } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; B.feel.burst(g, m); g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
         (x, z) => g.particles.spawn(x, z, 0, 0, g.rng.chance(0.35) ? B.SPARKLE_COLOR : B.CLIP_COLORS[(g.rng.next() * 4) | 0], 1));
