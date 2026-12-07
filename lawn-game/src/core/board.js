@@ -20,8 +20,8 @@ B.board = {
       const seed = 1000 + day * 7 + i;
       // every third day (not in winter) the last card is a night job; one July night a year is the Starry Night
       const night = i === 2 && season !== 'winter' && day % 3 === 2, starry = i === 2 && day % 365 === B.board.STARRY_DAY;
-      // once a week (not in winter) the town's football club wants its pitch striped for the weekend match
-      const pitch = i === 0 && season !== 'winter' && day % 7 === B.board.PITCH_DAY;
+      // every two weeks (not in winter) the town's football club wants its pitch striped for the weekend match
+      const pitch = i === 0 && season !== 'winter' && day % 14 === B.board.PITCH_DAY;
       out.push(this.card(seed, { season, time: night || starry ? 'night' : 'day', starry, pitch, weather: B.weather.today(day, season).kind }, sunFrac));
     }
     // the fourth card: a big estate for trusted gardeners only (locked below 4.3 stars)

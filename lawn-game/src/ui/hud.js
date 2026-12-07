@@ -575,7 +575,9 @@ B.Hud = class {
       this.textC(t, o.area + ' ' + S.m2, cx, yy + 1, 1, ink, null); yy += 12;
       // what makes the price: rush, tall grass; and a warning if the sun may set first
       const tags = [];
-      if (o.helper) tags.push([S.helperTag, '#4a6a8a']);   // core/helper.js: Sam mows this one
+      if (o.helper) tags.push([S.helperTag, '#4a6a8a']);
+      if (o.restore) tags.push([S.restoreTag, '#3a7a4a']);   // core/intro.js: the old pitch, overgrown
+      if (o.lock === 'energy') tags.push([S.tiredTag, '#b8524a']);   // too tired for a night out: an energy drink on tonight's list   // core/helper.js: Sam mows this one
       if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
       else if (o.district && o.district !== 'village') tags.push([S.districts[o.district], '#6a5a3a']);   // where in town
       if (o.weather === 'rain' && o.kind === 'mow') tags.push([S.rainTag, '#3a6a9a']);   // core/weather.js: it rained overnight, the grass grew
@@ -1001,15 +1003,15 @@ B.Hud = class {
     const S = this.S, st = v.settings, ink = this.INK;
     this.buttons = [];
     this.dim(t, W, H, 0.7);
-    const LN = ['Azərbaycan', 'Русский', 'English'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = v.settings.page === 'gfx' ? Math.min(H - 6, 176) : 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
+    const LN = ['English', 'Русский', 'Azərbaycan'], cw = Math.max(240, 3 * (Math.max(...LN.map(n => this.textW(n, 1))) + 16) + 32), chh = v.settings.page === 'gfx' ? Math.min(H - 6, 176) : 166, cx = Math.round(W / 2 - cw / 2), cy = Math.round(H / 2 - chh / 2);
     this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.95)', this.LINE);
     this.textC(t, S.settings, W / 2, cy + 12, 2, ink, null);
     // language
     this.text(t, S.language, cx + 16, cy + 40, 1, '#d6d2e6', null);
-    const langs = [['az', 'Azərbaycan'], ['ru', 'Русский'], ['en', 'English']], sw = Math.floor((cw - 32) / 3), sy = cy + 52;
+    const langs = [['en', 'English'], ['ru', 'Русский']], sw = Math.floor((cw - 32) / 2), sy = cy + 52;   // Azerbaijani is off for now (user, 2026-12-07); its strings stay in the code
     langs.forEach(([id, name], i) => {
       const x = cx + 16 + i * sw, on = st.lang === id;
-      this.panel(t, x, sy, sw - (i < 2 ? 2 : 0), 18, on ? '#e2b84a' : 'rgba(255,255,255,0.06)', on ? '#f3dc9a' : 'rgba(201,197,230,0.5)');
+      this.panel(t, x, sy, sw - (i < 1 ? 2 : 0), 18, on ? '#e2b84a' : 'rgba(255,255,255,0.06)', on ? '#f3dc9a' : 'rgba(201,197,230,0.5)');
       this.textC(t, name, x + (sw - 2) / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
       this.buttons.push({ id: 'lang_' + id, x, y: sy, w: sw - 2, h: 18 });
     });
@@ -1055,7 +1057,7 @@ B.Hud = class {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     this.dim(t, W, H, 0.6);
     const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 70)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
-    const EX = B.economy.extras(v.inv, v.season), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
+    const EX = B.economy.extras(v.inv, v.season, v.gear), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
     const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
     // the paper strip with torn zigzag edges top and bottom, and a soft shadow
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);

@@ -57,15 +57,15 @@ B.Game = class {
     this.yardLawn = { day: y.day, cells: G.cells };
   }
   serialize() {
-    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden, album: this.album, helper: this.helperS };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden, album: this.album, helper: this.helperS, energy: this.energy, pitchRestored: this.pitchRestored };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(), pass: this.level.pattern ? Array.from(this.grass.pass) : undefined,
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden, album: this.album, helper: this.helperS, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden, album: this.album, helper: this.helperS, energy: this.energy, pitchRestored: this.pitchRestored, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; this.clients = d.clients || {}; this.districts = d.districts || null; this.garden = d.garden || []; this.album = d.album || []; this.helperS = d.helper || null; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; this.clients = d.clients || {}; this.districts = d.districts || null; this.garden = d.garden || []; this.album = d.album || []; this.helperS = d.helper || null; this.energy = d.energy == null ? 1 : d.energy; this.pitchRestored = !!d.pitchRestored; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.doors) this.doors = d.doors;
     this.yardLoad(d.yard);
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
@@ -82,7 +82,7 @@ B.Game = class {
   // job while the sun is high -> home in the evening -> the calendar -> next morning
   offers() { return B.helper.board(this, B.intro.board(this, this.offersRaw())); }
   offersRaw() { const k = B.reputation.factor(this.rep); const trusted = B.reputation.trusted(this.rep); return B.districts.board(this, B.clients.board(this, B.board.offers(this.cal.day, this.cal.season, this.day.frac), this.day.frac)).filter(o => !this.taken.includes(o.seed)).map(o => Object.assign(o, { base: Math.round(o.base * k) }, ((lock) => ({ lock, locked: !!lock }))(o.premium && !trusted ? 'trusted' : o.pattern && !this.inv.roller ? 'roller' : null))); }
-  startJob(offer) { this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
+  startJob(offer) { B.intro.startJob(this, offer); this.taken.push(offer.seed); this.opts = { offer, sunStart: this.day.frac }; this.load(offer.seed); }
   // a page of the album: the same lawn grown again, replayed (core/album.js); then home where you were
   replay(e) { this.back = { sun: this.day.frac, w: this.walker ? { x: this.walker.x, z: this.walker.z, a: this.walker.a } : null }; this.opts = { offer: e.offer, sunStart: 0.3, replay: e }; this.load(e.seed); }
   replayBack() { const b = this.back || {}; this.back = null; this.goHome(b.sun); if (b.w && this.walker) Object.assign(this.walker, b.w); }
@@ -92,7 +92,7 @@ B.Game = class {
   enterHome(spawn, ride) { if (ride) this.mowerIn = 'home'; this.opts = { sunStart: this.day.frac, spawn: Object.assign({ ride }, spawn) }; this.load(this.cal.day, 'home'); }
   // the evening bill: food, the cat, the petrol can, rent once a week
   endDay(ticked) { return B.economy.bill(this, ticked); }
-  nextMorning() { this.cal.advance(); this.taken = []; this.bowl = 'empty'; this.goHome(B.homes.wake(this)); }
+  nextMorning() { this.energy = 1; this.cal.advance(); this.taken = []; this.bowl = 'empty'; this.goHome(B.homes.wake(this)); }
   get canTakeAnother() { return this.day.frac < 0.55; }
   emit(type, data) { this.events.push({ type, data }); }
   drainEvents() { const e = this.events; this.events = []; return e; }

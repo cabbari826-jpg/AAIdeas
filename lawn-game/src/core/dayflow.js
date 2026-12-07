@@ -18,7 +18,7 @@ B.DayFlow = class {
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
-    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.garden = []; g.album = []; g.helperS = null; g.mowerIn = 'home';
+    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.garden = []; g.album = []; g.helperS = null; g.energy = 1; g.pitchRestored = false; g.mowerIn = 'home';
     g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
     this.show(B.story.intro(), () => this.openBoard('morning'));
   }

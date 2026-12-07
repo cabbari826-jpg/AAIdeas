@@ -20,9 +20,9 @@ B.economy = {
   RENT: 120,        // the home, paid on the last day of each month
   // extras the player can tick on the shopping list next to the receipt
   EXTRAS: [{ id: 'catFood', price: 12, inv: 'catFood', n: 7 }, { id: 'treat', price: 5, inv: 'treats' }, { id: 'extraCan', price: 8, inv: 'cans' }, { id: 'nitro', price: 20, inv: 'nitro' }, { id: 'roller', price: 45, inv: 'roller', once: true },
-    { id: 'tea', price: 3, inv: 'tea', seasons: ['autumn', 'winter'] }, { id: 'energy', price: 5, inv: 'energy' }],   // the thermos for snow jobs, a can for night jobs (core/story.js B.comfort)
+    { id: 'tea', price: 3, inv: 'tea', seasons: ['autumn', 'winter'] }, { id: 'energy', price: 5, inv: 'energy' }, { id: 'deck', price: 60, inv: 'deck', once: true, needs: 'deluxe' }],   // the thermos for snow jobs, a can for night jobs (core/story.js B.comfort)
   // what the list offers tonight: a tool bought once (the striping roller) drops off it
-  extras(inv, season) { return this.EXTRAS.filter(e => (!e.once || !(inv || {})[e.inv]) && (!e.seasons || !season || e.seasons.includes(season))); },
+  extras(inv, season, gear) { return this.EXTRAS.filter(e => (!e.once || !(inv || {})[e.inv]) && (!e.seasons || !season || e.seasons.includes(season)) && (!e.needs || gear && gear.id === e.needs && !gear.rented)); },   // the wide deck only for your own deluxe
   // the receipt for the day that is ending; earned = what today's jobs paid
   bill(g, ticked = []) {
     const lines = [{ id: 'earned', v: g.cal.today }];

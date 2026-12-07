@@ -11,7 +11,7 @@
   const settings = (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })();
   const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { } };
   const sysLang = (navigator.language || 'en').slice(0, 2).toLowerCase();
-  const lang = (Q.get('lang') || settings.lang || (['az', 'ru', 'en'].includes(sysLang) ? sysLang : 'en')).slice(0, 2).toLowerCase();
+  const lang0 = (Q.get('lang') || settings.lang || sysLang || 'en').slice(0, 2).toLowerCase(), lang = ['ru', 'en'].includes(lang0) ? lang0 : 'en';   // English and Russian only (Azerbaijani off)
   if (settings.vibro === undefined) settings.vibro = true;
   if (settings.saver === undefined) settings.saver = true;
   if (settings.sound === undefined) settings.sound = true;
@@ -363,6 +363,8 @@
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); if (Q.get('repair')) B.modes.tune.act(game, Q.get('repair')); }
   if (Q.get('rep')) game.rep = +Q.get('rep');
   if (Q.get('helper')) game.helperS = { since: 0 };   // debug: Sam is already hired
+  if (Q.get('deluxe')) game.gear = { id: 'deluxe', rented: false, cond: 1, sharp: 1, dirt: 0, paint: 0, sticker: 0, spoiler: 0, engine: 0, bought: {} };   // debug: your own big ride-on
+  if (Q.get('tired')) { game.energy = 0.2; game.inv.energy = 0; }
   if (Q.get('board')) { flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning'); if (Q.get('map')) flow.openMap(); }
   if (Q.get('treats')) game.inv.treats = +Q.get('treats');
   if (Q.get('doors')) { const d = Q.get('doors'); game.doors = { entry: d[0] === '1', garage: d[1] === '1' }; game.goHome(game.day.frac); }
@@ -439,9 +441,9 @@
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       gauge: game.modeName === 'mow' && game.mower.baseCut && !(game.job.drift && game.job.drift.kind === 'leaves') ? { sharp: game.mower.sharp, cond: game.mower.cond, eff: B.mowers.eff(game.mower) } : null,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), garden: game.garden || [], marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
-      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || (game.job.phase === 'play' || game.job.phase === 'water') && game.modeName === 'mow') ? stick : null,
+      showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang === 'ru' || settings.lang === 'en' ? settings.lang : lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || (game.job.phase === 'play' || game.job.phase === 'water') && game.modeName === 'mow') ? stick : null,
       water: game.job.phase === 'water' && game.job.water ? { pct: game.job.water.pct, tool: game.job.water.tool, ctx: game.job.water.ctx || '', free: game.job.water.free, t: game.job.water.t } : null,
-      has: { map: B.intro.has(game, 'map'), garden: B.intro.has(game, 'garden'), album: B.intro.has(game, 'album') }, replay: game.job && game.job.replay ? { end: game.job.replay.end, album: game.job.replay.album, pct: game.job.replay.i / Math.max(1, game.job.replay.path.length / 2 - 1) } : null, keep: B.album.can(game) && B.intro.has(game, 'album') ? (game.job.inAlbum ? 'in' : 'can') : null, canReplay: settings.replays !== false && B.album.can(game), albumUI: flow.is('album') ? { page: flow.overlay.page, list: game.album || [] } : null, freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });
+      has: { map: B.intro.has(game, 'map'), garden: B.intro.has(game, 'garden'), album: B.intro.has(game, 'album') }, replay: game.job && game.job.replay ? { end: game.job.replay.end, album: game.job.replay.album, pct: game.job.replay.i / Math.max(1, game.job.replay.path.length / 2 - 1) } : null, keep: B.album.can(game) ? (game.job.inAlbum ? 'in' : 'can') : null, canReplay: settings.replays !== false && B.album.can(game), albumUI: flow.is('album') ? { page: flow.overlay.page, list: game.album || [] } : null, freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });
     frames++; fpsT += dt; diag.frame(dt, performance.now() - w0);
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;

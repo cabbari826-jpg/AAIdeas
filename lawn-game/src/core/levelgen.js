@@ -103,6 +103,7 @@ B.levelgen = (() => {
     const style = opts.growth || styles[r.int(0, styles.length - 1)];
     const la = r.range(0, 6.283);
     L.growth = { style: pitch ? 'swirl' : style, base: pitch ? r.range(0.3, 0.34) : r.range(0.36, 0.5), lean: [Math.cos(la), Math.sin(la)], patches: [] };
+    if (ofr.restore && L.growth) { L.growth.base = 0.58; L.restore = true; }   // the club's old pitch, left to grow wild (core/intro.js)
     if (L.rainy && L.growth) L.growth.base = Math.min(0.58, L.growth.base + 0.07);   // a night of rain: everything grew
     if (L.starry) L.cypress = { x: L.pond ? L.pond.x + L.pond.rx + 1.2 : hx + 2.2, z: -hz - 2.4 };   // the flame-shaped cypress of the painting
     const tallLevel = opts.tall !== undefined ? opts.tall : r.chance(0.5);   // one patch grown as tall as a person

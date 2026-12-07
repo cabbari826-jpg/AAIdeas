@@ -19,7 +19,7 @@ B.modes.mow = {
     let tool = o ? o.tool : 'own';
     if (g.level.kind === 'snow' && tool === 'own' && B.mowers.spec(g.gear.id).kind === 'push') tool = 'clientRide';   // a walk-behind mower has no plough: the client lends the tractor
     const use = B.mowers.forJob(g, g.seed, tool); g.job.use = use; g.job.cond0 = use.cond;
-    B.mowers.apply(g.mower, use);
+    B.mowers.apply(g.mower, use); B.intro.mower(g, use);   // a wide deck (core/intro.js)
     // the can is refilled (and paid for) in the evening; an electric one was charged overnight;
     // a client's mower comes with a tank nearly full
     if (g.level.kind === 'leaves' || g.level.kind === 'snow') B.drift.init(g);   // core/drift.js
@@ -105,7 +105,7 @@ B.modes.mow = {
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
     j.payout = P;
-    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars); B.album.settled(g);   // five stars: into the album
+    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars); B.album.settled(g); B.intro.settled(g);   // five stars: into the album
     if (u.own) { g.gear.cond = m.cond; g.gear.sharp = m.sharp; }   // the rental is repaired by the hire shop (you paid the fine)
     g.cal.money += P.total; g.cal.today += P.total; g.monthEarned = (g.monthEarned || 0) + Math.max(0, P.total);
   },

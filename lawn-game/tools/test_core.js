@@ -244,7 +244,7 @@ console.log('levelgen deterministic:', L1 === L2);
     if (good < 0.85 || plain > 0.6) ok = false;
   }
   const c = { base: 100 }; const bon = [0.5, 0.7, 0.9].map(x => B.contract.patternBonus(c, x));
-  const q = new B.Game(5); q.cal.day = 4; let offers = q.offers(); const pitch = offers.find(o => o.pitch);
+  const q = new B.Game(5); q.cal.day = 4; q.gear = { id: 'deluxe', rented: false, cond: 1, sharp: 1, dirt: 0, engine: 0, bought: {} }; q.pitchRestored = true; let offers = q.offers(); const pitch = offers.find(o => o.pitch);
   const locked = pitch && pitch.locked && pitch.lock === 'roller'; q.inv.roller = 1; offers = q.offers(); const open = offers.find(o => o.pitch && !o.locked);
   console.log('patterns:', res.join(', '), '| bonus at 50/70/90%:', bon.join('/'), '| pitch on day 4:', !!pitch, 'locked without roller', !!locked, 'open with it', !!open);
   if (bon[0] !== 0 || bon[2] !== 35 || !pitch || !locked || !open) ok = false; }
@@ -359,13 +359,14 @@ console.log('levelgen deterministic:', L1 === L2);
   const talk = g.flow.is('story') && g.flow.overlay.card.key === 'meet'; let n = 0; while (g.flow.is('story') && n++ < 10) g.flow.storyNext();
   const good = watch && talk && g.story.done && !g.focus && !B.meeting.pending(g);
   ok = ok && good; console.log('meeting:', watch, talk, n, g.job.phase, g.job.doneT, g.flow.overlay && g.flow.overlay.kind, g.modeName, good ? 'ok' : 'FAIL'); }
-// 0.38 intro: features arrive one letter at a time after the uncle's week
-{ const g = new B.Game(1); g.flow.newGame(); g.story.left = true; const d0 = g.cal.day - B.story.dayOf(g);
-  const before = ['water', 'weather', 'album', 'garden', 'night', 'pitch'].every(id => !B.intro.has(g, id)) && !B.intro.has(g, 'map');
-  g.cal.day = d0 + 9; const m1 = B.story.morning(g), first = m1[0] && m1[0].key;
-  g.cal.day = d0 + 12; const m2 = B.story.morning(g), second = m2[0] && m2[0].key;
-  const water = B.intro.has(g, 'water'), album = B.intro.has(g, 'album');
-  const noWater = (() => { const h = new B.Game(1); h.flow.newGame(); h.story.left = true; return h.offers().every(o => !o.water && !o.weather && o.time !== 'night'); })();
-  const good = before && first === 'i_water' && second === 'i_weather' && water && !album && noWater;
-  ok = ok && good; console.log('intro:', before, first, second, water, album, noWater, good ? 'ok' : 'FAIL'); }
+// 0.38 natural gates: pitch only with your own deluxe (first a restore), night needs energy, deck widens the cut
+{ const g = new B.Game(1); g.flow.newGame(); g.story.left = true; let d = g.cal.day; while (d % 14 !== B.board.PITCH_DAY || g.cal.season === 'winter') d++; g.cal.day = d;
+  const noPitch = !g.offers().some(o => o.pitch); g.gear = { id: 'deluxe', rented: false, cond: 1, sharp: 1, dirt: 0, engine: 0, bought: {} };
+  const p = g.offers().find(o => o.pitch); const restore = !!(p && p.restore);
+  g.energy = 0.2; g.inv.energy = 0; let dn = 0; for (; dn < 30; dn++) { g.cal.day = d + dn; if (g.offers().some(o => o.time === 'night')) break; }
+  const nightLocked = g.offers().filter(o => o.time === 'night').every(o => o.locked && o.lock === 'energy'); g.inv.energy = 1; const nightOk = g.offers().filter(o => o.time === 'night').every(o => !o.locked || o.lock !== 'energy');
+  g.inv.deck = 1; const r0 = B.mowers.spec('deluxe').cutRadius; const o = Object.assign({}, g.offers().find(x => x.kind === 'mow' && !x.locked && x.time !== 'night'), { tool: 'own' }); g.startJob(o);
+  const wide = g.mower.cutRadius > r0 * 1.3, tired = g.energy < 1;
+  const good = noPitch && restore && nightLocked && nightOk && wide && tired;
+  ok = ok && good; console.log('gates:', noPitch, restore, nightLocked, nightOk, wide, tired, good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);
