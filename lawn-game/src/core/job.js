@@ -26,9 +26,11 @@ B.modes.mow = {
     if (g.level.kitten && g.job.drift && !g.kitten) { g.job.drift.kitten = { x: g.level.kitten.x, z: g.level.kitten.z, found: false }; g.obstacles.push({ x: g.level.kitten.x, z: g.level.kitten.z, r: 0.5, kind: 'kitten' }); }
     g.mower.fuel = !g.mower.petrol ? 1 : use.own || use.rented ? 0.55 + 0.35 * new B.Rng(g.seed * 13 + 5).next() : 0.85;
     if (B.story.uncleHere(g) && g.mower.petrol) { g.mower.fuel = 1; g.job.uncleFuel = true; }   // the uncle's week: he fills it up before every job
+    if (g.opts.replay) B.album.start(g, g.opts.replay);   // opened from the album: only the replay
   },
   update(g, dt, input) {
     input = B.comfort.apply(g, dt, input);   // cold hands in winter, sleep at night (core/story.js)
+    if (g.job.replay) { g.job.grow = 1; B.album.step(g, dt); return; }   // core/album.js: the lawn mowed again along the saved path
     if (g.job.drift) { g.job.grow = 1; B.drift.update(g, dt, input); return; }   // leaves and snow jobs
     if (g.job.phase === 'water') { B.water.update(g, dt, input); return; }   // watering after the mowing (core/water.js)
     const j = g.job, m = g.mower, grass = g.grass;
@@ -73,6 +75,7 @@ B.modes.mow = {
     if (j.phase === 'play') {
       if (!onFoot) { const sg = m.v < -0.1 ? -1 : 1; grass.cutCircle(m.x + m.fx * 0.15, m.z + m.fz * 0.15, m.cutRadius, m.fx * sg, m.fz * sg, clip, 99, Math.abs(m.v) > 0.4); }   // the roller lays the grass the way it drives
       if (!onFoot) B.feel.step(g, j, dt, grass.progress, Math.abs(m.v) * dt);
+      if (!onFoot) B.album.note(g, j, m, dt);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
       // the sun has set: the day ends here, the client pays for what was done
@@ -102,7 +105,7 @@ B.modes.mow = {
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
     j.payout = P;
-    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars);
+    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars); B.album.settled(g);   // five stars: into the album
     if (u.own) { g.gear.cond = m.cond; g.gear.sharp = m.sharp; }   // the rental is repaired by the hire shop (you paid the fine)
     g.cal.money += P.total; g.cal.today += P.total; g.monthEarned = (g.monthEarned || 0) + Math.max(0, P.total);
   },

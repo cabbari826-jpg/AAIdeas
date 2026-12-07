@@ -33,6 +33,7 @@ core/clients.js
 core/districts.js
 core/garden.js
 core/weather.js
+core/album.js
 core/story.js
 core/dayflow.js
 core/game.js

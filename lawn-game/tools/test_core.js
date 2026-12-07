@@ -335,4 +335,15 @@ console.log('levelgen deterministic:', L1 === L2);
   ok = ok && wet.rainy && wet.growth.base > dry.growth.base && wet.cloud > 0;
   const s = B.weather.shade(B.sunState(0.4, 'spring'), 0.45); ok = ok && s.sky.length === 3;
   console.log('weather', ok ? 'ok' : 'FAIL'); }
+// 0.35 album: the path is noted while mowing, kept, replayed to the same cut lawn
+{ const g = new B.Game(1); const o = g.offers().find(x => !x.locked && x.kind === 'mow'); g.startJob(o); g.update(0, { steer: { x: 0, y: 0, mag: 0 } });
+  for (let i = 0; i < 1800; i++) { const t = i / 60; g.update(1 / 60, { steer: { x: Math.sin(t * 0.7) * 20, y: Math.cos(t * 0.5) * 20, mag: 1 } }); }
+  const cut = g.grass.progress, pts = (g.job.path || []).length / 2;
+  g.job.phase = 'done'; g.job.stars = 3; const kept = B.album.keep(g), twice = B.album.keep(g);
+  B.album.start(g); const mid = g.grass.progress; for (let i = 0; i < 60 * 12 && !g.job.replay.end; i++) g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  const again = g.grass.progress; B.album.close(g);
+  const e = g.album[0]; g.replay(e); for (let i = 0; i < 60 * 12 && !g.job.replay.end; i++) g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
+  const fromAlbum = g.grass.progress, wasAlbum = g.job.replay.album; g.replayBack();
+  const good = pts > 100 && kept && !twice && mid < 0.01 && Math.abs(again - cut) < 0.08 && Math.abs(fromAlbum - again) < 0.001 && wasAlbum && g.modeName === 'home';
+  ok = ok && good; console.log('album: pts', pts, 'cut', cut.toFixed(3), 'replay', again.toFixed(3), 'from album', fromAlbum.toFixed(3), good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);

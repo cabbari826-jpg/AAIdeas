@@ -568,3 +568,6 @@ core/weather.js: one weather per calendar day, deterministic (seed = day). Sprin
 - Hot summer days: watering orders 60% instead of 30%.
 - Grey/rainy days: the light and sky drift toward soft silver (B.weather.shade in DayClock). Never a punishment.
 - Debug: #weather=rain|hot|cloudy|clear.
+
+## 8s. Photo album + replay, built (0.35)
+core/album.js. While riding, the mower's position is noted every 0.2 s (5 cm steps, up to 3000 points). A 5★ job goes into the album by itself; any other board job can be kept with the small photo button on the result card (left of Home). The play button (right of Another job) replays the job: the lawn grows back and is cut again along the same path in 8 s, with Skip, then back to the card. "Album" button at home (under End day): pages of four snapshots (the plan with the mower's path dotted over it, date, pay, stars); tap one to replay that lawn, grown again from its board card, then return home where you stood. Album holds 24 pages (oldest non-5★ dropped first). Settings > Graphics > Replays switch. Debug: #albumDemo=1, #replayAt=0..1, #doneCard=1.

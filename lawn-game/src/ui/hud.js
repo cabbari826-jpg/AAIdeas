@@ -180,6 +180,7 @@ B.Hud = class {
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
     if (v.mapUI) { this.drawMap(t, v, W, H); return; }
+    if (v.albumUI) { this.drawAlbum(t, v, W, H); return; }
     if (v.boardUI) { this.drawBoard(t, v, W, H); return; }
     if (v.marketUI) { this.drawMarket(t, v, W, H); return; }
     if (v.mode === 'repair' && v.repairUI) { this.drawRepair(t, v, W, H); return; }
@@ -285,12 +286,13 @@ B.Hud = class {
       if (l > 22) { dx *= 22 / l; dy *= 22 / l; }
       this.disc(t, s.ox + dx, s.oy + dy, 7, 'rgba(244,241,230,0.8)');
     }
+    if (v.replay) { this.drawReplay(t, v, W, H); return; }   // core/album.js: the lawn mowed again
     if (v.phase === 'done' && v.doneT > 1.0) {
       t.globalAlpha = Math.min(1, (v.doneT - 1.0) * 3);
       const sub = this.S.sub + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
       const title = v.sunset ? this.S.sunset : this.S.done;
       const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8;   // buttons decide the width too
-      const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32, v.thanks ? this.textW(this.S.thanks, 1) + 32 : 0), rows = P.lines.length, rh = 11;
+      const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32 + (v.keep ? 2 * (bh + gap) : 0), v.thanks ? this.textW(this.S.thanks, 1) + 32 : 0), rows = P.lines.length, rh = 11;
       const chh = 52 + rows * rh + 16 + 30 + (v.stars ? 14 : 0) + (v.thanks ? 12 : 0) + (v.freeWater ? 26 : 0), cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
       this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
@@ -322,8 +324,62 @@ B.Hud = class {
         this.textC(t, this.S.home, bx + bw2 / 2, by + 7, 1, '#2a2438', null);
         this.buttons.push({ id: 'home', x: bx, y: by, w: bw2, h: bh });
       }
+      // two small square buttons flank the pair: keep the job in the album (a photo), watch it again (a play mark) — core/album.js
+      if (v.keep) {
+        const half = v.canMore ? bw2 + gap / 2 : bw2 / 2, kx = Math.round(W / 2 - half - gap - bh), rx = Math.round(W / 2 + half + gap), kept = v.keep === 'in';
+        this.panel(t, kx, by, bh, bh, kept ? 'rgba(184,214,138,0.18)' : 'rgba(255,255,255,0.08)', kept ? '#b8d68a' : this.LINE);
+        t.fillStyle = kept ? '#b8d68a' : this.INK; t.fillRect(kx + 5, by + 6, 10, 8); t.fillStyle = 'rgba(26,24,42,0.9)'; t.fillRect(kx + 6, by + 7, 8, 6);
+        t.fillStyle = kept ? '#b8d68a' : '#6f9a4e'; t.fillRect(kx + 6, by + 10, 8, 3); t.fillStyle = '#f3dc9a'; t.fillRect(kx + 11, by + 8, 2, 1);
+        if (!kept) this.buttons.push({ id: 'keep', x: kx, y: by, w: bh, h: bh });
+        const on = v.canReplay; this.panel(t, rx, by, bh, bh, 'rgba(255,255,255,' + (on ? 0.08 : 0.03) + ')', on ? this.LINE : 'rgba(201,197,230,0.3)');
+        t.fillStyle = on ? this.INK : 'rgba(201,197,230,0.4)'; for (let k = 0; k < 4; k++) t.fillRect(rx + 8 + k, by + 6 + k, 1, 9 - 2 * k);
+        if (on) this.buttons.push({ id: 'replay', x: rx, y: by, w: bh, h: bh });
+      }
       t.globalAlpha = 1;
     }
+  }
+  // the replay: a small film strip label on top, a thin progress line; skip, then back
+  drawReplay(t, v, W, H) {
+    const S = this.S, R = v.replay, M = 8, lw = Math.max(110, this.textW(S.replayTitle, 1) + 40), lx = Math.round(W / 2 - lw / 2);
+    this.panel(t, lx, M, lw, 24, 'rgba(26,24,42,0.82)', this.LINE);
+    this.disc(t, lx + 10, M + 12, 3, R.end ? '#b8d68a' : '#e8604a');
+    this.textC(t, S.replayTitle, W / 2 + 4, M + 6, 1, this.INK, null);
+    t.fillStyle = 'rgba(201,197,230,0.3)'; t.fillRect(lx + 8, M + 19, lw - 16, 2); t.fillStyle = '#e2b84a'; t.fillRect(lx + 8, M + 19, Math.round((lw - 16) * Math.min(1, R.pct)), 2);
+    const lab = R.end ? (R.album ? S.back : S.doneBtn) : S.skip, bw = Math.max(96, this.textW(lab, 1) + 20);
+    this.button(t, R.end ? 'replayDone' : 'replaySkip', lab, W / 2, H - 34, bw, R.end);
+  }
+  // the photo album: four pages a spread, each a snapshot of the lawn with the path drawn over it
+  drawAlbum(t, v, W, H) {
+    const S = this.S, A = v.albumUI, list = A.list.slice().reverse(), per = 4, n = Math.max(1, Math.ceil(list.length / per));
+    this.dim(t, W, H, 0.74);
+    this.textC(t, S.albumTitle, W / 2, 8, 2, this.INK, null);
+    const gap = 8, cw = Math.min(96, Math.floor((W - 24 - 3 * gap) / 4)), ch = Math.min(82, H - 74), x0 = Math.round(W / 2 - (4 * cw + 3 * gap) / 2), y0 = 32;
+    if (!list.length) this.textC(t, S.albumEmpty, W / 2, y0 + 70, 1, '#d6d2e6', null);
+    list.slice(A.page * per, A.page * per + per).forEach((e, k) => {
+      const i = A.list.length - 1 - (A.page * per + k), x = x0 + k * (cw + gap), y = y0, tilt = [-1, 1, 0, 1][k];
+      this.round(t, x + 1, y + 2, cw, ch, 2, 'rgba(20,18,30,0.4)');
+      this.round(t, x, y + tilt, cw, ch, 2, '#f4ecd6');
+      const mx = x + 6, my = y + tilt + 6, mw = cw - 12, mh = ch - 36;
+      this.yardMap(t, e.offer, mx, my, mw, mh);
+      this.albumPath(t, e, mx, my, mw, mh);
+      const d = new B.Calendar(e.day).date, cap = d.dom + '.' + String(d.month + 1).padStart(2, '0');
+      this.money(t, cap, e.pay, x + 7, cw - 14, y + tilt + ch - 24, '#3b3050', false);
+      for (let s = 0; s < 5; s++) this.star(t, x + cw / 2 - 22 + s * 11, y + tilt + ch - 10, s < e.stars ? '#e2a82a' : 'rgba(59,48,80,0.25)');
+      this.buttons.push({ id: 'album_' + i, x, y, w: cw, h: ch });
+    });
+    const by = y0 + ch + 10, bw = Math.max(96, this.textW(S.back, 1) + 20);
+    if (n > 1) {
+      this.button(t, 'albumPrev', '<', W / 2 - bw / 2 - 22, by, 28, false);
+      this.button(t, 'albumNext', '>', W / 2 + bw / 2 + 22, by, 28, false);
+    }
+    this.button(t, 'albumBack', S.back, W / 2, by, bw, true);
+  }
+  // the mower's path over the little plan: the "after" photo
+  albumPath(t, e, x, y, w, h) {
+    const o = e.offer, p = e.path; if (!o || !o.lawn || !p || p.length < 4) return;
+    const hx = o.lawn.hx, hz = o.lawn.hz, sc = Math.min(w / (hx * 2), h / (hz * 2)), ox = Math.round(x + (w - Math.round(hx * 2 * sc)) / 2), oy = Math.round(y + (h - Math.round(hz * 2 * sc)) / 2);
+    t.fillStyle = 'rgba(222,240,170,0.8)';
+    for (let i = 0; i < p.length; i += 2) t.fillRect(Math.round(ox + (p[i] / 20 + hx) * sc), Math.round(oy + (p[i + 1] / 20 + hz) * sc), 1, 1);
   }
   // at home: the pager shows where you are and the wallet; one context button
   drawHome(t, v, W, H) {
@@ -343,6 +399,7 @@ B.Hud = class {
     } else { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
+    if (v.mode === 'home') { const ab = S.album, bw = Math.max(this.textW(S.endDay, 1) + 27, this.textW(ab, 1) + 20), bx = W - M - 2 - bw, by = py + 24; this.panel(t, bx, by, bw, 18, 'rgba(26,24,42,0.82)', this.LINE); this.textC(t, ab, bx + bw / 2, by + 6, 1, this.INK, null); this.buttons.push({ id: 'album', x: bx, y: by, w: bw, h: 18 }); }   // the photo album (core/album.js)
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
     const push = v.kind === 'push', label = near === 'uncle' ? S.talkUncle : near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten.replace('{kit}', v.kitName) : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
@@ -984,7 +1041,7 @@ B.Hud = class {
       this.textC(t, S.quality[id], x + w / 2, sy + 6, 1, on ? '#2a2438' : ink, null);
       this.buttons.push({ id: 'q_' + id, x, y: sy, w, h: 18 });
     });
-    [['shadows', S.shadows, st.shadows], ['wind', S.wind, st.wind], ['fx', S.effects, st.fx], ['saver', S.saver, st.saver]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 62 + i * 18));
+    [['shadows', S.shadows, st.shadows], ['wind', S.wind, st.wind], ['fx', S.effects, st.fx], ['saver', S.saver, st.saver], ['replays', S.replays, st.replays]].forEach(([id, label, on], i) => sw2(id, label, on, cy + 62 + i * 18));
     const bw = Math.max(96, this.textW(S.back, 1) + 20);
     this.button(t, 'gfxBack', S.back, cx + cw / 2, cy + chh - 28, bw, true);
   }

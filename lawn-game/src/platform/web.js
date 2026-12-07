@@ -17,7 +17,7 @@
   if (settings.sound === undefined) settings.sound = true;
   // graphics: a quality preset (auto lowers itself when the phone cannot keep up) and three switches
   if (!settings.gfx) settings.gfx = 'auto';
-  for (const k of ['shadows', 'wind', 'fx']) if (settings[k] === undefined) settings[k] = true;
+  for (const k of ['shadows', 'wind', 'fx', 'replays']) if (settings[k] === undefined) settings[k] = true;
   const sound = new B.Sound(); sound.on = settings.sound;   // platform/sound.js: synthesised, started by the first tap   // 30 frames a second: a cool phone over a long cozy session
 
   let seed = parseInt(Q.get('seed') || '1', 10);
@@ -30,7 +30,7 @@
   const PRESET = { high: 0, med: 2, low: 3 };
   let qi = Math.min(QUALITY.length - 1, parseInt(Q.get('q') || String(PRESET[settings.gfx] || 0), 10));
   const applyGfx = () => {
-    renderer.gfx = { shadows: settings.shadows, wind: settings.wind, fx: settings.fx }; renderer.staticShadowFrames = 0;
+    renderer.gfx = { shadows: settings.shadows, wind: settings.wind, fx: settings.fx, replays: settings.replays }; renderer.staticShadowFrames = 0;
     const want = settings.gfx === 'auto' ? 0 : PRESET[settings.gfx];
     if (!Q.get('q') && want !== qi) { qi = want; resize(); }
   };
@@ -121,7 +121,7 @@
       else if (b === 'gfxOpen') menu.settings.page = 'gfx';
       else if (b === 'gfxBack') menu.settings.page = null;
       else if (b && b.startsWith('q_')) { settings.gfx = b.slice(2); saveSettings(); applyGfx(); }
-      else if (b === 'shadows' || b === 'wind' || b === 'fx') { settings[b] = !settings[b]; saveSettings(); applyGfx(); }
+      else if (b === 'shadows' || b === 'wind' || b === 'fx' || b === 'replays') { settings[b] = !settings[b]; saveSettings(); applyGfx(); }
       else if (b === 'shareLog') diag.share();
       hud.dirty = true; return;
     }
@@ -168,10 +168,19 @@
       else if (b && b.startsWith('mkTab_')) flow.marketTab(b.slice(6));
       else if (b && b.startsWith('mkGarden_')) { if (flow.buyGarden(b.slice(9))) buzz(15); }
       else if (b && b.startsWith('mkMove')) { if (flow.moveHome(+b.slice(6))) buzz(60); }
+      else if (b === 'albumPrev' || b === 'albumNext') flow.albumPage(b === 'albumPrev' ? -1 : 1);
+      else if (b === 'albumBack') flow.closeAlbum();
+      else if (b && b.startsWith('album_')) { if (flow.playAlbum(+b.slice(6))) { moved = true; buzz(15); } }
       else if (b === 'home') { flow.goHome(); moved = false; }
       seed = game.seed; hud.dirty = true; return;
     }
     if (b === 'more' || b === 'ctx_board') { stick.active = false; flow.openBoard(b === 'more' ? 'more' : 'wall'); hud.dirty = true; return; }
+    // the photo album and the replay (core/album.js)
+    if (b === 'album') { stick.active = false; flow.openAlbum(); hud.dirty = true; return; }
+    if (b === 'keep') { if (B.album.keep(game)) { buzz(15); sound.play && sound.play('gift'); } hud.dirty = true; return; }
+    if (b === 'replay') { B.album.start(game); moved = true; hud.dirty = true; return; }
+    if (b === 'replaySkip') { B.album.stop(game); hud.dirty = true; return; }
+    if (b === 'replayDone') { const R = game.job.replay; if (R && R.album) { game.replayBack(); seed = game.seed; moved = false; } else B.album.close(game); hud.dirty = true; return; }
     if (b === 'home') { flow.goHome(); seed = game.seed; moved = false; hud.dirty = true; return; }
     if (b === 'ctx_feed') { if (B.modes.home.feed(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'ctx_market') { stick.active = false; flow.openMarket(); hud.dirty = true; return; }
@@ -331,6 +340,24 @@
   if (Q.get('wx')) { game.walker.place(+Q.get('wx'), +Q.get('wz'), +(Q.get('wa') || Math.PI)); game.camera.snap(game.walker.x, game.walker.z); }
   if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }
   if (Q.get('purr')) B.modes.home.pet(game);
+  // debug: a finished board job with a mowed path, the result card with Album / Replay (#doneCard=1, stars by #stars5=1)
+  if (Q.get('doneCard')) {
+    const o = Object.assign({}, game.offers().find(x => !x.locked && x.kind === 'mow' && x.lawn), { water: null, pattern: null, pat: null }); game.startJob(o); game.level.water = null; game.level.pattern = null;
+    const hx = o.lawn.hx - 0.4, hz = o.lawn.hz - 0.4, P = []; let dir = 1;
+    for (let x = -hx; x <= hx; x += 0.9, dir = -dir) for (let z = -hz; z <= hz; z += 0.45) P.push(Math.round(x * 20), Math.round(dir * z * 20));
+    game.job.path = P; game.grass.finishStep(1e9, () => {}); game.grass.tallLeft = 0; if (Q.get('stars5')) game.job.flowers = 0;
+    for (let i = 0; i < 400 && game.job.phase !== 'done'; i++) game.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); game.job.doneT = 2;
+  }
+  // debug: an album of serpentine-mowed lawns from today's board (#albumDemo=1), a replay at a point (#replayAt=0..1)
+  if (Q.get('albumDemo') || Q.get('replayAt')) {
+    game.album = game.offers().filter(o => o.kind === 'mow' && o.lawn).slice(0, 4).map((o, k) => {
+      const hx = o.lawn.hx - 0.4, hz = o.lawn.hz - 0.4, path = []; let dir = 1;
+      for (let x = -hx; x <= hx; x += 0.9, dir = -dir) for (let z = -hz; z <= hz; z += 0.45) path.push(Math.round(x * 20), Math.round(dir * z * 20));
+      return { seed: o.seed, offer: JSON.parse(JSON.stringify(o)), day: game.cal.day - k * 9, stars: [5, 4, 5, 3][k], pay: o.base, r: 0.55, full: true, path };
+    });
+    if (Q.get('albumDemo')) flow.openAlbum();
+    else { game.replay(game.album[0]); for (let i = 0, n = Math.round(+Q.get('replayAt') * 60 * B.album.PLAY); i < n; i++) game.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); }
+  }
   if (Q.get('garden')) game.garden = Q.get('garden') === 'all' ? B.GARDEN.map(x => x.id) : Q.get('garden').split(',');
   if (Q.get('market')) flow.openMarket(Q.get('market'));
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); if (Q.get('repair')) B.modes.tune.act(game, Q.get('repair')); }
@@ -413,7 +440,7 @@
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), garden: game.garden || [], marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || (game.job.phase === 'play' || game.job.phase === 'water') && game.modeName === 'mow') ? stick : null,
       water: game.job.phase === 'water' && game.job.water ? { pct: game.job.water.pct, tool: game.job.water.tool, ctx: game.job.water.ctx || '', free: game.job.water.free, t: game.job.water.t } : null,
-      freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });
+      replay: game.job && game.job.replay ? { end: game.job.replay.end, album: game.job.replay.album, pct: game.job.replay.i / Math.max(1, game.job.replay.path.length / 2 - 1) } : null, keep: B.album.can(game) ? (game.job.inAlbum ? 'in' : 'can') : null, canReplay: settings.replays && B.album.can(game), albumUI: flow.is('album') ? { page: flow.overlay.page, list: game.album || [] } : null, freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });
     frames++; fpsT += dt; diag.frame(dt, performance.now() - w0);
     if (fpsT > 2) {
       window.__fps = frames / fpsT; frames = 0; fpsT = 0;
