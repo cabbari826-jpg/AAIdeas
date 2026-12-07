@@ -517,3 +517,17 @@ Drinks stay pleasant extras, never survival.
 - **The uncle writes about the kitten** (`B.STORY.KIT_LETTERS`, days after naming): 3 "you brought a ginger
   one home... Sir Whiskers won't approve", 16 "has Sir Whiskers accepted the new one? then {kit} is on staff",
   40 mum asks for a photo, 125 "as big as Sir Whiskers now", 300 "picked out of the snow, and no regrets".
+
+### 8n. 0.31: mowing feel + regular clients (started 2026-12-07)
+- **Feel** (`core/feel.js`): a 5 ms haptic tick every 0.5 s while the blades bite fresh grass; after a run of
+  5 m+ through uncut grass that ends (0.35 s without fresh grass) a soft two-note chime + 22 ms buzz
+  ("a strip is done"); the last patch: a whoosh, a 40 ms buzz and a ring of clippings around the mower.
+- **Regular clients** (`core/clients.js`): Mrs. Rose (roses), Old Tom and his dog Biscuit, The Parkers (young
+  family), Ms. Lin (bees), Mr. Hale (retired colonel). Names the same in every language. They start calling
+  after the uncle leaves (one by one, story day 8..22); a regular takes the middle board card about every 6
+  days, tagged with their name. Same garden every visit (fixed seed). After each finished visit a note
+  (visit 1 hello, 2 a request, 3 thanks, 4 a gift: cat treat / fuel can / tea with honey / a tip, then a
+  friendly word). Behind the back fence their garden grows with the visits (bench, doghouse, swing, hives,
+  birdhouse, gnome, lantern) and dresses for the season (pumpkins in autumn, a lantern in winter). Once you
+  know each other (2+ visits) each sends one seasonal letter (Rose a Christmas card, Tom autumn leaves,
+  Parkers a summer party, Lin spring bees, Hale autumn order).
