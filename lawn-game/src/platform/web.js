@@ -342,7 +342,7 @@
   if (Q.get('purr')) B.modes.home.pet(game);
   // debug: a finished board job with a mowed path, the result card with Album / Replay (#doneCard=1, stars by #stars5=1)
   if (Q.get('doneCard')) {
-    const o = Object.assign({}, game.offers().find(x => !x.locked && x.kind === 'mow' && x.lawn), { water: null, pattern: null, pat: null }); game.startJob(o); game.level.water = null; game.level.pattern = null;
+    const o = Object.assign({}, game.offers().find(x => !x.locked && x.kind === 'mow' && x.lawn), { water: null, pattern: null, pat: null }, Q.get('meet') ? { district: 'city' } : {}); if (Q.get('meet')) { game.story = game.story || B.story.fresh(game.cal.day - 30); game.story.left = true; game.story.done = false; } game.startJob(o); game.level.water = null; game.level.pattern = null;
     const hx = o.lawn.hx - 0.4, hz = o.lawn.hz - 0.4, P = []; let dir = 1;
     for (let x = -hx; x <= hx; x += 0.9, dir = -dir) for (let z = -hz; z <= hz; z += 0.45) P.push(Math.round(x * 20), Math.round(dir * z * 20));
     game.job.path = P; game.grass.finishStep(1e9, () => {}); game.grass.tallLeft = 0; if (Q.get('stars5')) game.job.flowers = 0;

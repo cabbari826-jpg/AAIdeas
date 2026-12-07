@@ -225,8 +225,8 @@ B.Renderer = class {
       if (D.kind === 'snow') items.push([this.ploughMesh, model]);
       if (D.kitten) { const k = D.kitten, sh = D.kitten.found ? Math.sin(g.time * 40) * 0.015 : 0; if (D.kitten.found || B.drift.amountAt(g, k.x, k.z) < 0.7) items.push([this.kittenMeshes[0], M.modelMat(k.x + sh, 0, k.z, 0.3)]); }
     }
-    // the uncle, his first week: at home by the workbench, in the yard by his sign; turned to you
-    { const u = (g.modeName === 'home' || g.modeName === 'yard') && B.story.spot(g); if (u) { const b = g.control === 'foot' ? g.walker : g.mower; items.push([this.uncleMesh, M.modelMat(u.x, 0, u.z, Math.atan2(b.x - u.x, b.z - u.z))]); } }
+    // the uncle, his first week: at home by the workbench, in the yard by his sign; in the City at the fence (core/meeting.js); turned to you
+    { const u = (g.modeName === 'home' || g.modeName === 'yard') ? B.story.spot(g) : g.modeName === 'mow' && B.meeting.spot(g); if (u) { const b = g.control === 'foot' ? g.walker : g.mower; items.push([this.uncleMesh, M.modelMat(u.x, 0, u.z, Math.atan2(b.x - u.x, b.z - u.z))]); } }
     // watering: the tap at the gate, the hose along its trail to its head, the sprinkler where it stands
     const WT = g.modeName === 'mow' && g.job && g.job.phase === 'water' && g.job.water;
     if (WT) {

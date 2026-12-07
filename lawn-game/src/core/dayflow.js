@@ -10,7 +10,11 @@ B.DayFlow = class {
   constructor(g) { this.g = g; this.overlay = null; }
   get paused() { return !!this.overlay; }
   is(kind) { return !!this.overlay && this.overlay.kind === kind; }
-  step(dt) { if (this.is('calendar')) this.overlay.t += dt; }
+  step(dt) {
+    if (this.is('calendar')) this.overlay.t += dt;
+    const g = this.g, J = g.job;   // the City job is done: Walter is at the fence (core/meeting.js)
+    if (!this.overlay && J && J.phase === 'done' && !J.replay && J.doneT > 1.2 && B.meeting.pending(g)) { const c = B.meeting.begin(g); if (c) this.show(c, () => B.meeting.end(g)); }
+  }
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign

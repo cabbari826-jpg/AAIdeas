@@ -575,3 +575,6 @@ core/album.js. While riding, the mower's position is noted every 0.2 s (5 cm ste
 ## 8t. Hired helper, built (0.36)
 core/helper.js. After the uncle's week, from day 60 with rating 4.0+, a note: Sam, the lad from next door, asks for work. From then on he takes the smallest plain lawn of each morning board (not a regular's, pattern, pitch or night job). That card is faded with the tag "Sam's lawn" and can't be taken, and the evening receipt has "Sam (40%)": 40% of its pay. No wages, no management, no risk. Saved as save.helper. Debug: #helper=1, #card=helper.
 Walter's meeting as a proper office scene: not done yet (needs a new interior scene); the meeting is still the card sequence at home.
+
+## 8u. Meeting Walter on the City lawn, built (0.37)
+core/meeting.js. No separate office scene (cheap on weak phones): on the first City job Walter is already there, standing at the front fence and watching you mow. When the lawn is done the camera comes down close and low, the mower rolls up beside him, and the three "meet" talk cards play right there; then "First Season complete", then the result card. His first line now says he came to watch and his office is round the corner. Debug: #left=1&meet=1&doneCard=1.

@@ -352,4 +352,11 @@ console.log('levelgen deterministic:', L1 === L2);
   const bill = B.economy.bill(g), line = bill.lines.find(l => l.id === 'helperPay');
   const good = c && c.key === 'helper' && !again && mine.length <= 1 && (!mine.length || mine[0].locked && line && line.v === Math.round(mine[0].base * 0.4));
   ok = ok && good; console.log('helper:', !!c, mine.length, line && line.v, good ? 'ok' : 'FAIL'); }
+// 0.37 meeting: Walter waits at the City lawn; when it is done the talk happens there, once
+{ const g = new B.Game(1); g.flow.newGame(); g.story.left = true; const o = Object.assign({}, g.offers().find(x => x.kind === 'mow' && !x.locked), { district: 'city', water: null, pattern: null, pat: null });
+  g.flow.overlay = null; g.startJob(o); g.level.water = null; const watch = !!B.meeting.spot(g); g.grass.finishStep(1e9, () => {}); g.grass.tallLeft = 0;
+  for (let i = 0; i < 400; i++) { g.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } }); g.flow.step(1 / 60); }
+  const talk = g.flow.is('story') && g.flow.overlay.card.key === 'meet'; let n = 0; while (g.flow.is('story') && n++ < 10) g.flow.storyNext();
+  const good = watch && talk && g.story.done && !g.focus && !B.meeting.pending(g);
+  ok = ok && good; console.log('meeting:', watch, talk, n, g.job.phase, g.job.doneT, g.flow.overlay && g.flow.overlay.kind, g.modeName, good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);
