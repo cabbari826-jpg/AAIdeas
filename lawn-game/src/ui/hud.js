@@ -175,7 +175,7 @@ B.Hud = class {
     const W = v.w, H = v.h;
     t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, this.fullW, this.fullH); t.translate(this.ins.l, this.ins.t);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); if (v.settings) this.drawSettings(t, v, W, H); return; }
-    if (v.storyUI) { if (v.mode === 'home' || v.mode === 'yard') this.drawHome(t, v, W, H); this.buttons = []; this.drawStory(t, v, W, H); return; }   // the story over the scene
+    if (v.storyUI) { if (v.mode === 'home' || v.mode === 'yard') this.drawHome(t, Object.assign({}, v, { near: null, homeNote: null, showHint: false, moved: true }), W, H); this.buttons = []; this.drawStory(t, v, W, H); return; }   // the story over the scene
     if (v.settings) { this.drawSettings(t, v, W, H); return; }
     if (v.calUI) { this.drawCalendar(t, v, W, H); return; }
     if (v.dayUI) { this.drawDayEnd(t, v, W, H); return; }
