@@ -177,6 +177,7 @@ B.buildShaders = function (cfg) {
           vec3 lc = li==0 ? vec3(.62,.48,.2) : li==1 ? vec3(.72,.4,.17) : li==2 ? vec3(.5,.52,.22) : li==3 ? vec3(.8,.6,.24) : vec3(.6,.28,.16);
           c=lc*(.5+.6*v)+.06*mk(m,1)+(a>1.2 ? .05 : 0.);
         }
+        if(uDrift.x>1.5) c=mix(c,vec3(.52,.54,.44)*(.62+.45*v)+.04*mk(m,0),.6);   // frozen winter turf where it is cleared
         if(uDrift.x>1.5) c=mix(c,snowCol(v+.08*min(a-1.,1.),m),smoothstep(.04,.4+.2*m.a,a));   // snow, ridges brighter
       } else c=PICK(GRS,7,v*.3+.03*mk(m,0));
     } else if(pd<1.){

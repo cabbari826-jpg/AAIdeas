@@ -165,6 +165,7 @@
     if (b === 'ctx_getOff' && B.modes[game.modeName].getOff) { stick.active = false; B.modes[game.modeName].getOff(game); hud.dirty = true; return; }
     if (b === 'ctx_treat') { B.modes.home.treat(game); buzz(25); hud.dirty = true; return; }
     if (b === 'ctx_play') { B.modes.home.play(game); hud.dirty = true; return; }
+    if (b === 'ctx_kit') { B.modes.home.petKit(game); hud.dirty = true; return; }
     if (b === 'ctx_cat') { B.modes.home.pet(game); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'drift') { if (B.drift.act(game)) buzz(20); hud.dirty = true; return; }
@@ -344,7 +345,7 @@
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
-      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, point, hold: holding,
+      treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || game.job.phase === 'play' && game.modeName === 'mow') ? stick : null });

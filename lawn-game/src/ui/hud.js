@@ -223,7 +223,9 @@ B.Hud = class {
       else if (v.ctx === 'drift' && v.drift) { const lb = this.S[v.drift.ctx]; this.button(t, 'drift', lb, W / 2, H - 38, Math.max(96, this.textW(lb, 1) + 20), true); }
       else if (v.ctx === 'pool') this.button(t, 'pool', this.S.poolBtn, W / 2, H - 38, Math.max(96, this.textW(this.S.poolBtn, 1) + 20), true);
       else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
-      if (v.drift && (v.drift.stageT < 6 || v.drift.kitten && v.drift.kitten.found && v.drift.kitten.t < 5)) { const k = v.drift.kitten && v.drift.kitten.found && v.drift.stageT >= 6; this.textC(t, k ? this.S.kittenFound : this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, 1, k ? '#f3dc9a' : this.INK, this.SHADE); }
+      const K = v.drift && v.drift.kitten, kmsg = K && K.found && K.t < 6 ? this.S.kittenFound : K && K.heard && !K.found ? this.S.kittenHeard : null;
+      if (kmsg) this.textC(t, kmsg, W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
+      else if (v.drift && v.drift.stageT < 6) this.textC(t, this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, 1, this.INK, this.SHADE);
       else if (v.showHint) { }
       else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
       else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
@@ -231,7 +233,7 @@ B.Hud = class {
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel' && !(v.drift && v.drift.stageT < 6)) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
+    if (v.showHint && !v.stall && !v.tallHint && v.mode !== 'refuel' && !(v.drift && (v.drift.stageT < 6 || v.drift.kitten && (v.drift.kitten.heard && !v.drift.kitten.found || v.drift.kitten.found && v.drift.kitten.t < 6)))) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
@@ -294,7 +296,7 @@ B.Hud = class {
     // the day can always be ended from here too, not only at the wall calendar (top right, across from the pager)
     if (v.mode === 'home' || v.mode === 'yard') { const eb = S.endDay, bw = this.textW(eb, 1) + 27, bx = W - M - 2 - bw; this.panel(t, bx, py, bw, 20, 'rgba(26,24,42,0.82)', this.LINE); this.text(t, eb, bx + 20, py + 7, 1, this.INK, null); this.calIcon(t, bx + 7, py + 5); this.buttons.push({ id: 'ctx_calendar', x: bx, y: py, w: bw, h: 20 }); }
     const near = v.near || '', dr = near.startsWith('door:') ? near.slice(5) : null;
-    const push = v.kind === 'push', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
+    const push = v.kind === 'push', label = near === 'calendar' ? S.endDay : near === 'board' ? S.jobs : near === 'market' ? S.market : near === 'feed' ? S.feed + ' (' + v.inv.catFood + ')' : near === 'cat' ? S.pet : near === 'kit' ? S.petKitten : near === 'mount' ? (push ? S.takeMower : S.getOn) : near === 'getOff' ? (push ? S.letGo : S.getOff)
       : dr ? (dr === 'entry' ? (v.doors[dr] ? S.closeDoor : S.openDoor) : (v.doors[dr] ? S.closeGate : S.openGate)) : null;
     if (near === 'mount' && v.gear && !v.gear.rented && v.mode === 'home') {   // your own mower: ride it, or the garage close-up
       const l1 = push ? S.takeMower : S.getOn, bw = Math.max(96, this.textW(l1, 1) + 20, this.textW(S.garage, 1) + 20);
@@ -331,7 +333,9 @@ B.Hud = class {
       if (can) this.buttons.push({ id: 'ctx_buy', x: bx, y: by, w: bw, h: 20 });
     }
     else if (near === 'noFood') this.textC(t, S.noFood, W / 2, H - 30, 1, '#e8a48c', this.SHADE);
-    else if (!v.moved) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
+    if (v.homeNote) this.textC(t, S.kittenStory[v.homeNote], W / 2, 40, 1, '#f3dc9a', this.SHADE);
+    if (v.homeNote && near) { }
+    else if (!v.moved && !near) this.textC(t, S.homeHint, W / 2, H - 20, 1, this.INK, this.SHADE);
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);

@@ -56,15 +56,15 @@ B.Game = class {
     this.yardLawn = { day: y.day, cells: G.cells };
   }
   serialize() {
-    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(),
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.doors) this.doors = d.doors;
     this.yardLoad(d.yard);
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }

@@ -69,14 +69,31 @@ B.modes.home = {
     g.cat = g.cat || new B.Cat(0, 0, 77);
     g.cat.x = R.cat[0]; g.cat.z = R.cat[1]; g.cat.a = 0.6; g.cat.v = 0; g.cat.state = 'sit'; g.cat.t = 2;
     if (L.season === 'winter' && g.owned.includes('catBed')) { const b = B.furniture.item('catBed'); g.cat.x = b.x; g.cat.z = b.z; g.cat.state = 'sleep'; g.cat.t = 20; g.cat.a = 1.2; }
+    // the ginger kitten from the snow (DESIGN 7): lives here too, grows over the year;
+    // wary of the big cat at first, friends after two weeks. A note the first evenings.
+    if (g.kitten) {
+      g.kit = g.kit || new B.Cat(0, 0, 91); g.kit.radius = 0.16;
+      g.kit.x = R.cat[0] + 0.9; g.kit.z = R.cat[1] + 0.3; g.kit.state = 'sit'; g.kit.t = 3; g.kit.v = 0;
+      const age = g.cal.day - g.kitten.day, told = g.kitten.told = g.kitten.told || {};
+      const note = !told.home ? 'home' : age >= 14 && !told.friends ? 'friends' : age >= 120 && !told.young ? 'young' : age >= 300 && !told.grown ? 'grown' : null;
+      if (note) { told[note] = true; g.homeNote = note; g.homeNoteT = g.time; }
+    }
     g.camera.near = B.homes.camNear(L);
     g.near = null;
   },
+  // how big the kitten is by now: 0 kitten, 1 young cat, 2 grown
+  kitAge(g) { const a = g.cal.day - g.kitten.day; return a < 120 ? 0 : a < 300 ? 1 : 2; },
+  petKit(g) { g.kit.pet(); g.emit('purr'); },
   update(g, dt, input) {
     const L = g.level, w = g.walker, room = { hx: L.lawn.hx - 0.35, hz: L.lawn.hz - 0.35 };
     B.homeMove(g, dt, input, room, L.rects);
     const bed = g.owned.includes('catBed') ? B.furniture.item('catBed') : null, bowl = this.bowl(g);
     g.cat.step(dt, { lawn: room, bed, winter: L.season === 'winter', bowl, food: g.bowl === 'full', hungry: g.bowl === 'empty' }, w, L.rects);
+    if (g.kit) {   // wary: keeps to the gardener; friends: trots after the big cat
+      const friends = g.cal.day - g.kitten.day >= 14;
+      g.kit.step(dt, { lawn: room, bed: null, winter: false, bowl: null, food: false, hungry: false }, friends && g.kit.rng.next() < 0.6 ? g.cat : w, L.rects);
+      if (!friends && Math.hypot(g.kit.x - g.cat.x, g.kit.z - g.cat.z) < 0.7) { g.kit.state = 'walk'; g.kit.t = 1.5; g.kit.tx = g.kit.x + (g.kit.x - g.cat.x) * 2; g.kit.tz = g.kit.z + (g.kit.z - g.cat.z) * 2; }
+    }
     if (g.cat.ate) { g.cat.ate = false; g.bowl = 'eaten'; this.rebuild(g); g.emit('catAte'); }
     if (g.cat.meow) { g.cat.meow = false; g.emit('meow'); g.particles.spawn(g.cat.x, g.cat.z, 0, 0.3, [0.98, 0.9, 0.7], 2); }
     if (g.cat.purr > 0 && g.rng.chance(g.cat.eat > 0 ? 0.2 : 0.08)) g.particles.spawn(g.cat.x, g.cat.z, 0, 0, g.rng.chance(0.5) ? [0.95, 0.55, 0.6] : [0.98, 0.78, 0.8], 2);
@@ -94,6 +111,7 @@ B.modes.home = {
       if (!near && g.bowl === 'empty') { const b = this.bowl(g); if (Math.hypot(w.x - b.x, w.z - b.z) < 0.65) near = g.inv.catFood > 0 ? 'feed' : 'noFood'; }
       if (!near && dn.near) near = 'door:' + dn.near.id;
       if (!near && Math.hypot(w.x - g.cat.x, w.z - g.cat.z) < 1.1 && g.cat.purr <= 0) near = 'cat';
+      if (!near && g.kit && Math.hypot(w.x - g.kit.x, w.z - g.kit.z) < 0.9 && g.kit.purr <= 0) near = 'kit';
       if (!near) {   // the nearest empty place to buy for, or an owned thing to recolour
         let best = 1.3;
         const dist = f => { const q = B.furniture.rect(f); return Math.hypot(Math.max(q.x0 - w.x, 0, w.x - q.x1), Math.max(q.z0 - w.z, 0, w.z - q.z1)); };

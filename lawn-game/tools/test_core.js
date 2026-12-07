@@ -209,7 +209,7 @@ console.log('levelgen deterministic:', L1 === L2);
   for (let i = 0; i < 300 && q.job.phase !== 'done'; i++) { q.update(1 / 60, { steer: idle }); t++; }
   console.log('leaves: stages', stages.map(s => s + '@' + at[s] + 's').join(' > '), 'phase', q.job.phase, 'after', (t / 60 | 0) + 's of a', q.day.dayLen + 's day', 'thrown', D.thrown, 'pay', q.job.payout && q.job.payout.lines.map(l => l.id + ' ' + l.v).join(', '));
   if (q.job.phase !== 'done' || stages.slice(0, 3).join() !== 'blow,rake,bag' || !(q.job.payout && q.job.payout.total > 0)) ok = false; }
-{ const q = new B.Game(12, { kind: 'snow', season: 'winter' }), D = q.job.drift, m = q.mower, L = q.level.lawn; let t = 0;
+{ const q = new B.Game(12, { kind: 'snow', season: 'winter', kitten: false }), D = q.job.drift, m = q.mower, L = q.level.lawn; let t = 0;
   q.mower.fuel = 1; q.inv.cans = 9;
   for (let lane = -L.hx + 0.6; lane < L.hx && q.job.phase === 'play'; lane += 1.1) for (const dir of [-1, 1]) {   // push each lane off the far and near edges
     m.x = lane; m.z = dir < 0 ? L.hz - 0.8 : -L.hz + 0.8; m.a = dir < 0 ? Math.PI : 0; m.v = 0;
@@ -218,4 +218,15 @@ console.log('levelgen deterministic:', L1 === L2);
   for (let i = 0; i < 600 && q.job.phase !== 'done'; i++) q.update(1 / 60, { steer: { x: 0, y: 0, mag: 0 } });
   console.log('snow: progress', (q.job.progress || 0).toFixed(2), 'phase', q.job.phase, 'banked', (D.banked || 0).toFixed(0), 'of', D.total0.toFixed(0));
   if (q.job.phase !== 'done' || q.job.sunset || (q.job.progress || 0) < 0.99) ok = false; }
+// the first winter: a kitten under the snow; the tractor stops short, the shovel finds it, it comes home
+{ const q = new B.Game(14, { kind: 'snow', season: 'winter' }), D = q.job.drift, K = D.kitten, m = q.mower, idle = { x: 0, y: 0, mag: 0 };
+  m.x = K.x; m.z = K.z + 3; m.a = Math.PI; m.v = 0;
+  for (let i = 0; i < 240; i++) { m.fuel = 1; q.update(1 / 60, { steer: { x: 0, y: -30, mag: 1 } }); }
+  const kept = B.drift.amountAt(q, K.x, K.z), gap = Math.hypot(m.x - K.x, m.z - K.z);
+  B.modes.mow.dismount(q); q.walker.place(K.x, K.z - 1.0, 0);   // round the far side, away from the parked tractor
+  for (let i = 0; i < 300 && !K.found; i++) q.update(1 / 60, { steer: { x: 0, y: 10, mag: 0.4 } });
+  console.log('kitten: heard', !!K.heard, 'tractor stopped', gap.toFixed(2) + 'm off, snow kept', kept.toFixed(2), 'found by hand', K.found, 'g.kitten', JSON.stringify(q.kitten));
+  q.goHome(0.5); for (let i = 0; i < 120; i++) q.update(1 / 60, { steer: idle });
+  console.log('  at home: kit', !!q.kit, 'note', q.homeNote);
+  if (!K.heard || kept < 0.5 || gap < 0.7 || !K.found || !q.kitten || !q.kit || q.homeNote !== 'home') ok = false; }
 process.exit(ok && L1 === L2 ? 0 : 1);

@@ -81,17 +81,19 @@ B.drift = {
     return moved;
   },
   // a round patch: rate*dt of what lies there is taken away (thrown off the lawn)
-  blowOut(g, x, z, r, r2, rate, dt) {
+  blowOut(g, x, z, r, r2, rate, dt, byHand) {
     const G = g.grass, c = G.cell, C = G.cells, D = g.job.drift; let got = 0;
     for (let jj = Math.max(0, Math.floor((z - r + G.hz) / c)); jj <= Math.min(G.nz - 1, Math.floor((z + r + G.hz) / c)); jj++)
       for (let ii = Math.max(0, Math.floor((x - r + G.hx) / c)); ii <= Math.min(G.nx - 1, Math.floor((x + r + G.hx) / c)); ii++) {
-        const [cx, cz] = G.center(ii, jj); if ((cx - x) ** 2 + (cz - z) ** 2 > r * r) continue;
+        const [cx, cz] = G.center(ii, jj); if ((cx - x) ** 2 + (cz - z) ** 2 > r * r || this.spare(D, cx, cz, byHand)) continue;
         const k = jj * G.nx + ii, b = C[k * 4 + 1]; if (!b) continue;
         const tk = Math.min(b, Math.max(1, Math.ceil(b * Math.min(1, rate * dt)))); C[k * 4 + 1] = b - tk; got += tk;
       }
     if (got) { G.dirty = true; D.banked = (D.banked || 0) + got / 255 * B.DRIFT_MAX; }
     return got / 255 * B.DRIFT_MAX;
   },
+  // the kitten's little hollow: the machine keeps off it (only the shovel, by hand)
+  spare(D, cx, cz, byHand) { const K = D.kitten; return K && !K.found && !byHand && Math.hypot(cx - K.x, cz - K.z) < 0.75; },
   // how much lies right in front of the plough (heavy going when a ridge builds up)
   ahead(g, x, z, fx, fz) {
     const G = g.grass, i = Math.floor((x + fx * 0.9 + G.hx) / G.cell), j = Math.floor((z + fz * 0.9 + G.hz) / G.cell);
@@ -116,6 +118,8 @@ B.drift = {
       const steer = g.control === 'mower' ? { x: input.steer.x, y: input.steer.y, mag: input.steer.mag * B.machine.power(m) / (1 + 0.5 * (j.load - 1)) } : { x: 0, y: 0, mag: 0 };
       m.step(dt, steer, g.level.lawn, g.obstacles, j.phase === 'play' && g.control === 'mower');
       if (g.control === 'mower' && j.phase === 'play') B.machine.step(g, m, dt, j.load * (m.burn || 1));
+      const K = D.kitten && !D.kitten.found ? D.kitten : null;
+      if (K && !K.heard && (g.control === 'mower' && Math.hypot(m.x - K.x, m.z - K.z) < 2.2 || D.left / D.total0 < 0.1)) { K.heard = true; g.emit('kittenHeard'); }
       if (busy) {   // the snow blower on the tractor's nose eats the snow ahead and throws it out of the chute
         const s = Math.sign(m.v), mv = this.blowOut(g, m.x + m.fx * s * 0.6, m.z + m.fz * s * 0.6, m.cutRadius + 0.12, 0.45, 14, dt);
         if (mv > 0 && g.rng.chance(0.8)) { const side = 1.4; g.particles.spawn(m.x + m.fz * 0.5, m.z - m.fx * 0.5, m.fz * side * 2.2 + m.fx * s, -m.fx * side * 2.2 + m.fz * s, g.rng.chance(0.5) ? [0.95, 0.96, 1] : [0.82, 0.86, 0.96], 2); }
@@ -128,8 +132,9 @@ B.drift = {
     const lawnDone = Math.max(0, 1 - D.left / Math.max(1e-6, D.total0));
     if (D.kind === 'snow') {
       j.progress = lawnDone;
-      if (j.phase === 'play' && lawnDone > 0.95) { j.phase = 'finishing'; g.emit('finishing'); }
-      if (j.phase === 'play' && D.kitten && !D.kitten.found && this.amountAt(g, D.kitten.x, D.kitten.z) < 0.15) { D.kitten.found = true; g.emit('kitten'); }
+      if (j.phase === 'play' && lawnDone > 0.95 && !(D.kitten && !D.kitten.found)) { j.phase = 'finishing'; g.emit('finishing'); }
+      if (j.phase === 'play' && D.kitten && !D.kitten.found && this.amountAt(g, D.kitten.x, D.kitten.z) < 0.15) { D.kitten.found = true; D.kitten.t = 0; g.kitten = { day: g.cal.day }; g.obstacles = g.obstacles.filter(o => o.kind !== 'kitten'); g.emit('kitten'); }
+      if (D.kitten && D.kitten.found) D.kitten.t += dt;
     } else {
       if (D.stage === 'blow' && lawnDone > 0.6) { D.stage = 'rake'; g.emit('stage', 'rake'); }
       if (D.stage === 'rake' && lawnDone > 0.85) { this.sweep(g, 1e9); D.left = 0; D.stage = 'bag'; g.emit('stage', 'bag'); }
@@ -167,7 +172,7 @@ B.drift = {
         }
       if (got) { G.dirty = true; const p = D.piles.reduce((a, b) => Math.hypot(a.x - w.x, a.z - w.z) < Math.hypot(b.x - w.x, b.z - w.z) ? a : b); p.amt += got / 255 * B.DRIFT_MAX; if (g.rng.chance(0.3)) g.particles.spawn(x0, z0, w.fx, w.fz, B.LEAF_COLORS[(g.rng.next() * B.LEAF_COLORS.length) | 0], 1); }
     } else if (w.v > 0.15) {   // the shovel: only while walking, clears a small patch in front
-      const mv = this.blowOut(g, w.x + w.fx * 0.45, w.z + w.fz * 0.45, 0.4, 0, 6, dt);
+      const mv = this.blowOut(g, w.x + w.fx * 0.45, w.z + w.fz * 0.45, 0.4, 0, 6, dt, true);
       if (mv > 0 && g.rng.chance(0.3)) g.particles.spawn(w.x + w.fx * 0.6, w.z + w.fz * 0.6, w.fx, w.fz, tool === 'shovel' ? [0.95, 0.96, 1] : B.LEAF_COLORS[(g.rng.next() * B.LEAF_COLORS.length) | 0], 1);
     }
   },
