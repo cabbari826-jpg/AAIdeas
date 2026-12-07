@@ -2,7 +2,7 @@
 // ride the mower and practise on your own lawn (no pay, no deadline, no fuel).
 // The house front has the entry door and the garage door; both open and close,
 // and lead back inside. yard(seed, season, doors) returns LevelData.
-B.levelgen.yard = (seed, season, doors, tier = 0) => {
+B.levelgen.yard = (seed, season, doors, tier = 0, garden = []) => {
   const r = new B.Rng(seed * 5 + 3), hx = 8, hz = 6.5;
   const H = { x: 0, z: -4.9, w: 10, d: 3.2, h: 2.5 };                // the house: its front wall at z = -3.3
   const front = H.z + H.d / 2;
@@ -17,6 +17,7 @@ B.levelgen.yard = (seed, season, doors, tier = 0) => {
     for (let i = 0; i < 3; i++) L.trees.push({ x: sx * (hx + 3.4 + r.range(0, 1.2)), z: -hz + 2 + i * 4.4, s: r.range(1.0, 1.3), seed: r.int(1, 1e6), inLawn: false });
     for (let i = 0; i < 4; i++) L.bushes.push({ x: sx * (3 + i * 2.1), y: 0.42, z: hz + 1.35, r: r.range(0.7, 0.85), seed: r.int(1, 1e6) });
   }
+  L.decor = B.garden.decor(garden, L.yard, L.lawn);   // your own garden things (core/garden.js)
   return L;
 };
 B.modes.yard = {

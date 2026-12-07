@@ -14,7 +14,7 @@ B.DayFlow = class {
   newGame() {
     const g = this.g; g.cal = new B.Calendar(); g.cal.money = 50; g.inv = { cans: 1, nitro: 1, treats: 0, catFood: 5 }; g.bowl = 'empty'; g.monthEarned = 0; g.taken = []; g.owned = B.furniture.starter(); g.gear = B.mowers.rental(); g.rep = B.reputation.START; g.style = {}; g.home = 0;
     // the story (core/story.js): you arrive in the yard in the morning, by the uncle's sign
-    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.mowerIn = 'home';
+    g.story = B.story.fresh(g.cal.day); g.clients = {}; g.districts = null; g.garden = []; g.mowerIn = 'home';
     g.goYard({ walker: [-2.6, 0.8, Math.PI] }); g.day.frac = 0.06;
     this.show(B.story.intro(), () => this.openBoard('morning'));
   }
@@ -41,6 +41,7 @@ B.DayFlow = class {
   nameKit(i) { if (!this.is('story') || this.overlay.card.type !== 'name' || !B.story.nameKit(this.g, i)) return false; this.storyNext(); return true; }
   // the classifieds at home: new and used mowers, selling your own
   openMarket(tab = 'mowers') { this.overlay = { kind: 'market', tab, list: B.mowers.listings(this.g) }; }
+  buyGarden(id) { return this.is('market') && B.garden.buy(this.g, id); }   // it appears in the yard the next time you go out
   marketTab(tab) { if (this.is('market')) this.overlay.tab = tab; }
   // the property page of the same newspaper: move to a nicer (or cheaper) home
   moveHome(i) { if (!this.is('market') || !B.homes.move(this.g, i)) return false; this.g.goHome(this.g.day.frac); this.overlay = { kind: 'market', tab: 'homes', list: this.overlay.list }; return true; }

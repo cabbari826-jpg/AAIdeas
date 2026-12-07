@@ -552,3 +552,12 @@ Drinks stay pleasant extras, never survival.
   with their pay bonus, locked ones grey with a padlock and what they need, the City marked "Uncle Walter".
 - The first finished job in the City: three cards of Walter in his office ("a company isn't a sign, it's
   you"), then the closing card ("The First Season" complete, keep mowing as long as you like); `story.done`.
+- **Album rules (user asked, 2026-12-07):** every 5-star job is saved to the photo album automatically; any
+  other job can be kept with a "Save to album" button on the result card. An entry holds the before/after
+  photos and the recorded mower path, so its 3D replay can be opened from the album at any time.
+
+### 8q. 0.33: your own garden (started 2026-12-07)
+- `core/garden.js`: the newspaper's third page "Garden" sells things for the yard in front of the house: gnome
+  8, birdhouse 10, cat feeder 12, flower box 15, gate lanterns 18, bench 20, fairy lights on the house 25,
+  beehive 30 (sale day −10%). Bought once, each stands in its own fixed spot (no placing UI), the gardener
+  and the mower go around it. Pure coziness and a money sink, no mechanics.

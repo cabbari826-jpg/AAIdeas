@@ -166,6 +166,7 @@
       else if (b === 'mkSell') { if (flow.sellMower()) buzz(30); }
       else if (b === 'mkClose') flow.closeMarket();
       else if (b && b.startsWith('mkTab_')) flow.marketTab(b.slice(6));
+      else if (b && b.startsWith('mkGarden_')) { if (flow.buyGarden(b.slice(9))) buzz(15); }
       else if (b && b.startsWith('mkMove')) { if (flow.moveHome(+b.slice(6))) buzz(60); }
       else if (b === 'home') { flow.goHome(); moved = false; }
       seed = game.seed; hud.dirty = true; return;
@@ -330,7 +331,8 @@
   if (Q.get('wx')) { game.walker.place(+Q.get('wx'), +Q.get('wz'), +(Q.get('wa') || Math.PI)); game.camera.snap(game.walker.x, game.walker.z); }
   if (Q.get('catx')) { game.cat.x = +Q.get('catx'); game.cat.z = +Q.get('catz'); game.cat.a = +(Q.get('cata') || 0.5); game.cat.t = 99; }
   if (Q.get('purr')) B.modes.home.pet(game);
-  if (Q.get('market')) flow.openMarket(Q.get('market') === 'homes' ? 'homes' : 'mowers');
+  if (Q.get('garden')) game.garden = Q.get('garden') === 'all' ? B.GARDEN.map(x => x.id) : Q.get('garden').split(',');
+  if (Q.get('market')) flow.openMarket(Q.get('market'));
   if (Q.get('tune')) { B.modes.home.garage(game); if (Q.get('wash')) B.modes.tune.act(game, 'wash'); if (Q.get('repair')) B.modes.tune.act(game, Q.get('repair')); }
   if (Q.get('rep')) game.rep = +Q.get('rep');
   if (Q.get('board')) { flow.openBoard(Q.get('board') === '2' ? 'more' : 'morning'); if (Q.get('map')) flow.openMap(); }
@@ -408,7 +410,7 @@
       comfort: B.comfort.kind(game) && (game.job.phase === 'play' || game.job.phase === 'water') ? { kind: B.comfort.kind(game), v: game.job.comfort || 0, n: game.inv[B.comfort.item(B.comfort.kind(game))] || 0 } : null, uncleFuel: game.job.uncleFuel && game.job.t < 6, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
       gauge: game.modeName === 'mow' && game.mower.baseCut && !(game.job.drift && game.job.drift.kind === 'leaves') ? { sharp: game.mower.sharp, cond: game.mower.cond, eff: B.mowers.eff(game.mower) } : null,
-      home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
+      home: game.home || 0, mowerUI: toHud(game.mower.x, 0.9, game.mower.z), garden: game.garden || [], marketUI: flow.is('market') ? Object.assign({ rent: B.mowers.rentPrice(game), value: B.mowers.value(game.gear) }, flow.overlay) : null, money: game.cal.money, season: game.cal.season, moved,
       showHint: !moved && game.job.phase === 'play', doors: game.doors, settings: menu.settings ? { lang: (settings.lang || lang), vibro: settings.vibro, saver: settings.saver, sound: settings.sound, page: menu.settings.page, gfx: settings.gfx, shadows: settings.shadows, wind: settings.wind, fx: settings.fx } : null, stick: stick.active && (game.modeName === 'home' || game.modeName === 'yard' || (game.job.phase === 'play' || game.job.phase === 'water') && game.modeName === 'mow') ? stick : null,
       water: game.job.phase === 'water' && game.job.water ? { pct: game.job.water.pct, tool: game.job.water.tool, ctx: game.job.water.ctx || '', free: game.job.water.free, t: game.job.water.t } : null,
       freeWater: B.water.canFree(game), thanks: !!game.job.thanks, waterOrder: game.contract && game.contract.water ? game.contract.waterTool : null });

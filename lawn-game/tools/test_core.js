@@ -321,4 +321,10 @@ console.log('levelgen deterministic:', L1 === L2);
   console.log('districts: opened', opened.join(','), 'city cards today', cities, 'finale cards', fin && fin.length, 'again', again);
   if (opened.length !== 4 || !fin || fin.length !== 4 || again || !q.story.done) { ok = false; console.log('DISTRICTS FAILED'); }
 }
+// your garden: buy once, it stands in the yard and blocks the way
+{ const q = new B.Game(51); q.cal.money = 100; const a = B.garden.buy(q, 'bench'), b = B.garden.buy(q, 'bench'); q.goYard({ walker: [0, 0, 0] }, false);
+  const has = (q.level.decor || []).some(d => d.type === 'bench'), blocks = q.obstacles.some(o => Math.abs(o.x + 3.7) < 0.01);
+  console.log('garden: bought', a, 'twice', b, 'money', q.cal.money, 'in yard', has, 'blocks', blocks);
+  if (!a || b || q.cal.money !== 80 || !has || !blocks) { ok = false; console.log('GARDEN FAILED'); }
+}
 process.exit(ok && L1 === L2 ? 0 : 1);

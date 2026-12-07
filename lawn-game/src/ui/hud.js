@@ -704,6 +704,7 @@ B.Hud = class {
   // the classifieds: your machine (or the rental) on top, then new and used mowers to buy
   drawMarket(t, v, W, H) {
     if (v.marketUI.tab === 'homes') { this.drawHomes(t, v, W, H); return; }
+    if (v.marketUI.tab === 'garden') { this.drawGarden(t, v, W, H); return; }
     const S = this.S, o = v.marketUI, G = v.gear, ink = '#3b3050', dim = '#8a7f88', list = o.list;
     this.dim(t, W, H, 0.6);
     const rh = 14, cw = 340, chh = 24 + 22 + list.length * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
@@ -742,13 +743,35 @@ B.Hud = class {
   // the newspaper's two pages, mowers and homes: two headings either side of the centre, the open one underlined
   marketTabs(t, v, W, cy) {
     const S = this.S, tab = v.marketUI.tab || 'mowers';
-    [['mowers', S.marketTitle, -1], ['homes', S.homesTitle, 1]].forEach(([id, label, side]) => {
-      const tw = this.textW(label, 1), x = Math.round(W / 2 + side * 60 - tw / 2), on = tab === id;
+    [['mowers', S.marketTitle, -1], ['homes', S.homesTitle, 0], ['garden', S.gardenTitle, 1]].forEach(([id, label, side]) => {
+      const tw = this.textW(label, 1), x = Math.round(W / 2 + side * 100 - tw / 2), on = tab === id;
       this.text(t, label, x, cy + 6, 1, on ? '#3b3050' : '#8a7f88', null);
       if (on) { t.fillStyle = '#c69a2e'; t.fillRect(x, cy + 14, tw, 2); }
       this.buttons.push({ id: 'mkTab_' + id, x: x - 8, y: cy, w: tw + 16, h: 18 });
     });
-    t.fillStyle = '#b9ad92'; t.fillRect(W / 2, cy + 5, 1, 9);
+    t.fillStyle = '#b9ad92'; t.fillRect(W / 2 - 50, cy + 5, 1, 9); t.fillRect(W / 2 + 50, cy + 5, 1, 9);
+  }
+  // the garden page: things for your yard in two columns, bought ones ticked (core/garden.js)
+  drawGarden(t, v, W, H) {
+    const S = this.S, ink = '#3b3050', dim = '#8a7f88', G = B.GARDEN, rows = Math.ceil(G.length / 2), rh = 20, cw = 380;
+    this.dim(t, W, H, 0.6);
+    const chh = 24 + rows * rh + 18 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2)), colW = (cw - 24) / 2;
+    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
+    t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
+    t.fillStyle = '#d9cfb6'; for (let yy = cy + 24; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);
+    this.marketTabs(t, v, W, cy);
+    t.fillStyle = '#3b3050'; t.fillRect(cx + 8, cy + 18, cw - 16, 1);
+    G.forEach((it, i) => {
+      const x = Math.round(cx + 8 + (i % 2) * (colW + 8)), y = cy + 26 + Math.floor(i / 2) * rh, own = v.garden.includes(it.id), cost = v.sale ? B.sale.cut(it.price) : it.price, can = !own && v.money >= cost;
+      this.text(t, S.gardenNames[it.id], x + 4, y + 4, 1, ink, null);
+      if (own) { this.textC(t, S.gardenOwned, Math.round(x + colW - 24), y + 4, 1, '#5a7a3a', null); return; }
+      const lb = '' + cost, bw = Math.max(44, this.textW(lb, 1) + 26), bx = Math.round(x + colW - bw);
+      this.panel(t, bx, y, bw, 14, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
+      this.text(t, lb, bx + 7, y + 3, 1, can ? '#2a2438' : dim, null); this.coin(t, bx + bw - 13, y + 4);
+      if (can) this.buttons.push({ id: 'mkGarden_' + it.id, x: bx, y, w: bw, h: 14 });
+    });
+    this.textC(t, S.gardenNote, W / 2, cy + chh - 38, 1, dim, null);
+    { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
   }
   // a tiny house pictogram in the colours of each home
   homeIcon(t, x, y, i) {

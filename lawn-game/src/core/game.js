@@ -13,7 +13,7 @@ B.Game = class {
     this.home = 0;   // where you live: B.HOMES index (core/homes.js)
     this.monthEarned = 0;  // for the monthly tax
     this.cal = new B.Calendar(); this.cal.money = 50;   // a little to start with
-    this.taken = []; this.clients = {};   // seeds of today's offers already done
+    this.taken = []; this.clients = {}; this.garden = [];   // seeds of today's offers already done
     this.owned = B.furniture.starter();   // what stands in the home
     this.style = {};
     this.rep = B.reputation.START;        // what clients think, 1..5 stars
@@ -26,9 +26,10 @@ B.Game = class {
   }
   load(seed, mode = 'mow') {
     this.seed = seed;
-    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors, this.style, this.home) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors, this.home) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season, kitten: !this.kitten }, this.opts));
+    this.level = mode === 'home' ? B.levelgen.home(seed, this.cal.season, this.owned, this.doors, this.style, this.home) : mode === 'yard' ? B.levelgen.yard(seed, this.cal.season, this.doors, this.home, this.garden) : B.levelgen.generate(seed, Object.assign({ season: this.cal.season, kitten: !this.kitten }, this.opts));
     if (this.level.home) this.level.home.bowl = this.bowl;
     this.obstacles = B.levelgen.obstacles(this.level);
+    for (const d of this.level.decor || []) if (d.r && Math.abs(d.x) < this.level.lawn.hx && Math.abs(d.z) < this.level.lawn.hz) this.obstacles.push({ x: d.x, z: d.z, r: d.r });   // garden things block the way
     this.grass = new B.GrassField(this.level);
     this.levelVersion = (this.levelVersion || 0) + 1;   // renderer rebuilds meshes when this changes
     if (mode !== 'mow') B.mowers.apply(this.mower, { id: this.gear.id, cond: this.gear.cond, sharp: this.gear.sharp, engine: this.gear.engine, look: B.mowers.lookOf(this.gear) });   // home and yard: your own machine
@@ -56,15 +57,15 @@ B.Game = class {
     this.yardLawn = { day: y.day, cells: G.cells };
   }
   serialize() {
-    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts };
+    if (this.modeName === 'home' || this.modeName === 'yard') return { v: 1, mode: 'home', doors: this.doors, yard: this.yardSave(), seed: this.seed, cells: new Uint8Array(0), inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, sun: this.day.frac, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden };
     const m = this.mower, w = this.walker, j = this.job;
     return { v: 1, seed: this.seed, opts: this.opts, cells: this.grass.cells.slice(), pass: this.level.pattern ? Array.from(this.grass.pass) : undefined,
-      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
+      mower: { x: m.x, z: m.z, a: m.a, fuel: m.fuel, model: m.model, cond: m.cond }, inv: this.inv, cal: { day: this.cal.day, money: this.cal.money, today: this.cal.today }, taken: this.taken, owned: this.owned, style: this.style, rep: this.rep, gear: this.gear, bowl: this.bowl, monthEarned: this.monthEarned, home: this.home, kitten: this.kitten, story: this.story, clients: this.clients, districts: this.districts, garden: this.garden, doors: this.doors, yard: this.yardSave(), walker: { x: w.x, z: w.z, a: w.a },
       control: this.control, day: this.day.frac, job: { t: j.t, flowers: j.flowers, spills: j.spills, milestone: j.milestone, borrowed: j.borrowed } };
   }
   restore(d) {
     if (d.cal) { this.cal.day = d.cal.day; this.cal.money = d.cal.money; this.cal.today = d.cal.today || 0; }
-    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; this.clients = d.clients || {}; this.districts = d.districts || null; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
+    if (d.inv) this.inv = d.inv; this.taken = d.taken || []; this.style = d.style || {}; this.rep = d.rep == null ? B.reputation.START : d.rep; this.gear = d.gear ? Object.assign(B.mowers.rental(), d.gear) : B.mowers.rental(); this.bowl = d.bowl || 'empty'; this.monthEarned = d.monthEarned || 0; this.home = d.home || 0; this.kitten = d.kitten || null; this.story = d.story || null; this.clients = d.clients || {}; this.districts = d.districts || null; this.garden = d.garden || []; B.story.ensure(this); if (this.inv.catFood == null) this.inv.catFood = 5; if (d.owned) { this.owned = d.owned; for (const id of B.furniture.starter()) if (!this.owned.includes(id)) this.owned.push(id); }
     if (d.doors) this.doors = d.doors;
     this.yardLoad(d.yard);
     if (d.mode === 'home') { this.goHome(d.sun, d.seed); return; }
