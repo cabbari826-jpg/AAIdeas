@@ -145,8 +145,10 @@ B.modes.mow = {
     if (g.mower.petrol === false) { g.mower.fuel = 0.7; return false; }
     g.inv.cans++; return true;
   },
+  // nitro is for a petrol ride-on: a walk-behind goes at walking pace, an electric one has no engine to boost
+  canNitro(g) { const m = g.mower; return g.inv.nitro > 0 && g.control === 'mower' && m.fuel > 0 && m.petrol !== false && m.kind !== 'push' && g.job.phase === 'play'; },
   nitro(g) {
-    if (g.inv.nitro <= 0 || g.job.turbo > 0 || g.control !== 'mower' || g.mower.fuel <= 0) return false;
+    if (!this.canNitro(g) || g.job.turbo > 0) return false;
     g.inv.nitro--; g.job.turbo = 6; g.emit('turbo'); return true;
   },
   exit() { },

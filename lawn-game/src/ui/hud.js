@@ -142,6 +142,17 @@ B.Hud = class {
     for (let r = -1; r <= R - 4; r += 0.5) px(cx + Math.cos(q) * r, cy - Math.sin(q) * r, '#c0392b');
     this.disc(t, cx, cy, 2, '#3b3050'); px(cx, cy, '#d8d6cc');
   }
+  // a message line over the bottom of the play screen: two lines if it does not fit the width
+  // (the second stays where one would be); only the first message for a row is shown
+  say(t, s, cx, top, col, W) {
+    if (!s) return; this._said = this._said || {}; if (this._said[top]) return; this._said[top] = true;
+    const max = W - 16;
+    if (this.textW(s, 1) <= max) { this.textC(t, s, cx, top, 1, col, this.SHADE); return; }
+    const words = s.split(' '); let best = null;
+    for (let k = 1; k < words.length; k++) { const a = words.slice(0, k).join(' '), b = words.slice(k).join(' '), w = Math.max(this.textW(a, 1), this.textW(b, 1)); if (!best || w < best.w) best = { a, b, w }; }
+    if (!best) { this.textC(t, s, cx, top, 1, col, this.SHADE); return; }
+    this.textC(t, best.a, cx, top - 11, 1, col, this.SHADE); this.textC(t, best.b, cx, top, 1, col, this.SHADE);
+  }
   button(t, id, label, cx, y, w, primary) {
     const x = Math.round(cx - w / 2), h = 20;
     this.panel(t, x, y, w, h, primary ? '#e2b84a' : 'rgba(255,255,255,0.08)', primary ? '#f3dc9a' : this.LINE);
@@ -169,9 +180,9 @@ B.Hud = class {
     const pct = Math.min(100, Math.floor(v.progress * 100));
     const low = v.fuel < 0.25, blink = low && (v.wall * 2.5 | 0) % 2 === 0;
     if (v.settings || v.calUI || v.boardUI || v.dayUI || v.mode === 'home' || v.mode === 'yard' || v.mode === 'treat' || v.mode === 'catplay' || v.mode === 'pool') this.dirty = true;
-    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9, v.gauge ? Math.round(v.gauge.sharp * 30) + ':' + Math.round(v.gauge.cond * 30) + ':' + Math.round(v.gauge.eff * 100) : 0, v.water ? Math.round(v.water.pct * 100) + v.water.ctx + (v.water.t < 7) : 0, v.thanks, v.comfort ? v.comfort.kind + Math.round(v.comfort.v * 30) + ':' + v.comfort.n : 0, !!v.uncleFuel].join();
+    const key = [JSON.stringify(v.menu || 0), pct, v.phase, v.showHint, v.w, v.h, v.contract && v.contract.base, Math.ceil(v.fuel * 5), v.fuel > 0, blink, v.mode, v.ctx, !!v.tallHint, v.foot, !!v.tallLeft, JSON.stringify(v.inv), v.turbo > 0 ? (v.wall * 8 | 0) : 0, v.canRefuel, v.canNitro, v.canBorrow, v.sale, Math.round(v.heat * 34), v.stall ? (v.wall * 3 | 0) : -1, v.heat > 0.15 && v.mowerUI ? (v.mowerUI[0] >> 1) + ':' + (v.mowerUI[1] >> 1) : 0, v.pattern && v.jobTime < 9, v.gauge ? Math.round(v.gauge.sharp * 30) + ':' + Math.round(v.gauge.cond * 30) + ':' + Math.round(v.gauge.eff * 100) : 0, v.water ? Math.round(v.water.pct * 100) + v.water.ctx + (v.water.t < 7) : 0, v.thanks, v.comfort ? v.comfort.kind + Math.round(v.comfort.v * 30) + ':' + v.comfort.n : 0, !!v.uncleFuel].join();
     if (!this.dirty && key === this.last && !v.stick && v.phase !== 'done' && v.mode !== 'refuel' && v.mode !== 'tune' && v.mode !== 'repair') return;
-    this.last = key; this.dirty = false; this.buttons = []; this._drew = true;
+    this.last = key; this.dirty = false; this.buttons = []; this._drew = true; this._said = {};
     const W = v.w, H = v.h;
     t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, this.fullW, this.fullH); t.translate(this.ins.l, this.ins.t);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); if (v.settings) this.drawSettings(t, v, W, H); return; }
@@ -233,20 +244,26 @@ B.Hud = class {
       const cy2 = iy + 12 + (v.gauge && v.phase === 'play' ? 40 : 0), r = this.comfortChip(t, chipX, cy2, v.comfort, chipW);
       if (v.comfort.n > 0) this.buttons.push({ id: 'drink', x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 });
     }
-    if (v.mode === 'mow' && v.phase === 'play' && inv.nitro > 0 && !v.foot) this.buttons.push({ id: 'nitro', x: nx - 4, y: iy - 5, w: g2 + 8, h: 20 });
-    if (v.canRefuel) this.buttons.push({ id: 'refuel', x: rx - 4, y: py - 4, w: PWg + 8, h: PWg + 8 });
+    // two touch zones that never overlap: the dial and the can (refuel) on the left of the
+    // split, the nitro shot on the right of it (a finger on the line between goes to the nearer)
+    const split = Math.round(nx - gap / 2), iy0 = gy + GR + 2, iy1 = Math.min(H, iy + 14);
+    if (v.mode === 'mow' && v.canNitro) this.buttons.push({ id: 'nitro', x: split, y: iy0, w: Math.min(W, nx + g2 + 6) - split, h: iy1 - iy0 });
+    if (v.canRefuel) {
+      this.buttons.push({ id: 'refuel', x: gx - GR - 6, y: py - 2, w: 2 * GR + 12, h: iy0 - (py - 2) });   // the dial
+      this.buttons.push({ id: 'refuel', x: ix - 6, y: iy0, w: split - (ix - 6), h: iy1 - iy0 });            // the can under it
+    }
     // engine thermometer beside the mower, only while the engine is warm; red at the top
     if (v.mode === 'mow' && v.phase === 'play' && !v.foot && v.heat > 0.15) {
       const P = v.mowerUI, bh = 18, bx = Math.round(P ? Math.min(W - 8, P[0] + 18) : W / 2 + 34), by = Math.round(P ? Math.max(4, P[1] - bh / 2) : H * 0.56), f = Math.round(bh * v.heat), c = v.heat > 0.8 ? '#d8553f' : '#e2b84a';
       t.fillStyle = 'rgba(26,24,42,0.8)'; t.fillRect(bx - 1, by - 1, 4, bh + 2); this.disc(t, bx + 1, by + bh + 2, 3, 'rgba(26,24,42,0.8)'); this.disc(t, bx + 1, by + bh + 2, 2, c);
       t.fillStyle = v.stall && (v.wall * 3 | 0) % 2 ? '#f3dc9a' : c; t.fillRect(bx, by + bh - f, 2, f);
-      if (v.stall) this.textC(t, this.S.stall, W / 2, H - 52, 1, this.INK, this.SHADE);
+      if (v.stall) this.say(t, this.S.stall, W / 2, H - 52, this.INK, W);
     }
     // an empty tank says so in the middle and points at the gauge
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel <= 0) {
-      this.textC(t, this.S.empty, W / 2, H - 52, 1, this.INK, this.SHADE);
-      if (v.canBorrow) { this.textC(t, this.S.noCans, W / 2, H - 66, 1, '#e8a48c', this.SHADE); this.button(t, 'borrow', this.S.borrow + ' -10', W / 2, H - 38, 190, true); }
-      else this.textC(t, this.S.tapGauge, W / 2, H - 38, 1, '#f3dc9a', this.SHADE);
+      this.say(t, this.S.empty, W / 2, H - 52, this.INK, W);
+      if (v.canBorrow) { this.say(t, this.S.noCans, W / 2, H - 66, '#e8a48c', W); this.button(t, 'borrow', this.S.borrow + ' -10', W / 2, H - 38, Math.max(190, this.textW(this.S.borrow + ' -10', 1) + 20), true); }
+      else this.say(t, this.S.tapGauge, W / 2, H - 38, '#f3dc9a', W);
     }
     // on foot / off the mower: one context button at the bottom centre
     if (v.mode === 'mow' && v.phase === 'play' && v.fuel > 0) {
@@ -256,14 +273,14 @@ B.Hud = class {
       else if (v.ctx === 'pool') this.button(t, 'pool', this.S.poolBtn, W / 2, H - 38, Math.max(96, this.textW(this.S.poolBtn, 1) + 20), true);
       else if (v.ctx === 'mount') this.button(t, 'mount', on, W / 2, H - 38, Math.max(96, this.textW(on, 1) + 20), true);
       const K = v.drift && v.drift.kitten, kmsg = K && K.found && K.t < 6 ? this.S.kittenFound : K && K.heard && !K.found ? this.S.kittenHeard : null;
-      if (kmsg) this.textC(t, kmsg, W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
-      else if (v.comfort && v.comfort.v >= B.comfort.COLD) { const S = this.S, w = v.comfort.kind === 'night'; this.textC(t, v.comfort.n > 0 ? (w ? S.sleepy : S.cold) : (w ? S.sleepyNo : S.coldNo), W / 2, v.ctx ? H - 52 : H - 22, 1, v.comfort.n > 0 ? '#f3dc9a' : '#e8a48c', this.SHADE); }
-      else if (v.drift && v.drift.stageT < 6) this.textC(t, this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, 1, this.INK, this.SHADE);
-      else if (v.pattern && v.jobTime < 9) this.textC(t, this.S.patternHint[v.pattern], W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
+      if (kmsg) this.say(t, kmsg, W / 2, v.ctx ? H - 52 : H - 22, '#f3dc9a', W);
+      else if (v.comfort && v.comfort.v >= B.comfort.COLD) { const S = this.S, w = v.comfort.kind === 'night'; this.say(t, v.comfort.n > 0 ? (w ? S.sleepy : S.cold) : (w ? S.sleepyNo : S.coldNo), W / 2, v.ctx ? H - 52 : H - 22, v.comfort.n > 0 ? '#f3dc9a' : '#e8a48c', W); }
+      else if (v.drift && v.drift.stageT < 6) this.say(t, this.S.stageHint[v.drift.stage], W / 2, v.ctx ? H - 52 : H - 22, this.INK, W);
+      else if (v.pattern && v.jobTime < 9) this.say(t, this.S.patternHint[v.pattern], W / 2, v.ctx ? H - 52 : H - 22, '#f3dc9a', W);
       else if (v.showHint) { }
-      else if (v.uncleFuel) this.textC(t, this.S.uncleFuel, W / 2, v.ctx ? H - 52 : H - 22, 1, '#f3dc9a', this.SHADE);
-      else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.textC(t, this.S.tooTall, W / 2, H - 52, 1, this.INK, this.SHADE);
-      else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.textC(t, this.S.back, W / 2, H - 52, 1, this.INK, this.SHADE);
+      else if (v.uncleFuel) this.say(t, this.S.uncleFuel, W / 2, v.ctx ? H - 52 : H - 22, '#f3dc9a', W);
+      else if (v.tallHint && !v.stall && v.ctx !== 'mount') this.say(t, this.S.tooTall, W / 2, H - 52, this.INK, W);
+      else if (v.foot && v.ctx !== 'mount' && !v.tallLeft) this.say(t, this.S.back, W / 2, H - 52, this.INK, W);
     }
     t.globalAlpha = 1;
     // watering: one context button (set the sprinkler down, send the travelling one, pick it up),
@@ -274,12 +291,12 @@ B.Hud = class {
       if (lb && st) { this.button(t, 'wStop', st, W / 2 - bw / 2 - 4, H - 38, bw, false); this.button(t, id, lb, W / 2 + bw / 2 + 4, H - 38, bw, true); }   // a pair, as in the dialogs
       else if (lb) this.button(t, id, lb, W / 2, H - 38, bw, true);
       else if (st) this.button(t, 'wStop', st, W / 2, H - 38, bw, false);
-      if (v.water.t < 7) this.textC(t, this.S.waterHint[v.water.tool], W / 2, lb || st ? H - 52 : H - 22, 1, '#bcdcf2', this.SHADE);
+      if (v.water.t < 7) this.say(t, this.S.waterHint[v.water.tool], W / 2, lb || st ? H - 52 : H - 22, '#bcdcf2', W);
     }
     if (v.mode === 'refuel' && v.refuel) this.drawRefuel(t, v, W, H);
     if (v.menu && v.menu.title) { this.drawTitle(t, v, W, H); return; }
     if (menuA > 0) { this.drawMenu(t, v, W, H, { x: lx, y: py, w: PW, h: PH }); return; }
-    if (v.showHint && !v.stall && !v.tallHint && !(v.comfort && v.comfort.v >= B.comfort.COLD) && !v.uncleFuel && v.mode !== 'refuel' && !(v.pattern && v.jobTime < 9) && !(v.drift && (v.drift.stageT < 6 || v.drift.kitten && (v.drift.kitten.heard && !v.drift.kitten.found || v.drift.kitten.found && v.drift.kitten.t < 6)))) this.textC(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, 1, this.INK, this.SHADE);   // above the context button when there is one
+    if (v.showHint && !v.stall && !v.tallHint && !(v.comfort && v.comfort.v >= B.comfort.COLD) && !v.uncleFuel && v.mode !== 'refuel' && !(v.pattern && v.jobTime < 9) && !(v.drift && (v.drift.stageT < 6 || v.drift.kitten && (v.drift.kitten.heard && !v.drift.kitten.found || v.drift.kitten.found && v.drift.kitten.t < 6)))) this.say(t, this.S.hint, W / 2, v.ctx && v.mode === 'mow' ? H - 52 : H - 20, this.INK, W);   // above the context button when there is one
     if (v.stick) {
       const s = v.stick; this.ring(t, s.ox, s.oy, 22, 'rgba(244,241,230,0.55)');
       let dx = s.x - s.ox, dy = s.y - s.oy; const l = Math.hypot(dx, dy);
@@ -293,13 +310,18 @@ B.Hud = class {
       const title = v.sunset ? this.S.sunset : this.S.done;
       const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8;   // buttons decide the width too
       const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32 + (v.keep ? 2 * (bh + gap) : 0), v.thanks ? this.textW(this.S.thanks, 1) + 32 : 0), rows = P.lines.length, rh = 11;
-      const chh = 52 + rows * rh + 16 + 30 + (v.stars ? 14 : 0) + (v.thanks ? 12 : 0) + (v.freeWater ? 26 : 0), cx = Math.round(W / 2 - cw / 2), cy = H - chh - 12;
+      // a long pay slip on a short screen: the card tightens (smaller title, closer rows, then no time line)
+      const extra = 16 + 30 + (v.stars ? 14 : 0) + (v.thanks ? 12 : 0) + (v.freeWater ? 26 : 0);
+      let head = 52, rr = rh, ts = 2; const room = H - 8;
+      if (head + rows * rr + extra > room) { head = 34; rr = 10; ts = 1; }
+      if (head + rows * rr + extra > room) head = 22;
+      const chh = head + rows * rr + extra, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, H - chh - (chh + 24 <= H ? 12 : 4));
       this.panel(t, cx, cy, cw, chh, 'rgba(26,24,42,0.86)', this.LINE);
-      this.textC(t, title, W / 2, cy + 12, 2, this.INK, null);
-      this.textC(t, sub, W / 2, cy + 34, 1, '#d6d2e6', null);
+      this.textC(t, title, W / 2, cy + (ts === 2 ? 12 : 8), ts, this.INK, null);
+      if (head > 22) this.textC(t, sub, W / 2, cy + (ts === 2 ? 34 : 20), 1, '#d6d2e6', null);
       // the pay slip: base, bonus or late cut, flower damage, total
-      const lx = cx + 20, lw = cw - 40; let y = cy + 50;
-      for (const l of P.lines) { this.money(t, l.id === 'partPay' ? this.S.partPay + l.pct + '%' : l.id === 'patternLine' ? this.S.patternLine + ' ' + l.pct + '%' : this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' || l.id === 'partPay' ? this.INK : '#b8d68a'), l.id !== 'pay' && l.id !== 'partPay'); y += rh; }
+      const lx = cx + 20, lw = cw - 40; let y = cy + head - 2;
+      for (const l of P.lines) { this.money(t, l.id === 'partPay' ? this.S.partPay + l.pct + '%' : l.id === 'patternLine' ? this.S.patternLine + ' ' + l.pct + '%' : this.S[l.id], l.v, lx, lw, y, l.v < 0 ? '#e8a48c' : (l.id === 'pay' || l.id === 'partPay' ? this.INK : '#b8d68a'), l.id !== 'pay' && l.id !== 'partPay'); y += rr; }
       t.fillStyle = 'rgba(201,197,230,0.5)'; t.fillRect(lx, y + 1, lw, 1); y += 6;
       this.money(t, this.S.total, P.total, lx, lw, y, '#f3dc9a', false);
       if (v.stars) {   // the client's rating: five little stars, the earned ones gold
@@ -350,13 +372,15 @@ B.Hud = class {
   }
   // the photo album: four pages a spread, each a snapshot of the lawn with the path drawn over it
   drawAlbum(t, v, W, H) {
-    const S = this.S, A = v.albumUI, list = A.list.slice().reverse(), per = 4, n = Math.max(1, Math.ceil(list.length / per));
+    // four photos a page where they fit at a readable size, three on a narrow screen
+    const per = this.albumPer = W >= 360 ? 4 : 3;
+    const S = this.S, A = v.albumUI, list = A.list.slice().reverse(), n = Math.max(1, Math.ceil(list.length / per));
     this.dim(t, W, H, 0.74);
     this.textC(t, S.albumTitle, W / 2, 8, 2, this.INK, null);
-    const gap = 8, cw = Math.min(96, Math.floor((W - 24 - 3 * gap) / 4)), ch = Math.min(82, H - 74), x0 = Math.round(W / 2 - (4 * cw + 3 * gap) / 2), y0 = 32;
+    const gap = 8, cw = Math.min(96, Math.floor((W - 24 - (per - 1) * gap) / per)), ch = Math.min(82, H - 74), x0 = Math.round(W / 2 - (per * cw + (per - 1) * gap) / 2), y0 = 32;
     if (!list.length) this.textC(t, S.albumEmpty, W / 2, y0 + 70, 1, '#d6d2e6', null);
-    list.slice(A.page * per, A.page * per + per).forEach((e, k) => {
-      const i = A.list.length - 1 - (A.page * per + k), x = x0 + k * (cw + gap), y = y0, tilt = [-1, 1, 0, 1][k];
+    list.slice(Math.min(A.page, n - 1) * per, Math.min(A.page, n - 1) * per + per).forEach((e, k) => {
+      const i = A.list.length - 1 - (Math.min(A.page, n - 1) * per + k), x = x0 + k * (cw + gap), y = y0, tilt = [-1, 1, 0, 1][k];
       this.round(t, x + 1, y + 2, cw, ch, 2, 'rgba(20,18,30,0.4)');
       this.round(t, x, y + tilt, cw, ch, 2, '#f4ecd6');
       const mx = x + 6, my = y + tilt + 6, mw = cw - 12, mh = ch - 36;
@@ -771,7 +795,7 @@ B.Hud = class {
     if (v.marketUI.tab === 'garden') { this.drawGarden(t, v, W, H); return; }
     const S = this.S, o = v.marketUI, G = v.gear, ink = '#3b3050', dim = '#8a7f88', list = o.list;
     this.dim(t, W, H, 0.6);
-    const rh = 14, cw = 340, chh = 24 + 22 + list.length * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
+    const rh = 14, cw = this.paperW(W), chh = 24 + 22 + list.length * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
     t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
     t.fillStyle = '#d9cfb6'; for (let yy = cy + 46; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);   // newsprint
@@ -791,13 +815,13 @@ B.Hud = class {
     }
     y += 22;
     list.forEach((l, i) => {
-      const yy = y + i * rh, cost = Math.max(0, (v.sale ? B.sale.cut(l.price) : l.price) - o.value), can = v.money >= cost;
+      const yy = y + i * rh, cost = (v.sale ? B.sale.cut(l.price) : l.price) - o.value, can = v.money >= cost;   // below zero: the trade-in is worth more, the difference comes back
       this.mowerIcon(t, cx + 14, yy + 1, l.id, l.used ? (i % 5) : 0);
       this.text(t, S.mowerNames[l.id], cx + 32, yy + 4, 1, ink, null);
-      const tx = cx + 32 + this.textW(S.mowerNames[l.id], 1) + 8;
+      const tx = cx + 32 + Math.max(...list.map(q => this.textW(S.mowerNames[q.id], 1))) + 8;   // the tags line up in a column
       this.text(t, l.used ? S.usedTag : S.newTag, tx, yy + 4, 1, l.used ? '#a0663a' : '#5a7a3a', null);
       if (l.used) this.condBar(t, tx + this.textW(S.usedTag, 1) + 6, yy + 6, l.cond);
-      const lb = S.buy + ' ' + cost, bw = Math.max(64, this.textW(lb, 1) + 26), bx = cx + cw - 12 - bw;
+      const lb = cost < 0 ? '+' + -cost : '' + cost, bw = Math.max(64, this.textW(lb, 1) + 26), bx = cx + cw - 12 - bw;   // a price tag, as on the garden page
       this.panel(t, bx, yy, bw, 13, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
       this.text(t, lb, bx + 7, yy + 3, 1, can ? '#2a2438' : dim, null); this.coin(t, bx + bw - 13, yy + 4);
       if (can) this.buttons.push({ id: 'mkBuy' + i, x: bx, y: yy, w: bw, h: 13 });
@@ -817,25 +841,28 @@ B.Hud = class {
     t.fillStyle = '#b9ad92'; if (v.has.garden) { t.fillRect(W / 2 - 50, cy + 5, 1, 9); t.fillRect(W / 2 + 50, cy + 5, 1, 9); } else t.fillRect(W / 2, cy + 5, 1, 9);
   }
   // the garden page: things for your yard in two columns, bought ones ticked (core/garden.js)
+  // the newspaper is one size on every page: as wide as fits, at most 340
+  paperW(W) { return Math.min(340, W - 8); }
+  // the garden page: one row per thing (like the mowers page), bought ones marked (core/garden.js)
   drawGarden(t, v, W, H) {
-    const S = this.S, ink = '#3b3050', dim = '#8a7f88', G = B.GARDEN, rows = Math.ceil(G.length / 2), rh = 20, cw = 380;
+    const S = this.S, ink = '#3b3050', dim = '#8a7f88', G = B.GARDEN, rh = 13, cw = this.paperW(W);
     this.dim(t, W, H, 0.6);
-    const chh = 24 + rows * rh + 18 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2)), colW = (cw - 24) / 2;
+    const chh = 24 + G.length * rh + 16 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(2, Math.round(H / 2 - chh / 2));
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
     t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
     t.fillStyle = '#d9cfb6'; for (let yy = cy + 24; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);
     this.marketTabs(t, v, W, cy);
     t.fillStyle = '#3b3050'; t.fillRect(cx + 8, cy + 18, cw - 16, 1);
     G.forEach((it, i) => {
-      const x = Math.round(cx + 8 + (i % 2) * (colW + 8)), y = cy + 26 + Math.floor(i / 2) * rh, own = v.garden.includes(it.id), cost = v.sale ? B.sale.cut(it.price) : it.price, can = !own && v.money >= cost;
-      this.text(t, S.gardenNames[it.id], x + 4, y + 4, 1, ink, null);
-      if (own) { this.textC(t, S.gardenOwned, Math.round(x + colW - 24), y + 4, 1, '#5a7a3a', null); return; }
-      const lb = '' + cost, bw = Math.max(44, this.textW(lb, 1) + 26), bx = Math.round(x + colW - bw);
-      this.panel(t, bx, y, bw, 14, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
-      this.text(t, lb, bx + 7, y + 3, 1, can ? '#2a2438' : dim, null); this.coin(t, bx + bw - 13, y + 4);
-      if (can) this.buttons.push({ id: 'mkGarden_' + it.id, x: bx, y, w: bw, h: 14 });
+      const y = cy + 24 + i * rh, own = v.garden.includes(it.id), cost = v.sale ? B.sale.cut(it.price) : it.price, can = !own && v.money >= cost;
+      this.text(t, S.gardenNames[it.id], cx + 14, y + 3, 1, ink, null);
+      const lb = '' + cost, bw = Math.max(64, this.textW(lb, 1) + 26), bx = cx + cw - 12 - bw;
+      if (own) { this.textC(t, S.gardenOwned, Math.round(bx + bw / 2), y + 3, 1, '#5a7a3a', null); return; }
+      this.panel(t, bx, y, bw, 12, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
+      this.text(t, lb, bx + 7, y + 2, 1, can ? '#2a2438' : dim, null); this.coin(t, bx + bw - 13, y + 3);
+      if (can) this.buttons.push({ id: 'mkGarden_' + it.id, x: bx, y, w: bw, h: 12 });
     });
-    this.textC(t, S.gardenNote, W / 2, cy + chh - 38, 1, dim, null);
+    this.textC(t, S.gardenNote, W / 2, cy + chh - 36, 1, dim, null);
     { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
   }
   // a tiny house pictogram in the colours of each home
@@ -847,32 +874,39 @@ B.Hud = class {
     t.fillStyle = '#5a3a2a'; t.fillRect(x + 7, y + 8, 2, 5); if (i === 2) { t.fillStyle = '#6f9a4a'; t.fillRect(x - 2, y + 10, 3, 3); t.fillRect(x + 15, y + 10, 3, 3); }
   }
   // the property page: the three homes, where you live now, and a removal fee to move up
+  // the homes page: tap an advert to look at it, then Move in under the list (moving is a big
+  // step, so it is never one stray tap); the home you live in is tinted and picked at first
   drawHomes(t, v, W, H) {
-    const S = this.S, o = v.marketUI, ink = '#3b3050', dim = '#8a7f88', rh = 32, n = B.HOMES.length;
+    const S = this.S, o = v.marketUI, ink = '#3b3050', dim = '#8a7f88', rh = 30, n = B.HOMES.length, cw = this.paperW(W);
+    const pick = o.pick == null ? v.home : o.pick, nameW = Math.max(...B.HOMES.map(q => this.textW(S.homeNames[q.id], 1)));
     this.dim(t, W, H, 0.6);
-    const cw = 380, chh = 24 + n * rh + 6 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
+    const chh = 24 + n * rh + 4 + 26, cx = Math.round(W / 2 - cw / 2), cy = Math.max(4, Math.round(H / 2 - chh / 2));
     t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 3, cy + 3, cw, chh);
     t.fillStyle = '#f1ead8'; t.fillRect(cx, cy, cw, chh);
     t.fillStyle = '#d9cfb6'; for (let yy = cy + 24; yy < cy + chh - 30; yy += 2) t.fillRect(cx + 8, yy, cw - 16, 1);
     this.marketTabs(t, v, W, cy);
     t.fillStyle = '#3b3050'; t.fillRect(cx + 8, cy + 18, cw - 16, 1);
     B.HOMES.forEach((h, i) => {
-      const y = cy + 24 + i * rh, here = i === v.home, fee = i > v.home ? h.fee : 0, can = !here && v.money >= fee;
-      if (here) { t.fillStyle = '#e4dbc2'; t.fillRect(cx + 8, y, cw - 16, rh - 4); }
-      this.homeIcon(t, cx + 16, y + 7, i);
-      this.text(t, S.homeNames[h.id], cx + 42, y + 5, 1, ink, null);
-      this.text(t, S.homePerks[h.id], cx + 42, y + 17, 1, dim, null);
-      const rent = '' + h.rent, rx = cx + 42 + Math.max(...B.HOMES.map(q => this.textW(S.homeNames[q.id], 1))) + 10, rw = this.textW(rent, 1);
-      this.text(t, rent, rx, y + 5, 1, '#a0663a', null); this.coin(t, rx + rw + 2, y + 6); this.text(t, S.perMonth, rx + rw + 12, y + 5, 1, '#a0663a', null);
-      const lb = here ? S.youLiveHere : fee ? S.moveIn + ' ' + fee : S.moveIn, bw = Math.max(84, this.textW(lb, 1) + (fee ? 26 : 14)), bx = cx + cw - 14 - bw, by = y + 7;
-      if (here) this.textC(t, lb, bx + bw / 2, by + 3, 1, '#5a7a3a', null);
-      else {
-        this.panel(t, bx, by, bw, 14, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
-        this.text(t, lb, bx + 7, by + 3, 1, can ? '#2a2438' : dim, null); if (fee) this.coin(t, bx + bw - 13, by + 4);
-        if (can) this.buttons.push({ id: 'mkMove' + i, x: bx, y: by, w: bw, h: 14 });
-      }
+      const y = cy + 23 + i * rh, here = i === v.home, x0 = cx + 8, w0 = cw - 16;
+      if (here) { t.fillStyle = '#e4dbc2'; t.fillRect(x0, y, w0, rh - 2); }
+      if (i === pick) this.panel(t, x0, y, w0, rh - 2, 'rgba(0,0,0,0)', '#c69a2e');
+      this.homeIcon(t, cx + 16, y + 6, i);
+      this.text(t, S.homeNames[h.id], cx + 42, y + 4, 1, ink, null);
+      this.text(t, S.homePerks[h.id], cx + 42, y + 16, 1, dim, null);
+      const rent = '' + h.rent, rw = this.textW(rent, 1), pw = this.textW(S.perMonth, 1), rx = Math.min(cx + 42 + nameW + 10, cx + cw - 14 - rw - 10 - pw);
+      this.text(t, rent, rx, y + 4, 1, '#a0663a', null); this.coin(t, rx + rw + 2, y + 5); this.text(t, S.perMonth, rx + rw + 10, y + 4, 1, '#a0663a', null);
+      if (here) this.text(t, S.youLiveHere, cx + cw - 14 - this.textW(S.youLiveHere, 1), y + 4, 1, '#5a7a3a', null);
+      this.buttons.push({ id: 'mkPick' + i, x: x0, y, w: w0, h: rh - 2 });
     });
-    { const bw = 110, bx = Math.round(W / 2 - bw / 2), by = cy + chh - 24; this.panel(t, bx, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, W / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx, y: by, w: bw, h: 18 }); }
+    // Close on the left, Move in (with the fee) on the right: two equal buttons
+    const h = B.HOMES[pick], here = pick === v.home, fee = pick > v.home ? h.fee : 0, can = !here && v.money >= fee;
+    const lb = here ? S.youLiveHere : fee ? S.moveIn + ' ' + fee : S.moveIn, bw = Math.max(110, this.textW(lb, 1) + (fee ? 30 : 18), this.textW(S.close2, 1) + 18), by = cy + chh - 24, gap = 8;
+    const bx1 = Math.round(W / 2 - gap / 2 - bw), bx2 = Math.round(W / 2 + gap / 2);
+    this.panel(t, bx1, by, bw, 18, 'rgba(42,36,56,0.08)', '#b9ad92'); this.textC(t, S.close2, bx1 + bw / 2, by + 6, 1, ink, null); this.buttons.push({ id: 'mkClose', x: bx1, y: by, w: bw, h: 18 });
+    this.panel(t, bx2, by, bw, 18, can ? '#e2b84a' : 'rgba(42,36,56,0.12)', can ? '#c69a2e' : '#b9ad92');
+    const tw = this.textW(lb, 1) + (fee ? 12 : 0), tx = Math.round(bx2 + bw / 2 - tw / 2);
+    this.text(t, lb, tx, by + 5, 1, can ? '#2a2438' : dim, null); if (fee) this.coin(t, tx + tw - 8, by + 6);
+    if (can) this.buttons.push({ id: 'mkMove' + pick, x: bx2, y: by, w: bw, h: 18 });
   }
   // the garage close-up: two equal cards either side of the mower — looks on the left,
   // the workbench on the right (wash, whetstone, engine) — and Done centred under the mower
@@ -1056,38 +1090,51 @@ B.Hud = class {
   drawDayEnd(t, v, W, H) {
     const d = v.dayUI, S = this.S, B0 = d.bill, rh = 10, ink = '#3b3050', dim = '#8a7f88';
     this.dim(t, W, H, 0.6);
-    const cw = Math.max(168, ...B0.lines.map(l => this.textW(S[l.id], 1) + 70)), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
-    const EX = B.economy.extras(v.inv, v.season, v.gear), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 64, gap = 8;
-    const cx = Math.round(W / 2 - (cw + gap + lw2) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
-    // the paper strip with torn zigzag edges top and bottom, and a soft shadow
-    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);
-    t.fillStyle = '#f7f1e3'; t.fillRect(cx, cy + 2, cw, ph - 4);
-    for (let x = 0; x < cw; x += 4) { t.fillRect(cx + x + 1, cy, 2, 2); t.fillRect(cx + x, cy + 1, 4, 1); t.fillRect(cx + x + 1, cy + ph - 2, 2, 2); t.fillRect(cx + x, cy + ph - 2, 4, 1); }
-    const dash = y => { t.fillStyle = '#c9bfae'; for (let x = 10; x < cw - 10; x += 4) t.fillRect(cx + x, y, 2, 1); };
-    this.textC(t, S.dayEnd, cx + cw / 2, cy + 9, 1, ink, null);
-    this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), cx + cw / 2, cy + 20, 1, dim, null);
-    dash(cy + 31);
-    const lx = cx + 12, lw = cw - 24; let y = cy + 37;
-    for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#a0463a' : (l.v > 0 ? '#4a7a3a' : dim), true); y += rh; }
-    dash(y + 1); y += 6;
-    this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#a0463a' : '#4a7a3a', true); y += rh;
-    this.money(t, S.wallet, B0.balance, lx, lw, y, ink, false);
-    // the shopping list beside it: tick what to bring home tomorrow
-    const sx = cx + cw + gap, sh = ph;   // as tall as the receipt, side by side
-    t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(sx + 2, cy + 3, lw2, sh);
-    t.fillStyle = '#fbf3c8'; t.fillRect(sx, cy, lw2, sh);
-    t.fillStyle = '#e9dc9c'; for (let k = 0; cy + 37 + k * 14 < cy + sh - 4; k++) t.fillRect(sx + 4, cy + 37 + k * 14, lw2 - 8, 1);
-    t.fillStyle = '#d98a7a'; t.fillRect(sx + 9, cy, 1, sh);
-    this.textC(t, S.shopList, sx + lw2 / 2, cy + 9, 1, ink, null);
-    EX.forEach((e, k) => {
-      const ep = v.sale ? B.sale.cut(e.price) : e.price, yy = cy + 26 + k * 14, on = B0.ticked.includes(e.id), can = on || B0.balance - ep >= 0, col = can ? ink : '#b8aea0';
-      t.fillStyle = col; t.fillRect(sx + 13, yy, 7, 1); t.fillRect(sx + 13, yy + 6, 7, 1); t.fillRect(sx + 13, yy, 1, 7); t.fillRect(sx + 19, yy, 1, 7);
-      if (on) { t.fillStyle = '#4a7a3a'; t.fillRect(sx + 14, yy + 3, 1, 2); t.fillRect(sx + 15, yy + 4, 1, 2); t.fillRect(sx + 16, yy + 3, 1, 2); t.fillRect(sx + 17, yy + 1, 1, 3); t.fillRect(sx + 18, yy - 1, 1, 3); }
-      this.text(t, S.extrasNames[e.id], sx + 24, yy - 1, 1, col, null);
-      const ps = String(ep); this.text(t, ps, sx + lw2 - 13 - this.textW(ps, 1), yy - 1, 1, col, null); this.coin(t, sx + lw2 - 11, yy);
-      this.buttons.push({ id: 'tick_' + e.id, x: sx, y: yy - 4, w: lw2, h: 13 });
-    });
-    this.button(t, 'tear', S.tear, W / 2, cy + ph + 8, Math.max(110, this.textW(S.tear, 1) + 24), true);
+    const valW = l => this.textW(String(l.v > 0 ? '+' + l.v : l.v), 1) + 10;
+    const cw = Math.max(150, ...B0.lines.map(l => this.textW(S[l.id], 1) + valW(l) + 30), this.textW(S.dayTotal, 1) + 60), ph = 40 + B0.lines.length * rh + 34, bh = 20, total = ph + 8 + bh;
+    const EX = B.economy.extras(v.inv, v.season, v.gear), lw2 = Math.max(...EX.map(e => this.textW(S.extrasNames[e.id], 1))) + 58, gap = 6;
+    // side by side where both fit; on a narrow screen one at a time (Shopping list <-> receipt)
+    const both = cw + gap + lw2 <= W - 6, sheet = both ? 'both' : d.sheet === 'list' ? 'list' : 'receipt';
+    const cx = Math.round(W / 2 - (both ? cw + gap + lw2 : sheet === 'list' ? lw2 : cw) / 2), cy = Math.max(4, Math.round(H / 2 - total / 2));
+    if (sheet !== 'list') {
+      // the paper strip with torn zigzag edges top and bottom, and a soft shadow
+      t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(cx + 2, cy + 3, cw, ph);
+      t.fillStyle = '#f7f1e3'; t.fillRect(cx, cy + 2, cw, ph - 4);
+      for (let x = 0; x < cw; x += 4) { t.fillRect(cx + x + 1, cy, 2, 2); t.fillRect(cx + x, cy + 1, 4, 1); t.fillRect(cx + x + 1, cy + ph - 2, 2, 2); t.fillRect(cx + x, cy + ph - 2, 4, 1); }
+      const dash = y => { t.fillStyle = '#c9bfae'; for (let x = 10; x < cw - 10; x += 4) t.fillRect(cx + x, y, 2, 1); };
+      this.textC(t, S.dayEnd, cx + cw / 2, cy + 9, 1, ink, null);
+      this.textC(t, S.dayN + ' ' + (d.day % 365 + 1) + ', ' + S.seasons[d.season].toLowerCase(), cx + cw / 2, cy + 20, 1, dim, null);
+      dash(cy + 31);
+      const lx = cx + 12, lw = cw - 24; let y = cy + 37;
+      for (const l of B0.lines) { this.money(t, S[l.id], l.v, lx, lw, y, l.v < 0 ? '#a0463a' : (l.v > 0 ? '#4a7a3a' : dim), true); y += rh; }
+      dash(y + 1); y += 6;
+      this.money(t, S.dayTotal, B0.day, lx, lw, y, B0.day < 0 ? '#a0463a' : '#4a7a3a', true); y += rh;
+      this.money(t, S.wallet, B0.balance, lx, lw, y, ink, false);
+    }
+    if (sheet !== 'receipt') {
+      // the shopping list beside it: tick what to bring home tomorrow
+      const sx = both ? cx + cw + gap : cx, sh = ph;   // as tall as the receipt
+      t.fillStyle = 'rgba(20,18,30,0.35)'; t.fillRect(sx + 2, cy + 3, lw2, sh);
+      t.fillStyle = '#fbf3c8'; t.fillRect(sx, cy, lw2, sh);
+      t.fillStyle = '#e9dc9c'; for (let k = 0; cy + 37 + k * 14 < cy + sh - 4; k++) t.fillRect(sx + 4, cy + 37 + k * 14, lw2 - 8, 1);
+      t.fillStyle = '#d98a7a'; t.fillRect(sx + 9, cy, 1, sh);
+      this.textC(t, S.shopList, sx + lw2 / 2, cy + 9, 1, ink, null);
+      EX.forEach((e, k) => {
+        const ep = v.sale ? B.sale.cut(e.price) : e.price, yy = cy + 26 + k * 14, on = B0.ticked.includes(e.id), can = on || B0.balance - ep >= 0, col = can ? ink : '#b8aea0';
+        t.fillStyle = col; t.fillRect(sx + 13, yy, 7, 1); t.fillRect(sx + 13, yy + 6, 7, 1); t.fillRect(sx + 13, yy, 1, 7); t.fillRect(sx + 19, yy, 1, 7);
+        if (on) { t.fillStyle = '#4a7a3a'; t.fillRect(sx + 14, yy + 3, 1, 2); t.fillRect(sx + 15, yy + 4, 1, 2); t.fillRect(sx + 16, yy + 3, 1, 2); t.fillRect(sx + 17, yy + 1, 1, 3); t.fillRect(sx + 18, yy - 1, 1, 3); }
+        this.text(t, S.extrasNames[e.id], sx + 24, yy - 1, 1, col, null);
+        const ps = String(ep); this.text(t, ps, sx + lw2 - 13 - this.textW(ps, 1), yy - 1, 1, col, null); this.coin(t, sx + lw2 - 11, yy);
+        this.buttons.push({ id: 'tick_' + e.id, x: sx, y: yy - 4, w: lw2, h: 13 });
+      });
+    }
+    const by = cy + ph + 8;
+    if (both) { this.button(t, 'tear', S.tear, W / 2, by, Math.max(110, this.textW(S.tear, 1) + 24), true); return; }
+    // one sheet at a time: two equal buttons, the other sheet on the left, tearing the page on the right
+    const other = sheet === 'list' ? S.dayEnd : S.shopList + (B0.ticked.length ? ' (' + B0.ticked.length + ')' : '');
+    const bw = Math.max(100, this.textW(other, 1) + 20, this.textW(S.tear, 1) + 20);
+    this.button(t, sheet === 'list' ? 'billBack' : 'billList', other, W / 2 - bw / 2 - 4, by, bw, false);
+    this.button(t, 'tear', S.tear, W / 2 + bw / 2 + 4, by, bw, true);
   }
   // one sheet of the tear-off wall calendar, drawn at 1x into its own canvas
   calSheet(p, w, h, date, season, day, S) {
@@ -1189,7 +1236,7 @@ B.Hud = class {
   drawTitle(t, v, W, H) {
     const m = v.menu, S = this.S;
     // a soft dark band on the left holds the menu; the mower keeps mowing on the right
-    const colW = Math.min(170, Math.round(W * 0.42));
+    const colW = Math.min(170, Math.max(160, Math.round(W * 0.42)));   // never narrower than the title
     { const I = this.ins; t.fillStyle = 'rgba(20,18,30,0.62)'; t.fillRect(-I.l, -I.t, I.l, H + I.t + I.b);
       for (let x = 0; x < colW + 40; x++) { t.fillStyle = `rgba(20,18,30,${0.62 * Math.min(1, (colW + 40 - x) / 40)})`; t.fillRect(x, -I.t, 1, H + I.t + I.b); } }
     const cx = Math.round(colW / 2 + 8);
@@ -1212,6 +1259,7 @@ B.Hud = class {
   // a question card in the middle: title, a line or two, two equal buttons (left keeps things
   // as they are, right goes ahead); the same shape as the settings card
   ask(t, W, H, title, lines, no, yes) {
+    this.buttons = [];   // a question is modal: nothing underneath takes a tap
     this.dim(t, W, H, 0.6);
     const bw = Math.max(84, this.textW(no[1], 1) + 20, this.textW(yes[1], 1) + 20);
     const cw = Math.max(this.textW(title, 2) + 40, ...lines.map(l => this.textW(l, 1) + 40), 2 * bw + 8 + 40), chh = 52 + lines.length * 12 + 30;
@@ -1305,5 +1353,12 @@ B.Hud = class {
     if (!r.done) { const bw = Math.max(56, this.textW(S.stopPour, 1) + 20); this.button(t, 'rfDone', S.stopPour, px + 8 + bw / 2, py + 8, bw, false); }
     this.textC(t, msg, W / 2, py + 30, 1, r.done ? (r.spilled || lostPct > 5 ? '#e8a48c' : '#b8d68a') : r.spilling ? '#e8a48c' : '#d6d2e6', null);
   }
-  hit(x, y) { return (this.buttons.find(b => x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) || {}).id || null; }
+  // a tap inside a button is that button; a tap just beside one (a finger is wider than a pixel)
+  // goes to the nearest button within 4 UI pixels, never to two at once
+  hit(x, y) {
+    const inside = this.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (inside) return inside.id;
+    let best = null, bd = 4.01;
+    for (const b of this.buttons) { const d = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h)); if (d < bd) { bd = d; best = b; } }
+    return best ? best.id : null;
+  }
 };

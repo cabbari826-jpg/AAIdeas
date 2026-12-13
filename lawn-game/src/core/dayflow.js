@@ -47,17 +47,19 @@ B.DayFlow = class {
   openMarket(tab = 'mowers') { this.overlay = { kind: 'market', tab, list: B.mowers.listings(this.g) }; }
   // the photo album (core/album.js): pages at home, a replay from a page, a page kept from the result card
   openAlbum() { if (this.overlay) return false; this.overlay = { kind: 'album', page: 0 }; return true; }
-  albumPage(d) { if (!this.is('album')) return; const n = Math.max(1, Math.ceil((this.g.album || []).length / 4)); this.overlay.page = Math.max(0, Math.min(n - 1, this.overlay.page + d)); }
+  albumPage(d, per = 4) { if (!this.is('album')) return; const n = Math.max(1, Math.ceil((this.g.album || []).length / per)); this.overlay.page = Math.max(0, Math.min(n - 1, this.overlay.page + d)); }
   closeAlbum() { if (this.is('album')) this.overlay = null; }
   playAlbum(i) { const e = this.is('album') && (this.g.album || [])[i]; if (!e) return false; this.overlay = null; this.g.replay(e); return true; }
   buyGarden(id) { return this.is('market') && B.garden.buy(this.g, id); }   // it appears in the yard the next time you go out
   marketTab(tab) { if (this.is('market')) this.overlay.tab = tab; }
   // the property page of the same newspaper: move to a nicer (or cheaper) home
+  pickHome(i) { if (this.is('market')) this.overlay.pick = i; }   // the newspaper's homes page: which advert is looked at
   moveHome(i) { if (!this.is('market') || !B.homes.move(this.g, i)) return false; this.g.goHome(this.g.day.frac); this.overlay = { kind: 'market', tab: 'homes', list: this.overlay.list }; return true; }
   buyMower(i) { const l = this.is('market') && this.overlay.list[i]; if (!l || !B.mowers.buy(this.g, l)) return false; this.overlay.list.splice(i, 1); this.g.goHome(this.g.day.frac); return true; }
   sellMower() { if (!this.is('market') || !B.mowers.sell(this.g)) return false; this.g.goHome(this.g.day.frac); return true; }
   closeMarket() { if (this.is('market')) this.overlay = null; }
   endDay() { const g = this.g; this.overlay = { kind: 'bill', bill: g.endDay(), day: g.cal.day, season: g.cal.season }; }
+  billSheet(list) { if (this.is('bill')) this.overlay.sheet = list ? 'list' : null; }   // a narrow screen shows the receipt and the list one at a time
   // tick or untick an extra on the shopping list; the receipt is worked out again
   tick(id) {
     if (!this.is('bill')) return false; const o = this.overlay, b = o.bill;

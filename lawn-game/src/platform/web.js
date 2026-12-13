@@ -164,6 +164,7 @@
       else if (flow.is('story') && flow.overlay.card.type === 'name') { if (b && b.startsWith('kitName') && flow.nameKit(+b.slice(7))) buzz(20); }   // only a name button
       else if (flow.is('story')) flow.storyNext();   // any tap on a story card turns it
       else if (b === 'tear') flow.tear();
+      else if (b === 'billList' || b === 'billBack') flow.billSheet(b === 'billList');
       else if (b && b.startsWith('tick_')) { if (flow.tick(b.slice(5))) buzz(10); }
       else if (b && b.startsWith('offer')) { if (flow.take(+b.slice(5))) moved = false; }
       else if (b === 'stay') flow.stayHome();
@@ -175,7 +176,8 @@
       else if (b && b.startsWith('mkTab_')) flow.marketTab(b.slice(6));
       else if (b && b.startsWith('mkGarden_')) { if (flow.buyGarden(b.slice(9))) buzz(15); }
       else if (b && b.startsWith('mkMove')) { if (flow.moveHome(+b.slice(6))) buzz(60); }
-      else if (b === 'albumPrev' || b === 'albumNext') flow.albumPage(b === 'albumPrev' ? -1 : 1);
+      else if (b && b.startsWith('mkPick')) flow.pickHome(+b.slice(6));
+      else if (b === 'albumPrev' || b === 'albumNext') flow.albumPage(b === 'albumPrev' ? -1 : 1, hud.albumPer || 4);
       else if (b === 'albumBack') flow.closeAlbum();
       else if (b && b.startsWith('album_')) { if (flow.playAlbum(+b.slice(6))) { moved = true; buzz(15); } }
       else if (b === 'home') { flow.goHome(); moved = false; }
@@ -216,7 +218,7 @@
     if (b === 'borrow') { if (B.modes.mow.borrow(game)) game.pushMode('refuel'); stick.active = false; hud.dirty = true; return; }
     if (b === 'refuel') { stick.active = false; game.pushMode('refuel'); hud.dirty = true; return; }
     holding = true;
-    const walking = game.modeName === 'home' || game.modeName === 'yard' || (game.modeName === 'mow' && game.job.phase === 'play');
+    const walking = game.modeName === 'home' || game.modeName === 'yard' || (game.modeName === 'mow' && (game.job.phase === 'play' || game.job.phase === 'water'));   // watering is on foot too
     if (!walking || stick.active) return;
     Object.assign(stick, { active: true, id: e.pointerId, ox: x, oy: y, x, y });
     try { ui.setPointerCapture(e.pointerId); } catch (err) { }
@@ -442,7 +444,7 @@
       drift: game.job && game.job.drift ? { stage: game.job.drift.stage, stageT: game.job.drift.stageT, ctx: game.job.drift.ctx, kind: game.job.drift.kind, kitten: game.job.drift.kitten } : null,
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
       tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
-      sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canBorrow: B.modes.mow.canBorrow(game),
+      sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canNitro: game.modeName === 'mow' && B.modes.mow.canNitro(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, storyUI: flow.is('story') ? flow.overlay.card : null, mapUI: flow.is('map') ? { open: B.districts.open(game), done: !!(game.story && game.story.done) } : null, kitName: B.story.kitName(game) || 'Ginger',
       comfort: B.comfort.kind(game) && (game.job.phase === 'play' || game.job.phase === 'water') ? { kind: B.comfort.kind(game), v: game.job.comfort || 0, n: game.inv[B.comfort.item(B.comfort.kind(game))] || 0 } : null, uncleFuel: game.job.uncleFuel && game.job.t < 6, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,
       tunePrice: game.modeName === 'tune' ? { paint: 0, sticker: B.mowers.price(game, 'sticker'), spoiler: B.mowers.price(game, 'spoiler'), engine: B.mowers.price(game, 'engine'), fix: B.mowers.partsCost(game) } : null, repairUI: game.repairUI,
@@ -460,6 +462,6 @@
   }
   requestAnimationFrame(frame);
   window.__btns = () => ({ treat: game.treatGame, list: hud.buttons, W, H, mode: game.modeName, overlay: flow.overlay && flow.overlay.kind, near: game.near, money: game.cal.money, date: game.cal.day });
-  if (Q.get('shot')) { window.__game = game; window.__B = B; }
+  if (Q.get('shot')) { window.__game = game; window.__B = B; window.__hud = hud; window.__flow = flow; }
   window.__state = () => ({ state: game.job.phase, pct: game.grass.progress, seed, lawn: game.level.lawn, parts: game.particles.list.length });
 })();
