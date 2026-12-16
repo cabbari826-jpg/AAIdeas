@@ -14,6 +14,7 @@ B.contract = {
   TRIM: 3,          // each bed, tree or rock to mow around carefully
   RUSH: 0.3,        // +30% when the client wants it by noon or earlier
   POOL: 20,         // skimming the pool, paid on top when it is done
+  LATE_STAY: 0.1,  // late, but you stayed to finish: -10% instead of -20% (user, 0.41)
   NIGHT: 1.25,      // +25% for working by the headlamp (a football club pays ×1.3 for its pitch)
   PATTERN: 0.35,    // a pattern order: up to +35% for a clean drawing (full from FULL_AT of the lawn right)
   FULL_AT: 0.85, NONE_AT: 0.55,
@@ -47,7 +48,8 @@ B.contract = {
     }
     const lines = [{ id: 'pay', v: c.base }];
     if (job.endFrac <= c.deadline) lines.push({ id: 'onTime', v: Math.round(c.base * 0.25) });
-    else if (!job.stayed) lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });   // stayed late to finish: the client lets it go (core/overtime.js)
+    else if (job.stayed) lines.push({ id: 'lateStay', v: -Math.round(c.base * this.LATE_STAY) });   // stayed late to finish: a smaller cut, and no star off (core/overtime.js)
+    else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });
     if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
     if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
     if (c.water && job.water > 0) lines.push({ id: 'waterLine', v: Math.round(c.water * job.water) });   // watering, by the share that got wet

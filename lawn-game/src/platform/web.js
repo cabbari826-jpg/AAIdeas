@@ -351,6 +351,7 @@
     game.day.frac = +(Q.get('sun') || 0.74); game.contract.deadline = game.day.frac; game.update(1 / 60, idle);
     if (k === 'stay' || k === 'dark') { B.overtime.stay(game); game.day.frac = +(Q.get('otf') || 1.08); game.day.step(0); }
     if (k === 'dark') { game.day.frac = B.DUSK; for (let i = 0; i < 30 && game.job.phase === 'play'; i++) game.update(1 / 60, idle); game.job.doneT = 2; }
+    if (k === 'stayDone') { game.level.water = null; B.overtime.stay(game); game.day.frac = +(Q.get('otf') || 0.9); game.grass.finishStep(1e9, () => {}); game.grass.tallLeft = 0; for (let i = 0; i < 400 && game.job.phase !== 'done'; i++) game.update(1 / 60, idle); game.job.doneT = 2; }
     if (k === 'stop') { B.overtime.stop(game); game.job.doneT = 2; }
     moved = true; }
   if (Q.get('rest')) { game.rest = true; game.slept = 2; }
