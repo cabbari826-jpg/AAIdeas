@@ -12,6 +12,7 @@ B.buildShaders = function (cfg) {
   uniform vec3 uSun; uniform vec3 uTint; uniform vec3 uCam; uniform float uTime;
   uniform vec3 uGfx;   // graphics settings: x shadows, y wind and motion, z painterly effects (1 on, 0 off)
   uniform vec4 uLamp;  // a warm light at night: x, z, reach (m), strength (0 = day)
+  uniform vec2 uLampD; // which way it shines (the mower's headlights, the gardener's head torch)
   uniform float uStarry; // the Starry Night: stars in the grass, swirling light
   uniform vec2 uPattern; // x: a football pitch (white lines), y: the striping roller (strong stripes)
   uniform vec2 uDrift; // x: what lies on the lawn (0 nothing, 1 leaves, 2 snow), y: snow over the whole world (winter jobs)
@@ -66,7 +67,11 @@ B.buildShaders = function (cfg) {
       vec3 g=mix(vec3(.08,.14,.46),vec3(.3,.48,.95),sw); float gold=smoothstep(.9,.99,sw);
       o=mix(o,g*(.5+.5*o/max(uTint,vec3(.01))),.55*uStarry)+vec3(1.,.74,.22)*gold*.4*uStarry;
     }
-    if(uLamp.w>0.){ float d=length(p.xz-uLamp.xy), f=uLamp.w*smoothstep(uLamp.z,uLamp.z*.2,d); o+=c*vec3(1.05,.84,.52)*f*1.35; }
+    if(uLamp.w>0.){   // a beam ahead, widening and fading with distance, and a faint glow right at the lamp
+      vec2 v=p.xz-uLamp.xy; float al=dot(v,uLampD), lat=abs(v.x*uLampD.y-v.y*uLampD.x);
+      float beam=smoothstep(-.2,.5,al)*smoothstep(uLamp.z,uLamp.z*.3,al)*smoothstep(.55+al*.5,.2+al*.28,lat);
+      float f=uLamp.w*max(beam*.9,smoothstep(1.6,0.,length(v))*.35); o+=c*vec3(1.05,.84,.52)*f*1.35;
+    }
     return o;
   }
   // the painted lines of a football pitch on a lawn of half-size L (1 on a line)
@@ -246,6 +251,7 @@ B.buildShaders = function (cfg) {
   in vec3 vW; out vec4 o;
   uniform sampler2D uMask; uniform vec2 uLawn; uniform vec3 uMower; uniform float uGrow;
   uniform vec2 uLean; uniform float uFlowers; uniform float uHMax;
+  float tallH(vec4 c){ return c.r>.5||c.b>.5 ? 0. : c.a; }   // a cell's standing height (0 once cut)
   void main(){
     vec2 p=vW.xz; float y=vW.y;
     vec4 m0=texture(uMask,(p+uLawn)/(2.*uLawn));
@@ -263,21 +269,28 @@ B.buildShaders = function (cfg) {
     // wind-laid lawns: look the marks up along long straight streaks instead of swirls
     vec4 m = dot(uLean,uLean)>.1 ? marks(ivec2(floor(vec2(dot(sp,uLean)*.22, dot(sp,vec2(-uLean.y,uLean.x)))/MARK))) : marks(cc);
     float th=mm.a*uHMax*(.55+.45*m.a)*uGrow;          // this tuft's height
+    if(mm.a*uHMax>.9){                                // person-high grass: lower at the rim, so a cut edge is a slope, not a wall
+      vec2 T=1./(2.*uLawn), q=(sp+uLawn)*T; float a1=.2, a2=.45;
+      #define STAND(o) tallH(texture(uMask,q+(o)*T))
+      float n1=min(min(STAND(vec2(a1,0)),STAND(vec2(-a1,0))),min(STAND(vec2(0,a1)),STAND(vec2(0,-a1))));
+      float n2=min(min(STAND(vec2(a2,0)),STAND(vec2(-a2,0))),min(STAND(vec2(0,a2)),STAND(vec2(0,-a2))));
+      th*=mix(.5,1.,smoothstep(.25,.95,(n1*.5+n2*.5)/max(mm.a,.01)))*(.8+.2*m.r);   // and ragged tops
+    }
     if(th<y) discard;
     float rel=y/max(th,.01);
     float sh=shadowAt(vec3(sp.x,y,sp.y));
     float lv=min(1.,y/.42)*.75+rel*.25;               // short tufts stay darker, as before
-    if(H>.9){                                       // grass as tall as a person: sparse tips, dark depths
-      if(m.g>mix(1.,.5,smoothstep(.35,1.,rel))) discard;
-      lv=.35+.55*rel*rel;
+    if(H>.9){                                       // grass as tall as a person: thinning tips, shaded depths
+      if(m.g>mix(1.,.72,smoothstep(.55,1.,rel))) discard;
+      lv=.45+.55*rel;
     }
     float v=lightV(vec3(0,1,0),sh)*(.3+.82*lv*lv)+.12*mk(m,0)+.1*(th/.42-.7)+.05+.2*g*lv;
     vec3 c=brk(PICK(GRS,7,v),m,sh*lv*1.3,1.);
     // poppies, cornflowers and pale seed heads at the tips of long grass
     if(m.a>1.-uFlowers && rel>.86) c = m.r>.66 ? vec3(.86,.36,.3) : (m.r>.33 ? vec3(.55,.56,.86) : vec3(.93,.86,.62));
     else if(H>.6 && rel>.93 && m.g>.75) c=mix(c,vec3(.9,.82,.56),.6);
-    if(H>.9){                                       // deep, foliage-dark thicket with straw seed heads
-      c=brk(PICK(FOL,7,clamp(rel*rel*rel*.95+.1*mk(m,0)+.08*sh*rel,0.,1.)),m,sh*rel,1.);
+    if(H>.9){                                       // the same lawn grasses, only taller: shaded at the roots, straw seed heads on top
+      c=mix(c*.62,c,smoothstep(.1,.9,rel));
       if(rel>.88 && m.b>.55) c=mix(vec3(.86,.76,.48),vec3(.95,.88,.6),m.r);
     }
     if(uPattern.x>0. && pitchLine(sp,uLawn)>0.) c=mix(c,vec3(.93,.93,.86)*(.6+.4*rel),.75);   // the lines are painted on the blades

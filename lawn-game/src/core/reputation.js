@@ -7,6 +7,7 @@ B.reputation = {
   rate(job, onTime) {
     let s = 5;
     if (!onTime) s -= 1;
+    if (job.unfinished) s -= 1;   // left before the lawn was done (core/overtime.js)
     if (job.flowers > 0) s -= 1;
     if (job.flowers > 3) s -= 1;
     if (job.spills > 0 || job.borrowed > 0) s -= 1;

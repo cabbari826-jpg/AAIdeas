@@ -30,7 +30,8 @@ B.modes.mow = {
   },
   update(g, dt, input) {
     input = B.comfort.apply(g, dt, input);   // cold hands in winter, sleep at night (core/story.js)
-    if (g.job.replay) { g.job.grow = 1; B.album.step(g, dt); return; }   // core/album.js: the lawn mowed again along the saved path
+    if (g.job.replay) { g.job.grow = 1; B.album.step(g, dt); return; }
+    if (B.overtime.check(g)) return;   // the client's time has come and the lawn isn't done: stay late or stop (core/overtime.js)   // core/album.js: the lawn mowed again along the saved path
     if (g.job.drift) { g.job.grow = 1; B.drift.update(g, dt, input); return; }   // leaves and snow jobs
     if (g.job.phase === 'water') { B.water.update(g, dt, input); return; }   // watering after the mowing (core/water.js)
     const j = g.job, m = g.mower, grass = g.grass;
@@ -78,10 +79,10 @@ B.modes.mow = {
       if (!onFoot) B.album.note(g, j, m, dt);
       const ms = Math.floor(grass.progress * 4);
       if (ms > j.milestone && ms < 4) { j.milestone = ms; g.emit('milestone', ms); }
-      // the sun has set: the day ends here, the client pays for what was done
-      if (g.day.frac >= 1) {
-        j.phase = 'done'; j.doneT = 0; j.sunset = true;
-        this.settle(g, 1, grass.progress); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
+      // the sun has set (or, staying late, it is dark): the day ends here, the client pays for what was done
+      if (B.overtime.over(g)) {
+        j.phase = 'done'; j.doneT = 0; j.sunset = true; j.dark = j.ot === 'stay';
+        this.settle(g, g.day.frac, Math.min(0.99, grass.progress)); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
       } else if (grass.progress >= this.FINISH_AT && grass.tallLeft <= 0 && !onFoot) { j.phase = 'finishing'; B.feel.burst(g, m); g.emit('finishing'); }
     } else if (j.phase === 'finishing') {
       const left = grass.finishStep(Math.max(12, Math.ceil(grass.cuttable / 150)),
@@ -100,12 +101,13 @@ B.modes.mow = {
   settle(g, endFrac, done) {
     const j = g.job, m = g.mower, u = j.use || { tool: 'own', own: true };
     if (g.level.pattern) j.pattern = g.grass.patternScore(g.level.pattern);   // how well the client's drawing came out
-    const P = B.contract.payout(g.contract, { flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean), pattern: j.pattern, water: j.watered || 0 });
+    const P = B.contract.payout(g.contract, { stayed: j.ot === 'stay', flowers: j.flowers, spills: j.spills, borrowed: j.borrowed, endFrac, done, pool: !!(g.level.pool && g.level.pool.clean), pattern: j.pattern, water: j.watered || 0 });
     j.damage = Math.max(0, (j.cond0 == null ? m.cond : j.cond0) - m.cond);
     if (!u.own && j.damage > 0.005) { const f = Math.round(j.damage * B.mowers.spec(u.id).price * 0.6); if (f) { P.lines.push({ id: 'damage', v: -f }); P.total -= f; } }
     if (u.own && g.gear.dirt < 0.15) { const b = Math.max(1, Math.round(g.contract.base * 0.05)); P.lines.push({ id: 'shine', v: b }); P.total += b; }
     j.payout = P;
-    j.stars = B.reputation.rate(j, endFrac <= g.contract.deadline); B.reputation.add(g, j.stars); B.album.settled(g); B.intro.settled(g);   // five stars: into the album
+    j.unfinished = done !== undefined && done < 1;
+    j.stars = B.reputation.rate(j, (endFrac <= g.contract.deadline && j.ot !== 'stop') || j.ot === 'stay'); B.overtime.settled(g, endFrac); B.reputation.add(g, j.stars); B.album.settled(g); B.intro.settled(g);   // five stars: into the album
     if (u.own) { g.gear.cond = m.cond; g.gear.sharp = m.sharp; }   // the rental is repaired by the hire shop (you paid the fine)
     g.cal.money += P.total; g.cal.today += P.total; g.monthEarned = (g.monthEarned || 0) + Math.max(0, P.total);
   },

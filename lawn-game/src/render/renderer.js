@@ -114,7 +114,10 @@ B.Renderer = class {
     if (u.uTint) gl.uniform3fv(u.uTint, this.tint);
     if (u.uCam) gl.uniform3fv(u.uCam, g.camera.pos);
     if (u.uTime) gl.uniform1f(u.uTime, g.time);
-    if (u.uLamp) { const n = g.day && g.day.night, b = g.control === 'foot' ? g.walker : g.mower; gl.uniform4f(u.uLamp, b.x + (g.control === 'foot' ? 0 : g.mower.fx * 1.2), b.z + (g.control === 'foot' ? 0 : g.mower.fz * 1.2), g.control === 'foot' ? 3 : 5, n ? 1 : 0); }
+    if (u.uLamp) {   // the headlights shine where the mower faces; on foot, a head torch where you look
+      const n = g.day && g.day.lamp, foot = g.control === 'foot', b = foot ? g.walker : g.mower, fx = b.fx == null ? Math.cos(b.a) : b.fx, fz = b.fz == null ? Math.sin(b.a) : b.fz;
+      gl.uniform4f(u.uLamp, b.x + fx * (foot ? 0.2 : 0.7), b.z + fz * (foot ? 0.2 : 0.7), foot ? 4 : 6.5, n || 0); if (u.uLampD) gl.uniform2f(u.uLampD, fx, fz);
+    }
     if (u.uPattern) gl.uniform2f(u.uPattern, g.level.pitch ? 1 : 0, g.inv && g.inv.roller && (g.modeName === 'mow' || g.modeName === 'yard') ? 1 : 0);
     if (u.uStarry) gl.uniform1f(u.uStarry, g.level.starry && g.day && g.day.night ? 1 : 0);
     if (u.uDrift) { const L = g.level; gl.uniform2f(u.uDrift, L.kind === 'leaves' ? 1 : L.kind === 'snow' ? 2 : 0, L.kind === 'snow' ? 1 : 0); }
@@ -285,7 +288,7 @@ B.Renderer = class {
     gl.bindVertexArray(this.lawnQ.vao);
     for (let i = 1; i <= n1; i++) { gl.uniform1f(P.grass.u.uLayer, i / n1); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     if (this.tallQ && gr.tallMax > h0 + 0.04) {
-      const n2 = Math.min(14, Math.max(2, Math.ceil(shells * (gr.tallMax - h0) / 0.42)));
+      const n2 = Math.min(18, Math.max(2, Math.ceil(shells * (gr.tallMax - h0) / 0.42), gr.tallMax > 0.9 ? Math.ceil((gr.tallMax - h0) / 0.07) : 0));   // person-high grass: shells close enough not to read as stripes
       gl.uniform2f(P.grass.u.uY, h0, gr.tallMax);
       gl.bindVertexArray(this.tallQ.vao);
       for (let i = 1; i <= n2; i++) { gl.uniform1f(P.grass.u.uLayer, i / n2); gl.drawArrays(gl.TRIANGLES, 0, this.tallQ.n); }

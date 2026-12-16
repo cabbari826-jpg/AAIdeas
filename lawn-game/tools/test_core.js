@@ -369,4 +369,19 @@ console.log('levelgen deterministic:', L1 === L2);
   const wide = g.mower.cutRadius > r0 * 1.3, tired = g.energy < 1;
   const good = noPitch && restore && nightLocked && nightOk && wide && tired;
   ok = ok && good; console.log('gates:', noPitch, restore, nightLocked, nightOk, wide, tired, good ? 'ok' : 'FAIL'); }
+// 0.41 staying late: at the client's time the job asks; staying keeps the rating and runs into the dusk
+// until dark, then tomorrow is a rest day; stopping pays the share and costs two stars
+{ const mk = () => { const g = new B.Game(1); g.flow.newGame(); while (g.flow.is('story')) g.flow.storyNext(); const L = g.flow.overlay.offers; g.flow.take(L.findIndex(x => x.kind === 'mow' && !x.locked && x.time !== 'night')); g.contract.deadline = g.day.frac + 0.002; return g; };
+  const still = { steer: { x: 0, y: 0, mag: 0 } };
+  const a = mk(); for (let i = 0; i < 120 && a.job.ot !== 'ask'; i++) a.update(1 / 60, still);
+  const asked = a.job.ot === 'ask', f0 = a.day.frac; for (let i = 0; i < 60; i++) a.update(1 / 60, still); const frozen = a.day.frac === f0;
+  B.overtime.stay(a); a.day.frac = 1.19; for (let i = 0; i < 1200 && a.job.phase === 'play'; i++) a.update(1 / 60, still);
+  const dark = a.job.phase === 'done' && a.job.dark && a.job.stars >= 4 && a.tired === 2 && !a.job.payout.lines.some(l => l.id === 'late');
+  a.flow.goHome(); while (a.flow.is('story')) a.flow.storyNext(); a.flow.endDay(); a.flow.tear(); a.flow.overlay.t = 2; a.flow.startDay();
+  const note = a.flow.is('story') && a.flow.overlay.card.key === 'restDay'; while (a.flow.is('story')) a.flow.storyNext();
+  const rest = a.flow.is('board') && a.flow.overlay.offers.every(o => o.locked && o.lock === 'rest') && a.day.frac >= B.overtime.REST_WAKE;
+  const b = mk(); for (let i = 0; i < 120 && b.job.ot !== 'ask'; i++) b.update(1 / 60, still); B.overtime.stop(b);
+  const stopped = b.job.phase === 'done' && b.job.stars <= 3 && (b.contract.deadline = b.day.frac, true) && b.job.payout.lines[0].id === 'partPay' && !b.tired;
+  const good = asked && frozen && dark && note && rest && stopped;
+  ok = ok && good; console.log('overtime:', asked, frozen, dark, note, rest, stopped, good ? 'ok' : 'FAIL'); }
 process.exit(ok && L1 === L2 ? 0 : 1);

@@ -111,7 +111,7 @@ B.water = {
     const h = this.head(g); this.trail(W, h.x, h.z);
     W.ctx = this.ctx(g);
     if (this.progress(g) >= 1) this.finish(g);
-    else if (g.day.frac >= 1) { j.sunset = true; this.finish(g); }   // the sun set: the client pays for what got wet
+    else if (B.overtime.over(g)) { j.sunset = true; this.finish(g); }   // the sun set: the client pays for what got wet
   },
   // the one context button while watering
   ctx(g) {

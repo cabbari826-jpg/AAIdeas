@@ -586,3 +586,11 @@ core/intro.js. Everything is open from the start (album too) except what needs s
 - Night jobs: need energy. You wake up with full energy; a day job costs 0.35; a night job needs 0.5 or an energy drink bought the evening before (drunk on the way). Otherwise the night card is locked with "Too tired: energy drink". Day play never needs it.
 - Walter's letters still explain things a few days apart (water 9, weather 12, patterns 19, garden 24, pitch 40), but they lock nothing.
 Languages (user, 2026-12-07): English (base) and Russian only; Azerbaijani switched off (strings kept in code), Russian rewritten to read naturally, and all UI hints now say "ты" like Walter does. Texts for review: tools/export_texts.js -> lawn-prototype/texts/lawn-seasons-texts-0.38-en-ru.md.
+
+## 8w. Staying late, headlight beam, tall-grass remnants (0.41, user feedback)
+- Starter mowers can't always finish a big lawn by the client's time. When that time comes and the lawn is not done, the job pauses with a question (core/overtime.js):
+  - **Stay late**: keep working, into the dusk if need be (the day clock runs past sunset to B.DUSK = 1.2, light fades to night blue, the lamps come on). No star lost for lateness, no late cut in pay. You get tired: finished before sunset -> tomorrow you sleep in (wake at 0.3, little time); finished after sunset -> tomorrow is a rest day (wake at noon, every offer locked "Resting today"). At full dark the job ends anyway, paid for the share done (-1 star, unfinished). Staying late also empties energy (no night job tonight).
+  - **Stop**: paid for the share done; late + unfinished = -2 stars.
+  - Free practice, replays and night jobs never ask. Debug: #ot=ask|stay|dark|stop (#otf=1.1, #cutf=0.5), #rest=1&board=1, #card=sleptIn|restDay.
+- Night light: the round pool around the player is now a beam ahead of the mower's headlights (on foot: a head torch where you look), with a faint glow at the lamp.
+- Person-high grass left in narrow strips (e.g. after a push mower forced through) drew as dark striped walls; now it is the same lawn colour, lower at the rim (a slope, not a wall), with more shells so it does not read as stripes.

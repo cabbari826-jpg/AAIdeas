@@ -210,6 +210,7 @@
     if (b === 'wPlace' || b === 'wRun' || b === 'wTake') { if (B.water.act(game, b)) buzz(20); hud.dirty = true; return; }
     if (b === 'wStop' && game.job.phase === 'water') { B.water.finish(game); hud.dirty = true; return; }
     if (b === 'freeWater' && B.water.canFree(game)) { B.water.start(game, true); moved = true; hud.dirty = true; return; }
+    if (b === 'otStay' || b === 'otStop') { stick.active = false; if (b === 'otStay' ? B.overtime.stay(game) : B.overtime.stop(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'dismount') { stick.active = false; B.modes.mow.dismount(game); hud.dirty = true; return; }
     if (b === 'drift') { if (B.drift.act(game)) buzz(20); hud.dirty = true; return; }
     if (b === 'pool') { stick.active = false; game.pushMode('pool'); hud.dirty = true; return; }
@@ -310,7 +311,7 @@
   if (Q.get('dist')) game.districts = B.DISTRICTS.slice(0, +Q.get('dist')).map(D => D.id);   // debug: open districts
   if (Q.get('kit')) { game.kitten = { day: game.cal.day - +(Q.get('kitd') || 0), told: { home: true } }; if (Q.get('kit') !== '?') { game.kitten.name = Q.get('kit'); game.kitten.named = game.kitten.day; } }   // debug: a kitten at home, named or not
   if (Q.get('card')) { const c = Q.get('card'), k = +(Q.get('ci') || 0);
-    const cards = c === 'helper' ? [{ type: 'note', key: 'helper', i: 0 }] : c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : c === 'finale' ? B.districts.finale(game, { district: 'city' }) : c === 'district' ? [{ type: 'note', key: 'district', i: 0, district: Q.get('d') || 'riverside' }] : [];
+    const cards = c === 'helper' || c === 'sleptIn' || c === 'restDay' ? [{ type: 'note', key: c, i: 0 }] : c === 'intro' ? B.story.intro() : c === 'morning' ? B.story.morning(game) : c === 'evening' ? B.story.evening(game, +(Q.get('stars') || 5)) : c === 'chat' ? B.story.chat(game) : c === 'name' ? [{ type: 'name' }] : c === 'note' ? [{ type: 'letter', note: true, who: Q.get('who'), key: Q.get('key') }] : c === 'finale' ? B.districts.finale(game, { district: 'city' }) : c === 'district' ? [{ type: 'note', key: 'district', i: 0, district: Q.get('d') || 'riverside' }] : [];
     flow.show(cards.slice(k)); }
   if (Q.get('cold')) { game.job.comfort = +Q.get('cold'); game.job.coldTold = true; }
   if (Q.get('tea')) { game.inv.tea = +Q.get('tea'); game.inv.energy = +Q.get('tea'); }
@@ -343,6 +344,16 @@
   // #gear=deluxe&paint=2&sticker=2&spoiler=1&engine=1&dirt=0.5&cond=0.7 your own machine; #tool=clientPush the job's mower
   if (Q.get('gear')) { game.gear = Object.assign(B.mowers.fresh(Q.get('gear'), +(Q.get('cond') || 1)), { paint: +(Q.get('paint') || 0), sticker: +(Q.get('sticker') || 0), spoiler: +(Q.get('spoiler') || 0), engine: +(Q.get('engine') || 0), dirt: +(Q.get('dirt') || 0), sharp: +(Q.get('sharp') || 1) }); if (!Q.get('home') && !Q.get('yard')) game.load(game.seed); }
   if (Q.get('tool')) { game.opts.offer = { tool: Q.get('tool'), base: 60, deadlineId: 'evening' }; game.load(game.seed); }
+  // #ot=ask|stay|dark|stop: staying late (core/overtime.js), on a board job; #otf=1.1 how far into the dusk; #rest=1 a rest-day board
+  if (Q.get('ot')) { const k = Q.get('ot'), idle = { steer: { x: 0, y: 0, mag: 0 } };
+    if (!game.opts.offer) { game.opts.offer = { tool: 'own', base: 60, deadlineId: 'evening' }; game.load(game.seed); }
+    if (Q.get('cutf')) { const L = game.level.lawn, f = +Q.get('cutf'); for (let z = -L.hz + 0.6; z < -L.hz + 2 * L.hz * f; z += 0.5) for (let x = -L.hx; x <= L.hx; x += 0.2) game.grass.cutCircle(x, z, 0.6, 1, 0, null); }
+    game.day.frac = +(Q.get('sun') || 0.74); game.contract.deadline = game.day.frac; game.update(1 / 60, idle);
+    if (k === 'stay' || k === 'dark') { B.overtime.stay(game); game.day.frac = +(Q.get('otf') || 1.08); game.day.step(0); }
+    if (k === 'dark') { game.day.frac = B.DUSK; for (let i = 0; i < 30 && game.job.phase === 'play'; i++) game.update(1 / 60, idle); game.job.doneT = 2; }
+    if (k === 'stop') { B.overtime.stop(game); game.job.doneT = 2; }
+    moved = true; }
+  if (Q.get('rest')) { game.rest = true; game.slept = 2; }
   if (Q.get('tier')) game.home = +Q.get('tier');
   if (Q.get('own')) for (const id of Q.get('own').split(',')) if (!game.owned.includes(id)) game.owned.push(id);
   if (Q.get('home')) { if (Q.get('earned')) { game.cal.money += +Q.get('earned'); game.cal.today = +Q.get('earned'); game.monthEarned = +Q.get('earned'); game.inv.cans = 0; } game.goHome(Q.get('home') === '2' ? 0.06 : 0.88); moved = !!Q.get('moved'); }
@@ -443,7 +454,7 @@
     hud.draw(ctx, { w: W, h: H, ins, progress: game.job && game.job.drift ? Math.min(1, game.job.progress || 0) : game.grass.progress, phase: game.job.phase, doneT: game.job.doneT, jobTime: game.job.t, pattern: game.level.pattern && game.modeName === 'mow' ? game.level.pattern.kind : null, contract: game.contract, payout: game.job.payout, fuel: game.mower.fuel, mode: game.modeName,
       drift: game.job && game.job.drift ? { stage: game.job.drift.stage, stageT: game.job.drift.stageT, ctx: game.job.drift.ctx, kind: game.job.drift.kind, kitten: game.job.drift.kitten } : null,
       ctx: game.job && game.job.drift && game.job.drift.ctx ? 'drift' : B.modes.mow.canDismount(game) ? 'dismount' : game.job.phase === 'play' && B.pool.near(game) ? 'pool' : (B.modes.mow.canMount(game) ? 'mount' : null), poolUI: game.poolUI, poolLeft: game.job && game.job.poolLeaves ? game.job.poolLeaves.length : 0,
-      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
+      tallHint: game.job.tallHint > 0, foot: game.control === 'foot', tallLeft: game.grass.tallLeft, refuel: game.refuel, wall, menu, calUI: flow.is('calendar') ? flow.overlay : null, sunset: game.job.sunset, ot: game.job.ot || null, dark: !!game.job.dark, otPct: game.job.ot === 'ask' ? Math.floor(B.overtime.share(game) * 100) : 0, canMore: game.canTakeAnother, inv: game.inv, turbo: game.job.turbo, heat: game.job.heat || 0, stars: game.job.phase === 'done' ? game.job.stars : 0, stall: !!game.job.stall,
       sale: B.sale.active(game), saleDay: B.sale.isDay(game.cal.day), canRefuel: B.modes.mow.canRefuel(game), canNitro: game.modeName === 'mow' && B.modes.mow.canNitro(game), canBorrow: B.modes.mow.canBorrow(game),
       treatGame: game.treatGame, boardUI: flow.is('board') ? flow.overlay : null, storyUI: flow.is('story') ? flow.overlay.card : null, mapUI: flow.is('map') ? { open: B.districts.open(game), done: !!(game.story && game.story.done) } : null, kitName: B.story.kitName(game) || 'Ginger',
       comfort: B.comfort.kind(game) && (game.job.phase === 'play' || game.job.phase === 'water') ? { kind: B.comfort.kind(game), v: game.job.comfort || 0, n: game.inv[B.comfort.item(B.comfort.kind(game))] || 0 } : null, uncleFuel: game.job.uncleFuel && game.job.t < 6, dayUI: flow.is('bill') ? flow.overlay : null, near: game.near, style: game.style, kind: game.mower.kind, gear: game.gear, tuneUI: game.tuneUI, catPlay: game.catPlay, homeNote: game.homeNote && game.time - game.homeNoteT < 9 && game.modeName === 'home' ? game.homeNote : null, point, hold: holding,

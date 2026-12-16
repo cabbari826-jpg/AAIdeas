@@ -146,8 +146,8 @@ B.drift = {
     }
     if (j.phase === 'finishing') {
       if (this.sweep(g, 400) === 0) { j.phase = 'done'; j.doneT = 0; j.progress = 1; B.modes.mow.settle(g, g.day.frac); g.emit('done', { time: j.t, payout: j.payout }); }
-    } else if (j.phase === 'play' && g.day.frac >= 1) {
-      j.phase = 'done'; j.doneT = 0; j.sunset = true; B.modes.mow.settle(g, 1, Math.max(0, Math.min(0.99, j.progress))); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
+    } else if (j.phase === 'play' && B.overtime.over(g)) {
+      j.phase = 'done'; j.doneT = 0; j.sunset = true; j.dark = j.ot === 'stay'; B.modes.mow.settle(g, g.day.frac, Math.max(0, Math.min(0.99, j.progress))); g.emit('done', { time: j.t, payout: j.payout, sunset: true });
     } else if (j.phase === 'done') j.doneT += dt;
     this.near(g);
   },

@@ -13,14 +13,16 @@ B.DayClock = class {
   // night: a night job's clock runs from dusk to dawn under the moon (B.nightState)
   constructor(season = 'summer', startFrac = 0.06, night = false) {
     this.season = B.SEASONS[season] ? season : 'summer'; this.night = night;
-    this.frac = startFrac; this.running = true;
+    this.frac = startFrac; this.running = true; this.limit = 1;   // core/overtime.js moves the limit into the dusk
     this.state = this.night ? B.nightState(this.frac) : B.sunState(this.frac, this.season);
     this.cloud = 0;   // core/weather.js: a grey day softens the light
   }
+  // the lamps: on all night; after sunset they come on as the light goes
+  get lamp() { return this.night ? 1 : B.math.clamp((this.frac - 0.98) / 0.07, 0, 1); }
   get dayLen() { return this.night ? 360 : B.SEASONS[this.season].dayLen; }
   step(dt) {
-    if (this.running) this.frac = Math.min(1, this.frac + dt / this.dayLen);
-    this.state = this.night ? B.nightState(this.frac) : B.weather.shade(B.sunState(this.frac, this.season), this.cloud);
+    if (this.running) this.frac = Math.min(this.limit, this.frac + dt / this.dayLen);
+    this.state = this.night ? B.nightState(this.frac) : B.weather.shade(this.frac > 1 ? B.duskState(this.frac, this.season) : B.sunState(this.frac, this.season), this.cloud);
   }
 };
 // moonlight: cool blue-violet, a little dusk glow at the start, the first grey of dawn at the end;
@@ -56,4 +58,12 @@ B.sunState = function (frac, season) {
   const le = M.clamp(el, 0.5, 0.72);
   const light = M.norm3([dir[0], Math.tan(le) * Math.hypot(dir[0], dir[2]), dir[2]]);
   return { frac, el, dir, light, tint: mix(G[i][1], G[i + 1][1]), sky: mix(G[i][2], G[i + 1][2]) };
+};
+// after sunset (only when you stay late, core/overtime.js): the glow fades from the sky and the
+// light turns to the cool blue of the night by B.DUSK; shadows keep the sunset's direction
+B.duskState = function (frac, season) {
+  const M = B.math, t = M.clamp((frac - 1) / (B.DUSK - 1), 0, 1), a = B.sunState(1, season), n = B.nightState(0.5);
+  const mix = (x, y, k) => x.map((v, i) => M.lerp(v, y[i], k)), e = t * (2 - t);
+  const d = M.norm3(mix(a.dir, n.dir, e)), l = M.norm3(mix(a.light, n.light, e));   // no sun now: the shadows shorten and soften
+  return { frac, el: M.lerp(a.el, n.el, e), dir: d, light: l, tint: mix(a.tint, n.tint.map(v => v * 0.9), e), sky: mix(a.sky, n.sky, e) };
 };

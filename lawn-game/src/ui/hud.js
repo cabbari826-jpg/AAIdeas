@@ -303,11 +303,13 @@ B.Hud = class {
       if (l > 22) { dx *= 22 / l; dy *= 22 / l; }
       this.disc(t, s.ox + dx, s.oy + dy, 7, 'rgba(244,241,230,0.8)');
     }
+    // core/overtime.js: the client's time has come and the lawn is not done: stay late or stop
+    if (v.mode === 'mow' && v.ot === 'ask') { const S = this.S; this.ask(t, W, H, S.otTitle, [S.otLines[0].replace('{p}', v.otPct)].concat(S.otLines.slice(1)), ['otStop', S.otStop], ['otStay', S.otStay]); return; }
     if (v.replay) { this.drawReplay(t, v, W, H); return; }   // core/album.js: the lawn mowed again
     if (v.phase === 'done' && v.doneT > 1.0) {
       t.globalAlpha = Math.min(1, (v.doneT - 1.0) * 3);
-      const sub = this.S.sub + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
-      const title = v.sunset ? this.S.sunset : this.S.done;
+      const sub = (v.ot === 'stop' || v.dark ? this.S.otSub : this.S.sub) + B.Hud.fmtTime(v.jobTime), P = v.payout || { lines: [], total: 0 };
+      const title = v.ot === 'stop' ? this.S.otStopped : v.dark ? this.S.otDark : v.sunset ? this.S.sunset : this.S.done;
       const bw2 = Math.max(76, this.textW(this.S.more, 1) + 14, this.textW(this.S.home, 1) + 14), bh = 20, gap = 8;   // buttons decide the width too
       const cw = Math.max(this.textW(title, 2) + 32, this.textW(sub, 1) + 32, 176, 2 * bw2 + gap + 32 + (v.keep ? 2 * (bh + gap) : 0), v.thanks ? this.textW(this.S.thanks, 1) + 32 : 0), rows = P.lines.length, rh = 11;
       // a long pay slip on a short screen: the card tightens (smaller title, closer rows, then no time line)
@@ -601,6 +603,7 @@ B.Hud = class {
       const tags = [];
       if (o.helper) tags.push([S.helperTag, '#4a6a8a']);
       if (o.restore) tags.push([S.restoreTag, '#3a7a4a']);   // core/intro.js: the old pitch, overgrown
+      if (o.lock === 'rest') tags.push([S.restTag, '#b8524a']);   // worked into the dusk yesterday (core/overtime.js)
       if (o.lock === 'energy') tags.push([S.tiredTag, '#b8524a']);   // too tired for a night out: an energy drink on tonight's list   // core/helper.js: Sam mows this one
       if (o.client) tags.push([S.who[o.client], '#8a3a6a']);   // a regular client
       else if (o.district && o.district !== 'village') tags.push([S.districts[o.district], '#6a5a3a']);   // where in town

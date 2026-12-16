@@ -47,7 +47,7 @@ B.contract = {
     }
     const lines = [{ id: 'pay', v: c.base }];
     if (job.endFrac <= c.deadline) lines.push({ id: 'onTime', v: Math.round(c.base * 0.25) });
-    else lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });
+    else if (!job.stayed) lines.push({ id: 'late', v: -Math.round(c.base * 0.2) });   // stayed late to finish: the client lets it go (core/overtime.js)
     if (job.flowers > 0) lines.push({ id: 'flowers', v: -Math.min(Math.round(c.base * 0.4), job.flowers * c.flowerCost) });
     if (job.pool) lines.push({ id: 'poolLine', v: this.POOL });
     if (c.water && job.water > 0) lines.push({ id: 'waterLine', v: Math.round(c.water * job.water) });   // watering, by the share that got wet
